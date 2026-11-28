@@ -68,7 +68,7 @@
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>☠️𝕋𝔼𝔸𝕄 ℙℍ𝔸ℕ𝕋𝕆𝕄☠️ | Tactical Lecture Console</title>
+  <title>TEAM PHANTOM | Tactical Lecture Console</title>
   <script src="https://cdn.tailwindcss.com"></script>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -93,30 +93,10 @@
     
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
-    const ndaSquadronConfig = {
-      key: "nda",
-      label: "NDA (NATIONAL DEFENCE ACADEMY)"
-    };
 
-    function applyCadetSessionCheck(data, localToken) {
-      if (!data) {
-        window.location.href = "intro.html";
-        return false;
-      }
-      if (data.activeSession && localToken && data.activeSession !== localToken) {
-        alert("SECURITY PROTOCOL: Active session detected on another terminal. Logging out.");
-        localStorage.removeItem("phantom_session_token");
-        localStorage.removeItem("phantom_uid");
-        window.location.href = "intro.html";
-        return false;
-      }
-      return true;
-    }
-
-    // SECURE SESSION VALIDATION BLOCK
+    // --- SECURE SESSION VALIDATION ---
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
-    let lecturesRenderedOnce = false;
 
     if (!localUid || !localToken) {
       window.location.href = "intro.html";
@@ -128,14 +108,17 @@
         }
 
         const data = docSnap.data();
-        if (!applyCadetSessionCheck(data, localToken)) {
+
+        // Single Device Guard
+        if (data.activeSession && localToken && data.activeSession !== localToken) {
+          alert("SECURITY PROTOCOL: Active session detected on another terminal. Logging out.");
+          localStorage.removeItem("phantom_session_token");
+          localStorage.removeItem("phantom_uid");
+          window.location.href = "intro.html";
           return;
         }
 
-        if (!lecturesRenderedOnce) {
-          lecturesRenderedOnce = true;
-          renderLecturesList();
-        }
+        renderLecturesList();
       });
     }
 
@@ -146,17 +129,25 @@
       const mode = urlParams.get('mode') || 'live';
 
       const modeBadge = mode === 'recorded' ? 'RECORDED VAULT' : 'LIVE SQUADRON';
-      const batchTitleText = (currentBatch.toLowerCase().trim() === ndaSquadronConfig.key) ? ndaSquadronConfig.label : currentBatch.toUpperCase();
-      document.getElementById('badgeIndicator').innerText = `${batchTitleText} • ${modeBadge}`;
+      document.getElementById('badgeIndicator').innerText = `${currentBatch.toUpperCase()} • ${modeBadge}`;
       document.getElementById('chapterHeading').innerText = currentSubject;
 
       const staticLectures = [];
 
-      function buildAndRenderFromDocs(rawDocsList) {
+      // 🔥 DIRECT SUBJECT QUERY
+      const q = query(
+        collection(db, "tactical_curriculum"),
+        where("squadron", "==", currentBatch.toLowerCase().trim()),
+        where("mode", "==", mode),
+        where("subject", "==", currentSubject.trim())
+      );
+
+      onSnapshot(q, (snapshot) => {
         const dynamicLectures = [];
         const seenVideos = new Set();
 
-        rawDocsList.forEach(d => {
+        snapshot.forEach(docSnap => {
+          const d = docSnap.data();
           const vUrl = (d.url || d.videoUrl || "").trim();
           const cleanTitle = (d.title || "").trim().toLowerCase();
           const uniqueKey = vUrl || cleanTitle;
@@ -183,21 +174,6 @@
         });
 
         displayLectures(combined, currentSubject, mode);
-      }
-
-      const q = query(
-        collection(db, "tactical_curriculum"),
-        where("squadron", "==", currentBatch.toLowerCase().trim()),
-        where("mode", "==", mode),
-        where("subject", "==", currentSubject.trim())
-      );
-
-      onSnapshot(q, (snapshot) => {
-        const rawDocs = [];
-        snapshot.forEach(docSnap => {
-          rawDocs.push(docSnap.data());
-        });
-        buildAndRenderFromDocs(rawDocs);
       }, (err) => {
         console.warn("Curriculum sync fallback:", err);
         displayLectures(staticLectures, currentSubject, mode);
@@ -248,7 +224,7 @@
         const currentBadge = badgeStyles[badgeIndex];
         const classNumStr = String(idx + 1).padStart(2, '0');
         const durationText = lec.duration ? `• ⏱ ${lec.duration}` : '';
-        const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\'");
+        const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
 
         html += `
           <div class="lecture-rect-row page-transition">
@@ -282,9 +258,9 @@
         return;
       }
       const cleanTitle = title || "TACTICAL SESSION";
-      const urlParams = new URLSearchParams(window.location.search);
-      const batch = urlParams.get('batch') || urlParams.get('squadron') || currentBatch || 'capf';
-      window.location.href = `player.html?video=${encodeURIComponent(videoId)}&title=${encodeURIComponent(cleanTitle)}&batch=${encodeURIComponent(batch)}`;
+      sessionStorage.setItem("phantom_current_video", videoId);
+      sessionStorage.setItem("phantom_current_title", cleanTitle);
+      window.location.href = "player.html";
     };
 
     window.openClassNotes = function(url) {
@@ -305,12 +281,13 @@
     window.terminateCadetSession = function() {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      sessionStorage.clear();
       window.location.href = "intro.html";
     };
   </script>
 
   <style>
-- {
+    * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -625,7 +602,7 @@
         const pMins = Math.floor((sessionSeconds % 3600) / 60);
         const pSecs = sessionSeconds % 60;
         const pDisplayStr = pHrs > 0 
-          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}` 
+          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
           : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
         
         const autoPomoEl = document.getElementById("autoPomoDisplay");
