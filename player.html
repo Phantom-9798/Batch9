@@ -70,7 +70,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    * {
+- {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -945,8 +945,30 @@
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
     header, main, footer { position: relative; z-index: 10; width: 100%; }
 
-    /* NEXASHIELD: fullscreen icon only; isolated from all other player modes */
+    /* NEXASHIELD: fullscreen icon + top-left long title shield */
     .nexashield-box { position: relative; }
+    .nexashield-title-lock {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: max(78%, 480px);
+      max-width: calc(100% - 64px);
+      height: 68px;
+      z-index: 2147483646;
+      background: transparent;
+      pointer-events: auto !important;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .nexashield-box:fullscreen .nexashield-title-lock,
+    .nexashield-box:-webkit-full-screen .nexashield-title-lock,
+    .nexashield-box:-ms-fullscreen .nexashield-title-lock {
+      width: 82% !important;
+      max-width: calc(100vw - 72px) !important;
+      height: 96px !important;
+    }
     .nexashield-fs-icon {
       position: absolute;
       top: 14px;
@@ -1719,6 +1741,7 @@
               class="archive-frame"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
+            <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
             <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
               <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
@@ -1729,6 +1752,18 @@
             </button>
           </div>
         `;
+
+        const nxTitleLock = document.getElementById("nexashieldTitleLock");
+        if (nxTitleLock) {
+          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach(ev => {
+            nxTitleLock.addEventListener(ev, e => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+              return false;
+            }, { passive: false, capture: true });
+          });
+        }
 
         // Nexashield-only fullscreen icon and 5-second idle auto-hide.
         (() => {
