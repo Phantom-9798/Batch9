@@ -1024,6 +1024,31 @@
       height: 100% !important;
     }
     .nexashield-fs-icon svg { width: 20px; height: 20px; display: block; }
+
+    /* Keep Team Phantom watermark visible in Nexashield fullscreen */
+    .nexashield-box:fullscreen .frame-locked-brand-tag,
+    .nexashield-box:-webkit-full-screen .frame-locked-brand-tag,
+    .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
+      position: fixed !important;
+      bottom: 22px !important;
+      right: 56px !important;
+      top: auto !important;
+      left: auto !important;
+      display: block !important;
+      visibility: visible !important;
+      opacity: 0.92 !important;
+      font-size: 20px !important;
+      z-index: 2147483647 !important;
+    }
+    @media (max-width: 768px) {
+      .nexashield-box:fullscreen .frame-locked-brand-tag,
+      .nexashield-box:-webkit-full-screen .frame-locked-brand-tag,
+      .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
+        bottom: 52px !important;
+        right: 16px !important;
+        font-size: 15px !important;
+      }
+    }
   </style>
   <script>
     (() => {
@@ -1778,11 +1803,12 @@
           });
         }
 
-        // Nexashield: top-right fullscreen / exit-fullscreen toggle button only.
+        // Nexashield: top-right fullscreen / exit-fullscreen toggle button + keep brand watermark visible in fullscreen.
         (() => {
           const box = document.getElementById("nexashieldBox");
           const toggle = document.getElementById("nexashieldFsToggle");
           if (!box || !toggle) return;
+          const brandTag = document.querySelector(".frame-locked-brand-tag");
           const enterIcon = toggle.querySelector(".nx-enter-icon");
           const exitIcon = toggle.querySelector(".nx-exit-icon");
           const isBoxFullscreen = () =>
@@ -1795,6 +1821,14 @@
             exitIcon.style.display = active ? "block" : "none";
             toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
             toggle.title = active ? "Exit fullscreen" : "Fullscreen";
+            if (brandTag) {
+              if (active) {
+                if (brandTag.parentElement !== box) box.appendChild(brandTag);
+              } else {
+                const vp = document.getElementById("videoViewportBox");
+                if (vp && brandTag.parentElement !== vp) vp.appendChild(brandTag);
+              }
+            }
           };
           toggle.addEventListener("click", async (event) => {
             event.preventDefault();
