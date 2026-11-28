@@ -98,29 +98,6 @@
       label: "NDA (NATIONAL DEFENCE ACADEMY)"
     };
 
-    // 1. SESSION STORAGE CACHE HELPERS (placed right below squadron config)
-    const PHANTOM_CACHE_TTL_MS = 60 * 60 * 1000;
-
-    function readSessionCache(key, allowExpired = false) {
-      try {
-        const raw = sessionStorage.getItem(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || !("ts" in parsed)) return null;
-        const age = Date.now() - Number(parsed.ts || 0);
-        if (!allowExpired && age > PHANTOM_CACHE_TTL_MS) return null;
-        return parsed.data;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function writeSessionCache(key, data) {
-      try {
-        sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
-      } catch (e) {}
-    }
-
     function applyCadetSessionCheck(data, localToken) {
       if (!data) {
         window.location.href = "intro.html";
@@ -136,8 +113,7 @@
       return true;
     }
 
-
-    // 2. SECURE SESSION VALIDATION BLOCK (with sessionStorage cache)
+    // SECURE SESSION VALIDATION BLOCK
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
     let lecturesRenderedOnce = false;
@@ -145,24 +121,13 @@
     if (!localUid || !localToken) {
       window.location.href = "intro.html";
     } else {
-      const cadetCacheKey = "phantom_cadet_cache_" + localUid;
-      const cachedCadet = readSessionCache(cadetCacheKey, false);
-
-      if (cachedCadet && applyCadetSessionCheck(cachedCadet, localToken)) {
-        lecturesRenderedOnce = true;
-        renderLecturesList();
-      }
-
       onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (!docSnap.exists()) {
-          try { sessionStorage.removeItem(cadetCacheKey); } catch (e) {}
           window.location.href = "intro.html";
           return;
         }
 
         const data = docSnap.data();
-        writeSessionCache(cadetCacheKey, data);
-
         if (!applyCadetSessionCheck(data, localToken)) {
           return;
         }
@@ -186,10 +151,6 @@
       document.getElementById('chapterHeading').innerText = currentSubject;
 
       const staticLectures = [];
-
-      // 3. TACTICAL CURRICULUM QUERY BLOCK (with sessionStorage cache)
-      const lectureCacheKey = `phantom_lectures_v1_${currentBatch.toLowerCase().trim()}_${mode}_${currentSubject.trim().toLowerCase()}`;
-      const cachedLectures = readSessionCache(lectureCacheKey, false);
 
       function buildAndRenderFromDocs(rawDocsList) {
         const dynamicLectures = [];
@@ -224,11 +185,6 @@
         displayLectures(combined, currentSubject, mode);
       }
 
-      if (Array.isArray(cachedLectures)) {
-        buildAndRenderFromDocs(cachedLectures);
-        return;
-      }
-
       const q = query(
         collection(db, "tactical_curriculum"),
         where("squadron", "==", currentBatch.toLowerCase().trim()),
@@ -241,16 +197,10 @@
         snapshot.forEach(docSnap => {
           rawDocs.push(docSnap.data());
         });
-        writeSessionCache(lectureCacheKey, rawDocs);
         buildAndRenderFromDocs(rawDocs);
       }, (err) => {
         console.warn("Curriculum sync fallback:", err);
-        const staleDocs = readSessionCache(lectureCacheKey, true);
-        if (Array.isArray(staleDocs)) {
-          buildAndRenderFromDocs(staleDocs);
-        } else {
-          displayLectures(staticLectures, currentSubject, mode);
-        }
+        displayLectures(staticLectures, currentSubject, mode);
       });
     }
 
@@ -332,9 +282,9 @@
         return;
       }
       const cleanTitle = title || "TACTICAL SESSION";
-      sessionStorage.setItem("phantom_current_video", videoId);
-      sessionStorage.setItem("phantom_current_title", cleanTitle);
-      window.location.href = "player.html";
+      const urlParams = new URLSearchParams(window.location.search);
+      const batch = urlParams.get('batch') || urlParams.get('squadron') || currentBatch || 'capf';
+      window.location.href = `player.html?video=${encodeURIComponent(videoId)}&title=${encodeURIComponent(cleanTitle)}&batch=${encodeURIComponent(batch)}`;
     };
 
     window.openClassNotes = function(url) {
@@ -355,7 +305,6 @@
     window.terminateCadetSession = function() {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
-      sessionStorage.clear();
       window.location.href = "intro.html";
     };
   </script>
@@ -676,7 +625,7 @@
         const pMins = Math.floor((sessionSeconds % 3600) / 60);
         const pSecs = sessionSeconds % 60;
         const pDisplayStr = pHrs > 0 
-          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
+          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}` 
           : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
         
         const autoPomoEl = document.getElementById("autoPomoDisplay");
