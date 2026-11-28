@@ -273,6 +273,21 @@
       pointer-events: none !important;
     }
 
+    /* Hide all custom deck/top-bar controls completely in Nexashield mode */
+    #phantomConsoleScreen.nx-mode .phantom-bottom-deck,
+    #phantomConsoleScreen.nx-mode:fullscreen .phantom-bottom-deck,
+    #phantomConsoleScreen.nx-mode:-webkit-full-screen .phantom-bottom-deck,
+    #phantomConsoleScreen.nx-mode .fs-top-bar,
+    #phantomConsoleScreen.nx-mode:fullscreen .fs-top-bar,
+    #phantomConsoleScreen.nx-mode:-webkit-full-screen .fs-top-bar {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #phantomConsoleScreen.nx-mode .video-viewport-box {
+      max-height: calc(100vh - 170px);
+    }
+
     .fs-back-btn {
       background: linear-gradient(135deg, #f59e0b, #ea580c);
       color: #ffffff;
@@ -945,7 +960,7 @@
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
     header, main, footer { position: relative; z-index: 10; width: 100%; }
 
-    /* NEXASHIELD: top-left long title shield + custom button hidden in fullscreen */
+    /* NEXASHIELD: top-left long title shield + top-right fullscreen/exit toggle */
     .nexashield-box { position: relative; }
     .nexashield-title-lock {
       position: absolute;
@@ -971,37 +986,29 @@
     }
     .nexashield-fs-icon {
       position: absolute;
-      top: 14px;
-      right: 14px;
+      top: 12px;
+      right: 12px;
       z-index: 2147483647;
-      width: 42px;
-      height: 42px;
-      display: none;
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       padding: 0;
-      border: 0;
+      border: 1px solid rgba(255, 255, 255, 0.32);
       outline: 0;
       border-radius: 50%;
       color: #fff;
-      background: rgba(0, 0, 0, 0.58);
+      background: rgba(2, 6, 23, 0.72);
       cursor: pointer;
-      opacity: 0;
-      transition: opacity 0.2s ease;
+      opacity: 0.92;
+      transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
       -webkit-tap-highlight-color: transparent;
     }
-    .nexashield-box.nx-controls-visible .nexashield-fs-icon { opacity: 1; }
-    .nexashield-box.nx-controls-idle .nexashield-fs-icon {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .nexashield-box:fullscreen .nexashield-fs-icon,
-    .nexashield-box:-webkit-full-screen .nexashield-fs-icon,
-    .nexashield-box:-ms-fullscreen .nexashield-fs-icon,
-    .nexashield-box.nx-fullscreen-active .nexashield-fs-icon {
-      display: none !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
+    .nexashield-fs-icon:hover {
+      opacity: 1;
+      background: rgba(15, 23, 42, 0.92);
+      transform: scale(1.05);
     }
     .nexashield-box:fullscreen,
     .nexashield-box:-webkit-full-screen,
@@ -1016,7 +1023,7 @@
       width: 100% !important;
       height: 100% !important;
     }
-    .nexashield-fs-icon svg { width: 21px; height: 21px; display: block; }
+    .nexashield-fs-icon svg { width: 20px; height: 20px; display: block; }
   </style>
   <script>
     (() => {
@@ -1401,7 +1408,7 @@
     function wakeFullscreenControlsFor5s() {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen) return;
-      if (isGDriveEmbed && isAnyFullscreen()) {
+      if ((isGDriveEmbed || PLAYER.mode === "nexashield") && isAnyFullscreen()) {
         screen.classList.add("fs-idle");
         return;
       }
@@ -1409,7 +1416,7 @@
       clearTimeout(fsIdleTimer);
       if (isAnyFullscreen()) {
         fsIdleTimer = setTimeout(function() {
-          if (isAnyFullscreen() && !isGDriveEmbed) {
+          if (isAnyFullscreen() && !isGDriveEmbed && PLAYER.mode !== "nexashield") {
             screen.classList.add("fs-idle");
           }
         }, 5000);
@@ -1426,7 +1433,7 @@
     function syncFullscreenButtons(isFs) {
       var dockBtn = document.getElementById("dockFsBtn");
       if (!dockBtn) return;
-      if (isGDriveEmbed) {
+      if (isGDriveEmbed || PLAYER.mode === "nexashield") {
         dockBtn.disabled = true;
         dockBtn.classList.add("is-disabled");
         dockBtn.innerText = "⛶ Fullscreen";
@@ -1444,6 +1451,7 @@
       if (screen) {
         screen.classList.toggle("gdrive-mode", mode === "gdrive");
         screen.classList.toggle("yt-mode", mode === "youtube");
+        screen.classList.toggle("nx-mode", mode === "nexashield");
         screen.classList.remove("fs-idle");
       }
       if (lockShield) {
@@ -1748,10 +1756,10 @@
             </iframe>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
             <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
-              <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
               </svg>
-              <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+              <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
                 <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
               </svg>
             </button>
@@ -1770,7 +1778,7 @@
           });
         }
 
-        // Nexashield: custom button hidden permanently once fullscreen is entered.
+        // Nexashield: top-right fullscreen / exit-fullscreen toggle button only.
         (() => {
           const box = document.getElementById("nexashieldBox");
           const toggle = document.getElementById("nexashieldFsToggle");
@@ -1781,15 +1789,8 @@
             document.fullscreenElement === box ||
             document.webkitFullscreenElement === box ||
             document.msFullscreenElement === box;
-          const syncFullscreenState = () => {
+          const syncFullscreenIcon = () => {
             const active = isBoxFullscreen();
-            box.classList.toggle("nx-fullscreen-active", active);
-            if (active) {
-              box.classList.remove("nx-controls-visible", "nx-controls-idle");
-              toggle.style.display = "none";
-            } else {
-              toggle.style.display = "";
-            }
             enterIcon.style.display = active ? "none" : "block";
             exitIcon.style.display = active ? "block" : "none";
             toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
@@ -1798,9 +1799,12 @@
           toggle.addEventListener("click", async (event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (isBoxFullscreen()) return;
             try {
-              if (box.requestFullscreen) {
+              if (isBoxFullscreen()) {
+                if (document.exitFullscreen) await document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                else if (document.msExitFullscreen) document.msExitFullscreen();
+              } else if (box.requestFullscreen) {
                 await box.requestFullscreen();
               } else if (box.webkitRequestFullscreen) {
                 box.webkitRequestFullscreen();
@@ -1812,9 +1816,9 @@
             }
           });
           ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(type => {
-            document.addEventListener(type, syncFullscreenState);
+            document.addEventListener(type, syncFullscreenIcon);
           });
-          syncFullscreenState();
+          syncFullscreenIcon();
         })();
       }
       // 3. ZOOM IFRAME PLAYER
@@ -2100,7 +2104,7 @@
     }
 
     function toggleTacticalFullscreen() {
-      if (isGDriveEmbed) return;
+      if (isGDriveEmbed || PLAYER.mode === "nexashield") return;
       const target = document.getElementById("phantomConsoleScreen");
       if (!isAnyFullscreen()) {
         if (target.requestFullscreen) target.requestFullscreen();
@@ -2127,7 +2131,7 @@
         syncFullscreenButtons(false);
       } else {
         syncFullscreenButtons(true);
-        if (isGDriveEmbed) {
+        if (isGDriveEmbed || PLAYER.mode === "nexashield") {
           if (screen) screen.classList.add("fs-idle");
         } else {
           wakeFullscreenControlsFor5s();
