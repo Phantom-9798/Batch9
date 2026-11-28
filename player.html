@@ -945,7 +945,7 @@
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
     header, main, footer { position: relative; z-index: 10; width: 100%; }
 
-    /* NEXASHIELD: fullscreen icon + top-left long title shield */
+    /* NEXASHIELD: top-left long title shield + custom button hidden in fullscreen */
     .nexashield-box { position: relative; }
     .nexashield-title-lock {
       position: absolute;
@@ -990,13 +990,18 @@
       transition: opacity 0.2s ease;
       -webkit-tap-highlight-color: transparent;
     }
-    .nexashield-box:fullscreen .nexashield-fs-icon,
-    .nexashield-box:-webkit-full-screen .nexashield-fs-icon,
-    .nexashield-box:-ms-fullscreen .nexashield-fs-icon { display: flex; }
     .nexashield-box.nx-controls-visible .nexashield-fs-icon { opacity: 1; }
     .nexashield-box.nx-controls-idle .nexashield-fs-icon {
       opacity: 0;
       pointer-events: none;
+    }
+    .nexashield-box:fullscreen .nexashield-fs-icon,
+    .nexashield-box:-webkit-full-screen .nexashield-fs-icon,
+    .nexashield-box:-ms-fullscreen .nexashield-fs-icon,
+    .nexashield-box.nx-fullscreen-active .nexashield-fs-icon {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
     .nexashield-box:fullscreen,
     .nexashield-box:-webkit-full-screen,
@@ -1765,46 +1770,37 @@
           });
         }
 
-        // Nexashield-only fullscreen icon and 5-second idle auto-hide.
+        // Nexashield: custom button hidden permanently once fullscreen is entered.
         (() => {
           const box = document.getElementById("nexashieldBox");
           const toggle = document.getElementById("nexashieldFsToggle");
           if (!box || !toggle) return;
-          let nxIdleTimer = null;
           const enterIcon = toggle.querySelector(".nx-enter-icon");
           const exitIcon = toggle.querySelector(".nx-exit-icon");
           const isBoxFullscreen = () =>
             document.fullscreenElement === box ||
             document.webkitFullscreenElement === box ||
             document.msFullscreenElement === box;
-          const updateIcon = () => {
+          const syncFullscreenState = () => {
             const active = isBoxFullscreen();
+            box.classList.toggle("nx-fullscreen-active", active);
+            if (active) {
+              box.classList.remove("nx-controls-visible", "nx-controls-idle");
+              toggle.style.display = "none";
+            } else {
+              toggle.style.display = "";
+            }
             enterIcon.style.display = active ? "none" : "block";
             exitIcon.style.display = active ? "block" : "none";
             toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
             toggle.title = active ? "Exit fullscreen" : "Fullscreen";
           };
-          const showIcon = () => {
-            if (!isBoxFullscreen()) return;
-            box.classList.remove("nx-controls-idle");
-            box.classList.add("nx-controls-visible");
-            clearTimeout(nxIdleTimer);
-            nxIdleTimer = setTimeout(() => {
-              if (isBoxFullscreen()) {
-                box.classList.remove("nx-controls-visible");
-                box.classList.add("nx-controls-idle");
-              }
-            }, 5000);
-          };
           toggle.addEventListener("click", async (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (isBoxFullscreen()) return;
             try {
-              if (isBoxFullscreen()) {
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
-              } else if (box.requestFullscreen) {
+              if (box.requestFullscreen) {
                 await box.requestFullscreen();
               } else if (box.webkitRequestFullscreen) {
                 box.webkitRequestFullscreen();
@@ -1816,19 +1812,9 @@
             }
           });
           ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(type => {
-            document.addEventListener(type, () => {
-              clearTimeout(nxIdleTimer);
-              box.classList.remove("nx-controls-idle", "nx-controls-visible");
-              updateIcon();
-              if (isBoxFullscreen()) showIcon();
-            });
+            document.addEventListener(type, syncFullscreenState);
           });
-          // Parent-page activity is detected here. Cross-origin iframe-internal
-          // activity cannot be observed by the containing page due to browser security.
-          ["pointermove", "pointerdown", "touchstart", "mousemove", "keydown"].forEach(type => {
-            box.addEventListener(type, showIcon, { passive: true });
-          });
-          updateIcon();
+          syncFullscreenState();
         })();
       }
       // 3. ZOOM IFRAME PLAYER
