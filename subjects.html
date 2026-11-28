@@ -558,29 +558,6 @@
     let currentBatchParam = "cds-kilo";
     let currentModeParam = "live";
 
-    // --- SESSION STORAGE CACHE HELPERS ---
-    const PHANTOM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour per tab session
-
-    function readSessionCache(key, allowExpired = false) {
-      try {
-        const raw = sessionStorage.getItem(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || !("ts" in parsed)) return null;
-        const age = Date.now() - Number(parsed.ts || 0);
-        if (!allowExpired && age > PHANTOM_CACHE_TTL_MS) return null;
-        return parsed.data;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function writeSessionCache(key, data) {
-      try {
-        sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
-      } catch (e) {}
-    }
-
     function evaluateCadetAccess(data, localToken) {
       if (!data) {
         window.location.href = "intro.html";
@@ -622,7 +599,7 @@
       return true;
     }
 
-    // --- SECURE SESSION VALIDATION (WITH SESSION STORAGE CACHE) ---
+    // --- SECURE SESSION VALIDATION ---
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
     let curriculumRenderedOnce = false;
@@ -630,24 +607,13 @@
     if (!localUid || !localToken) {
       window.location.href = "intro.html";
     } else {
-      const cadetCacheKey = "phantom_cadet_cache_" + localUid;
-      const cachedCadet = readSessionCache(cadetCacheKey, false);
-
-      if (cachedCadet && evaluateCadetAccess(cachedCadet, localToken)) {
-        curriculumRenderedOnce = true;
-        renderBatchCurriculum(cachedCadet.allowedBatches || []);
-      }
-
       unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (!docSnap.exists()) {
-          try { sessionStorage.removeItem(cadetCacheKey); } catch (e) {}
           window.location.href = "intro.html";
           return;
         }
 
         const data = docSnap.data();
-        writeSessionCache(cadetCacheKey, data);
-
         if (!evaluateCadetAccess(data, localToken)) {
           return;
         }
@@ -657,12 +623,7 @@
           renderBatchCurriculum(data.allowedBatches || []);
         }
       }, (err) => {
-        console.warn("Cadet snapshot fallback:", err);
-        const staleCadet = readSessionCache(cadetCacheKey, true);
-        if (staleCadet && evaluateCadetAccess(staleCadet, localToken) && !curriculumRenderedOnce) {
-          curriculumRenderedOnce = true;
-          renderBatchCurriculum(staleCadet.allowedBatches || []);
-        }
+        console.warn("Cadet snapshot error:", err);
       });
     }
 
@@ -741,7 +702,6 @@
       if (unsubscribeSnapshot) unsubscribeSnapshot();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
-      sessionStorage.clear();
       window.location.href = "intro.html";
     };
   </script>
