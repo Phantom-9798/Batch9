@@ -6,6 +6,19 @@
   <title>☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ | Tactical Video Console</title>
   <script>
   (() => {
+    // Block new tabs / external page opens from this website
+    window.open = function() {
+      return null;
+    };
+    document.addEventListener('click', function(e) {
+      const linkEl = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!linkEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      return false;
+    }, true);
+
     let securityTriggered = false;
     function autoLogoutOnThreat(reason) {
       if (securityTriggered) return;
@@ -359,24 +372,34 @@
     .big-play-btn { width: 56px; height: 56px; background-color: #ff0000; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(255,0,0,0.95); }
     .big-play-btn::after { content: ''; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 14px solid #ffffff; margin-left: 2px; }
 
-    /* YouTube Fullscreen Prompt: shown cleanly without covering the Team Phantom watermark */
+    /* YouTube Fullscreen Prompt: large & clear on both mobile and laptop without blocking watermark */
     .yt-fullscreen-gate-badge {
       position: absolute;
       top: 12px;
-      left: 14px;
+      left: 12px;
       z-index: 2147483647;
-      background: rgba(2, 6, 23, 0.92);
-      border: 1px solid rgba(251, 191, 36, 0.8);
+      background: rgba(2, 6, 23, 0.96);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
       color: #fbbf24;
-      padding: 4px 10px;
-      border-radius: 8px;
+      padding: 7px 14px;
+      border-radius: 10px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 900;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.7px;
       pointer-events: none;
       white-space: nowrap;
       display: none;
+    }
+    @media (max-width: 768px) {
+      .yt-fullscreen-gate-badge {
+        top: 10px;
+        left: 10px;
+        padding: 6px 11px;
+        font-size: 11px;
+        letter-spacing: 0.4px;
+      }
     }
     #phantomConsoleScreen.yt-mode:not(.yt-fullscreen-unlocked) .yt-fullscreen-gate-badge {
       display: inline-block;
@@ -1210,7 +1233,7 @@
 
         <div class="video-viewport-box" id="videoViewportBox">
           <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
-          <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO FULLSCREEN TO PROCEED</div>
+          <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO PROCEED TO PLAY LECTURES</div>
 
           <div class="security-overlay" id="securityOverlay" onclick="activateStream()">
             <div class="brand-title">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
