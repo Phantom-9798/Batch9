@@ -88,6 +88,8 @@
       appId: "1:658049687096:web:8464788a43126a6bced0cd"
     };
 
+    const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
+
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     
@@ -122,6 +124,22 @@
       });
     }
 
+    async function isBackendStreamServerOnline() {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(`${PHANTOM_PROXY_BASE}/`, {
+          method: "GET",
+          signal: controller.signal,
+          cache: "no-store"
+        });
+        clearTimeout(tid);
+        return res && res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function renderLecturesList() {
       const urlParams = new URLSearchParams(window.location.search);
       currentBatch = urlParams.get('batch') || urlParams.get('squadron') || 'capf';
@@ -144,21 +162,22 @@
 
       onSnapshot(q, (snapshot) => {
         const dynamicLectures = [];
-        const seenVideos = new Set();
+        const seenKeys = new Set();
 
         snapshot.forEach(docSnap => {
           const d = docSnap.data();
-          const vUrl = (d.url || d.videoUrl || "").trim();
+          const hasStream = Boolean(((d.url || d.videoUrl || "").trim()));
           const cleanTitle = (d.title || "").trim().toLowerCase();
-          const uniqueKey = vUrl || cleanTitle;
+          const uniqueKey = `${docSnap.id}::${cleanTitle}`;
 
-          if (!seenVideos.has(uniqueKey)) {
-            seenVideos.add(uniqueKey);
+          if (!seenKeys.has(uniqueKey)) {
+            seenKeys.add(uniqueKey);
             dynamicLectures.push({
+              lectureId: docSnap.id,
+              hasStream: hasStream,
               lectureNo: String(d.order || dynamicLectures.length + 1).padStart(2, '0'),
               title: d.title,
               duration: d.duration || "",
-              videoId: vUrl,
               pdfUrl: d.pdfUrl || "#",
               order: Number(d.order) || 999
             });
@@ -169,7 +188,7 @@
 
         const combined = [...staticLectures];
         dynamicLectures.forEach(dyn => {
-          const exists = combined.some(st => (st.title && st.title.toLowerCase() === dyn.title.toLowerCase()) || (st.videoId && st.videoId === dyn.videoId));
+          const exists = combined.some(st => (st.title && st.title.toLowerCase() === dyn.title.toLowerCase()));
           if (!exists) combined.push(dyn);
         });
 
@@ -212,19 +231,15 @@
 
       let html = "";
       lectures.forEach((lec, idx) => {
-        let embedSrc = lec.videoId;
-        if (embedSrc.includes("youtu.be/") || embedSrc.includes("youtube.com/")) {
-          const match = embedSrc.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-          if (match && match[1]) {
-            embedSrc = match[1];
-          }
-        }
-
         const badgeIndex = idx % badgeStyles.length;
         const currentBadge = badgeStyles[badgeIndex];
         const classNumStr = String(idx + 1).padStart(2, '0');
         const durationText = lec.duration ? `• ⏱ ${lec.duration}` : '';
         const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
+        const safeLectureId = String(lec.lectureId || "").replace(/'/g, "\\'");
+        const safeBatch = String(currentBatch || "capf").replace(/'/g, "\\'");
+        const safeMode = String(mode || "live").replace(/'/g, "\\'");
+        const hasStreamFlag = lec.hasStream ? "1" : "0";
 
         html += `
           <div class="lecture-rect-row page-transition">
@@ -239,7 +254,7 @@
               </div>
             </div>
             <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
-              <button onclick="window.playLectureVideo('${embedSrc}', '${safeTitle}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn">
+              <button onclick="window.playLectureVideo('${safeLectureId}', '${safeTitle}', '${safeBatch}', '${safeMode}', '${hasStreamFlag}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn">
                 ▶ Watch
               </button>
               <button onclick="window.openClassNotes('${lec.pdfUrl}')" class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn">
@@ -252,15 +267,37 @@
       container.innerHTML = html;
     }
 
-    window.playLectureVideo = function(videoId, title) {
-      if (!videoId || videoId === "#" || videoId === "") {
+    window.playLectureVideo = async function(lectureId, title, batch, mode, hasStreamFlag) {
+      if (!lectureId || hasStreamFlag !== "1") {
         alert("It will be uploaded very soon.");
         return;
       }
+
+      const online = await isBackendStreamServerOnline();
+      if (!online) {
+        // When bot.py server is offline, never expose or fetch raw URLs in frontend
+        try {
+          sessionStorage.removeItem("phantom_current_video");
+        } catch (e) {}
+        alert("Stream server is currently offline. Please try again later.");
+        return;
+      }
+
       const cleanTitle = title || "TACTICAL SESSION";
-      sessionStorage.setItem("phantom_current_video", videoId);
-      sessionStorage.setItem("phantom_current_title", cleanTitle);
-      window.location.href = "player.html";
+      try {
+        sessionStorage.removeItem("phantom_current_video");
+        sessionStorage.setItem("phantom_current_lecture_id", lectureId);
+        sessionStorage.setItem("phantom_current_title", cleanTitle);
+        sessionStorage.setItem("phantom_active_squadron", batch || "capf");
+      } catch (e) {}
+
+      const params = new URLSearchParams({
+        id: lectureId,
+        batch: batch || "capf",
+        mode: mode || "live",
+        title: cleanTitle
+      });
+      window.location.href = `player.html?${params.toString()}`;
     };
 
     window.openClassNotes = function(url) {
@@ -287,7 +324,7 @@
   </script>
 
   <style>
-    * {
+- {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
