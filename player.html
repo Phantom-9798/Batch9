@@ -1421,6 +1421,7 @@
     let gdriveVirtualSeekSec = 0;
     let gdriveSpeedRate = 1;
     let ytFullscreenUnlocked = false;
+    let activeStreamToken = null;
 
     var PLAYER = {
       mode: 'youtube',
@@ -1605,7 +1606,7 @@
       var dlBtn = document.getElementById("portalDownloadBtn");
       var seekBar = document.getElementById("seekTrackBar");
       var canSkipButtons = (mode === 'youtube' || mode === 'archive');
-      var canDownload = (mode === 'archive' || mode === 'gdrive');
+      var canDownload = (mode === 'archive' || mode === 'gdrive' || mode === 'nexashield');
 
       [rwBtn, fwBtn].forEach(function(btn) {
         if (!btn) return;
@@ -1699,13 +1700,164 @@
       });
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    async function resolveLectureTokenFromBackend(lectureId) {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 7000);
+        const res = await fetch(PHANTOM_PROXY_BASE + "/api/resolve-stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lecture_id: String(lectureId) }),
+          signal: controller.signal
+        });
+        clearTimeout(tid);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.ok && data.stream_token) {
+          return data;
+        }
+        return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function renderStreamOfflineState(playerRoot, reasonText) {
+      isDirectArchiveVideo = false;
+      isGDriveEmbed = false;
+      isYouTubeSource = false;
+      PLAYER.mode = 'offline';
+      applyScreenLockForMode('nexashield');
+      applySourceButtonPermissions('nexashield');
+      var ov = document.getElementById('securityOverlay');
+      if (ov) {
+        ov.classList.add('hidden');
+        ov.style.display = 'none';
+      }
+      var pillEl = document.getElementById("streamModePill");
+      if (pillEl) {
+        pillEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> SERVER OFFLINE';
+        pillEl.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950 border border-red-500/50 text-red-300 text-[10px] font-orbitron uppercase font-bold";
+      }
+      playerRoot.innerHTML = `
+        <div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#020617;color:#f8fafc;text-align:center;padding:24px;">
+          <div style="font-family:'Orbitron',sans-serif;font-size:15px;font-weight:900;color:#fbbf24;margin-bottom:8px;">
+            ⚠️ STREAM SERVER OFFLINE
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;max-width:380px;line-height:1.5;">
+            ${reasonText || "Stream server is currently unavailable. Please try again later."}
+          </div>
+        </div>
+      `;
+    }
+
+    function mountNexashieldFrame(playerRoot, frameSrc) {
+      isDirectArchiveVideo = false;
+      isGDriveEmbed = false;
+      isYouTubeSource = false;
+      PLAYER.mode = 'nexashield';
+      applyScreenLockForMode('nexashield');
+      applySourceButtonPermissions('nexashield');
+      var ov = document.getElementById('securityOverlay');
+      if (ov) {
+        ov.classList.add('hidden');
+        ov.style.display = 'none';
+      }
+      playerRoot.innerHTML = `
+        <div class="archive-box nexashield-box" id="nexashieldBox">
+          <iframe
+            id="archiveIframe"
+            src="${frameSrc}"
+            class="archive-frame"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
+          </iframe>
+          <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
+          <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
+          <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
+            <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
+            </svg>
+            <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+              <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
+            </svg>
+          </button>
+        </div>
+      `;
+
+      attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
+
+      const nxTitleLock = document.getElementById("nexashieldTitleLock");
+      if (nxTitleLock) {
+        ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach(ev => {
+          nxTitleLock.addEventListener(ev, e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            return false;
+          }, { passive: false, capture: true });
+        });
+      }
+
+      // Nexashield: top-right fullscreen / exit-fullscreen toggle button + keep brand watermark visible in fullscreen.
+      (() => {
+        const box = document.getElementById("nexashieldBox");
+        const toggle = document.getElementById("nexashieldFsToggle");
+        if (!box || !toggle) return;
+        const brandTag = document.querySelector(".frame-locked-brand-tag");
+        const enterIcon = toggle.querySelector(".nx-enter-icon");
+        const exitIcon = toggle.querySelector(".nx-exit-icon");
+        const isBoxFullscreen = () =>
+          document.fullscreenElement === box ||
+          document.webkitFullscreenElement === box ||
+          document.msFullscreenElement === box;
+        const syncFullscreenIcon = () => {
+          const active = isBoxFullscreen();
+          enterIcon.style.display = active ? "none" : "block";
+          exitIcon.style.display = active ? "block" : "none";
+          toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+          toggle.title = active ? "Exit fullscreen" : "Fullscreen";
+          if (brandTag) {
+            if (active) {
+              if (brandTag.parentElement !== box) box.appendChild(brandTag);
+            } else {
+              const vp = document.getElementById("videoViewportBox");
+              if (vp && brandTag.parentElement !== vp) vp.appendChild(brandTag);
+            }
+          }
+        };
+        toggle.addEventListener("click", async (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          try {
+            if (isBoxFullscreen()) {
+              if (document.exitFullscreen) await document.exitFullscreen();
+              else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+              else if (document.msExitFullscreen) document.msExitFullscreen();
+            } else if (box.requestFullscreen) {
+              await box.requestFullscreen();
+            } else if (box.webkitRequestFullscreen) {
+              box.webkitRequestFullscreen();
+            } else if (box.msRequestFullscreen) {
+              box.msRequestFullscreen();
+            }
+          } catch (error) {
+            console.warn("Nexashield fullscreen could not be changed:", error);
+          }
+        });
+        ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(type => {
+          document.addEventListener(type, syncFullscreenIcon);
+        });
+        syncFullscreenIcon();
+      })();
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
       attachTopHalfShield(document.getElementById("topHalfBlockShield"));
 
       const urlParams = new URLSearchParams(window.location.search);
       let urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
       const urlTitle = urlParams.get("title");
-      const urlLectureId = urlParams.get("id") || urlParams.get("lecture_id");
+      const urlLectureId = urlParams.get("id") || urlParams.get("lecture_id") || sessionStorage.getItem("phantom_current_lecture_id");
       const isOfflineMode = urlParams.get("offline") === "1";
       const activeSquadron = getCurrentPlayerSquadron();
       const storedVideo = sessionStorage.getItem("phantom_current_video");
@@ -1791,6 +1943,39 @@
       });
 
       const playerRoot = document.getElementById("playerRoot");
+
+      // NEW SECURE TOKEN FLOW: When lecture ID is passed from lectures.html, resolve opaque token via bot.py
+      if (!finalVideo && urlLectureId && !isOfflineMode) {
+        const resolved = await resolveLectureTokenFromBackend(urlLectureId);
+        if (!resolved || !resolved.stream_token) {
+          renderStreamOfflineState(
+            playerRoot,
+            "Stream server is currently offline or this session could not be verified."
+          );
+          refreshCurrentDownloadButtonState();
+          return;
+        }
+        activeStreamToken = resolved.stream_token;
+        if (resolved.title && !urlTitle && !storedTitle) {
+          document.getElementById("playerTitle").innerText = resolved.title;
+          document.getElementById("lectureDetailTitle").innerText = resolved.title;
+          var fsTitleEl2 = document.getElementById("fsLectureTitle");
+          if (fsTitleEl2) fsTitleEl2.innerText = resolved.title;
+          PLAYER.lecture.title = resolved.title;
+        }
+        const maskedFrameUrl = PHANTOM_PROXY_BASE + "/api/stream-frame/" + encodeURIComponent(activeStreamToken);
+        PLAYER.lecture.source = "tok:" + activeStreamToken;
+        mountNexashieldFrame(playerRoot, maskedFrameUrl);
+        refreshCurrentDownloadButtonState();
+        return;
+      }
+
+      if (!finalVideo && !isOfflineMode) {
+        renderStreamOfflineState(playerRoot, "No active lecture session selected.");
+        refreshCurrentDownloadButtonState();
+        return;
+      }
+
       const ytId = extractYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
@@ -1890,98 +2075,7 @@
       }
       // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
       else if (!ytId && ((finalVideo && finalVideo.startsWith("http://") && !finalVideo.includes("zoom")) || (finalVideo && finalVideo.startsWith("https://") && !finalVideo.includes("zoom") && !finalVideo.includes("youtube") && !finalVideo.includes("youtu.be")))) {
-        isDirectArchiveVideo = false;
-        isGDriveEmbed = false;
-        isYouTubeSource = false;
-        PLAYER.mode = 'nexashield';
-        applyScreenLockForMode('nexashield');
-        applySourceButtonPermissions('nexashield');
-        playerRoot.innerHTML = `
-          <div class="archive-box nexashield-box" id="nexashieldBox">
-            <iframe
-              id="archiveIframe"
-              src="${finalVideo}"
-              class="archive-frame"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
-            </iframe>
-            <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
-            <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
-            <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
-              <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
-              </svg>
-              <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
-                <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
-              </svg>
-            </button>
-          </div>
-        `;
-
-        attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
-
-        const nxTitleLock = document.getElementById("nexashieldTitleLock");
-        if (nxTitleLock) {
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach(ev => {
-            nxTitleLock.addEventListener(ev, e => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-              return false;
-            }, { passive: false, capture: true });
-          });
-        }
-
-        // Nexashield: top-right fullscreen / exit-fullscreen toggle button + keep brand watermark visible in fullscreen.
-        (() => {
-          const box = document.getElementById("nexashieldBox");
-          const toggle = document.getElementById("nexashieldFsToggle");
-          if (!box || !toggle) return;
-          const brandTag = document.querySelector(".frame-locked-brand-tag");
-          const enterIcon = toggle.querySelector(".nx-enter-icon");
-          const exitIcon = toggle.querySelector(".nx-exit-icon");
-          const isBoxFullscreen = () =>
-            document.fullscreenElement === box ||
-            document.webkitFullscreenElement === box ||
-            document.msFullscreenElement === box;
-          const syncFullscreenIcon = () => {
-            const active = isBoxFullscreen();
-            enterIcon.style.display = active ? "none" : "block";
-            exitIcon.style.display = active ? "block" : "none";
-            toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
-            toggle.title = active ? "Exit fullscreen" : "Fullscreen";
-            if (brandTag) {
-              if (active) {
-                if (brandTag.parentElement !== box) box.appendChild(brandTag);
-              } else {
-                const vp = document.getElementById("videoViewportBox");
-                if (vp && brandTag.parentElement !== vp) vp.appendChild(brandTag);
-              }
-            }
-          };
-          toggle.addEventListener("click", async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            try {
-              if (isBoxFullscreen()) {
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
-              } else if (box.requestFullscreen) {
-                await box.requestFullscreen();
-              } else if (box.webkitRequestFullscreen) {
-                box.webkitRequestFullscreen();
-              } else if (box.msRequestFullscreen) {
-                box.msRequestFullscreen();
-              }
-            } catch (error) {
-              console.warn("Nexashield fullscreen could not be changed:", error);
-            }
-          });
-          ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(type => {
-            document.addEventListener(type, syncFullscreenIcon);
-          });
-          syncFullscreenIcon();
-        })();
+        mountNexashieldFrame(playerRoot, finalVideo);
       }
       // 3. ZOOM IFRAME PLAYER
       else if (!ytId && finalVideo && finalVideo.includes("zoom")) {
@@ -2511,7 +2605,7 @@
       var dlBtn = document.getElementById("portalDownloadBtn");
       var delBtn = document.getElementById("deleteDownloadedBtn");
       if (!dlBtn) return;
-      var canDownload = (isDirectArchiveVideo || isGDriveEmbed);
+      var canDownload = (isDirectArchiveVideo || isGDriveEmbed || !!activeStreamToken);
       if (!canDownload) {
         isCurrentLectureDownloaded = false;
         dlBtn.disabled = true;
@@ -2578,7 +2672,7 @@
     }
 
     async function startPortalDownload() {
-      if (!isDirectArchiveVideo && !isGDriveEmbed) return;
+      if (!isDirectArchiveVideo && !isGDriveEmbed && !activeStreamToken) return;
       if (activeDownloadController) return;
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
 
@@ -2605,7 +2699,9 @@
 
       var fetchTargetUrl = PLAYER.lecture.source;
       var currentSquadron = getCurrentPlayerSquadron();
-      if (isGDriveEmbed && PLAYER.gdriveId) {
+      if (activeStreamToken) {
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent("tok:" + activeStreamToken);
+      } else if (isGDriveEmbed && PLAYER.gdriveId) {
         var rawDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(PLAYER.gdriveId) + "/view";
         fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl);
       }
