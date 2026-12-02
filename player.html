@@ -70,7 +70,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-- {
+    * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -482,32 +482,59 @@
       pointer-events: none !important;
     }
 
-    .yt-custom-container { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    /* UPDATED YOUTUBE CUSTOM SHELL (NO EXTERNAL BRANDING OR REDIRECTS) */
+    .yt-custom-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+    }
     #ytPlayerFrame {
       position: absolute !important;
-      width: 100% !important;
-      height: 126% !important;
-      top: -13% !important;
-      left: 0 !important;
+      width: 108% !important;
+      height: 128% !important;
+      top: -14% !important;
+      left: -4% !important;
+      border: none !important;
       pointer-events: none !important;
     }
     #phantomConsoleScreen:fullscreen #ytPlayerFrame,
     #phantomConsoleScreen:-webkit-full-screen #ytPlayerFrame,
     #phantomConsoleScreen:-ms-fullscreen #ytPlayerFrame {
-      width: 100vw !important;
-      height: 100vh !important;
-      top: 0 !important;
-      left: 0 !important;
+      width: 108vw !important;
+      height: 118vh !important;
+      top: -9vh !important;
+      left: -4vw !important;
       pointer-events: none !important;
     }
-
+    .yt-top-mask-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 46px;
+      background: linear-gradient(180deg, #020617 65%, rgba(2, 6, 23, 0) 100%);
+      z-index: 68;
+      pointer-events: none;
+    }
+    .yt-bottom-brand-shield {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: #020617;
+      z-index: 72;
+      pointer-events: none;
+    }
     .yt-pause-brand-shield {
       display: none;
       position: absolute;
       right: 8px;
       bottom: 62px;
-      width: 145px;
-      height: 38px;
+      width: 165px;
+      height: 42px;
       background: #020617;
       border-radius: 6px;
       z-index: 70;
@@ -519,25 +546,25 @@
     #phantomConsoleScreen:fullscreen .yt-pause-brand-shield,
     #phantomConsoleScreen:-webkit-full-screen .yt-pause-brand-shield,
     #phantomConsoleScreen:-ms-fullscreen .yt-pause-brand-shield {
-      right: 14px;
-      bottom: 70px;
-      width: 165px;
-      height: 42px;
+      right: 16px;
+      bottom: 72px;
+      width: 180px;
+      height: 46px;
     }
     @media (max-width: 768px) {
       .yt-pause-brand-shield {
         right: 6px;
         bottom: 56px;
-        width: 120px;
-        height: 32px;
+        width: 132px;
+        height: 34px;
       }
       #phantomConsoleScreen:fullscreen .yt-pause-brand-shield,
       #phantomConsoleScreen:-webkit-full-screen .yt-pause-brand-shield,
       #phantomConsoleScreen:-ms-fullscreen .yt-pause-brand-shield {
         right: 8px;
         bottom: 60px;
-        width: 130px;
-        height: 34px;
+        width: 140px;
+        height: 36px;
       }
     }
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck {
@@ -553,7 +580,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 10px 14px;
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.9) 0%, rgba(2, 6, 23, 0) 100%);
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.94) 0%, rgba(2, 6, 23, 0) 100%);
       opacity: 1;
       transform: translateY(0);
       transition: opacity 0.25s ease, transform 0.25s ease;
@@ -574,7 +601,7 @@
       flex-direction: column;
       gap: 6px;
       padding: 10px 14px 10px;
-      background: linear-gradient(0deg, rgba(2, 6, 23, 0.94) 0%, rgba(2, 6, 23, 0.78) 76%, rgba(2, 6, 23, 0) 100%);
+      background: linear-gradient(0deg, rgba(2, 6, 23, 0.98) 0%, rgba(2, 6, 23, 0.92) 78%, rgba(2, 6, 23, 0) 100%);
       opacity: 1;
       transform: translateY(0);
       transition: opacity 0.25s ease, transform 0.25s ease;
@@ -1869,7 +1896,7 @@
           </div>
         `;
       }
-      // 4. YOUTUBE PLAYER
+      // 4. YOUTUBE PLAYER (CUSTOM SHIELDED STREAM SHELL)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -1879,9 +1906,11 @@
         applyScreenLockForMode('youtube');
         applySourceButtonPermissions('youtube');
         playerRoot.innerHTML = `
-          <div class="yt-custom-container is-paused" id="ytPwContainer">
+          <div class="yt-custom-container is-paused" id="ytPwContainer" oncontextmenu="return false;">
             <div id="ytPlayerFrame"></div>
-            <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
+            <div class="yt-top-mask-bar"></div>
+            <div class="yt-bottom-brand-shield"></div>
+            <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:75;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
             <div class="yt-pause-brand-shield" id="ytPauseBrandShield"></div>
             <div class="yt-pw-top-bar" id="ytPwTopBar">
               <button type="button" class="yt-pw-btn" onclick="if(isAnyFullscreen()){exitFullscreenOnly();}else{window.history.back();}" title="Back">
@@ -2011,7 +2040,7 @@
               iv_load_policy: 3,
               cc_load_policy: 0,
               playsinline: 1,
-              origin: window.location.origin
+              origin: (window.location.origin && window.location.origin !== 'null') ? window.location.origin : undefined
             },
             events: {
               onReady: () => {
