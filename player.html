@@ -482,7 +482,7 @@
       pointer-events: none !important;
     }
 
-    /* YOUTUBE NATIVE EMBED + CUSTOM CONTROLS + LINK-BLOCK SHIELDS */
+    /* CLEAN YOUTUBE NATIVE EMBED CONTAINER */
     .yt-custom-container {
       position: relative;
       width: 100%;
@@ -508,241 +508,8 @@
       left: 0 !important;
       pointer-events: auto !important;
     }
-    .yt-top-link-block {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 54px;
-      background: transparent;
-      z-index: 70;
-      pointer-events: auto;
-      cursor: default;
-    }
-    .yt-bottom-link-block {
-      position: absolute;
-      bottom: 54px;
-      left: 0;
-      right: 0;
-      height: 44px;
-      background: transparent;
-      z-index: 70;
-      pointer-events: auto;
-      cursor: default;
-    }
-    .yt-pause-brand-shield {
-      display: none;
-      position: absolute;
-      right: 8px;
-      bottom: 102px;
-      width: 150px;
-      height: 38px;
-      background: #020617;
-      border-radius: 6px;
-      z-index: 72;
-      pointer-events: auto;
-      cursor: default;
-    }
-    .yt-custom-container.is-paused .yt-pause-brand-shield {
-      display: block;
-    }
-    #phantomConsoleScreen:fullscreen .yt-pause-brand-shield,
-    #phantomConsoleScreen:-webkit-full-screen .yt-pause-brand-shield,
-    #phantomConsoleScreen:-ms-fullscreen .yt-pause-brand-shield {
-      right: 14px;
-      bottom: 112px;
-      width: 165px;
-      height: 42px;
-    }
-    @media (max-width: 768px) {
-      .yt-pause-brand-shield {
-        right: 6px;
-        bottom: 94px;
-        width: 120px;
-        height: 32px;
-      }
-      #phantomConsoleScreen:fullscreen .yt-pause-brand-shield,
-      #phantomConsoleScreen:-webkit-full-screen .yt-pause-brand-shield,
-      #phantomConsoleScreen:-ms-fullscreen .yt-pause-brand-shield {
-        right: 8px;
-        bottom: 102px;
-        width: 130px;
-        height: 34px;
-      }
-    }
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck {
       display: none !important;
-    }
-    .yt-pw-top-bar {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 92;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 14px;
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.9) 0%, rgba(2, 6, 23, 0) 100%);
-      opacity: 1;
-      transform: translateY(0);
-      transition: opacity 0.25s ease, transform 0.25s ease;
-      pointer-events: auto;
-    }
-    .yt-pw-hud-idle .yt-pw-top-bar {
-      opacity: 0 !important;
-      transform: translateY(-10px);
-      pointer-events: none !important;
-    }
-    .yt-pw-bottom-bar {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 96;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 10px 14px 10px;
-      background: linear-gradient(0deg, rgba(2, 6, 23, 0.94) 0%, rgba(2, 6, 23, 0.78) 76%, rgba(2, 6, 23, 0) 100%);
-      opacity: 1;
-      transform: translateY(0);
-      transition: opacity 0.25s ease, transform 0.25s ease;
-      pointer-events: auto;
-    }
-    .yt-pw-hud-idle .yt-pw-bottom-bar {
-      opacity: 0 !important;
-      transform: translateY(12px);
-      pointer-events: none !important;
-    }
-    .yt-pw-scrubber-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
-      font-weight: 800;
-      color: #f8fafc;
-    }
-    .yt-pw-speed-badge {
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(251, 191, 36, 0.55);
-      color: #fbbf24;
-      border-radius: 5px;
-      padding: 1px 6px;
-      font-size: 9px;
-      font-weight: 900;
-      line-height: 1.3;
-    }
-    .yt-pw-track {
-      flex: 1;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.26);
-      border-radius: 999px;
-      cursor: pointer;
-      position: relative;
-      overflow: visible;
-    }
-    .yt-pw-fill {
-      height: 100%;
-      width: 0%;
-      background: #0ea5e9;
-      border-radius: 999px;
-      position: relative;
-    }
-    .yt-pw-fill::after {
-      content: '';
-      position: absolute;
-      right: -5px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 11px;
-      height: 11px;
-      border-radius: 999px;
-      background: #38bdf8;
-      border: 2px solid #ffffff;
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.95);
-    }
-    .yt-pw-controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .yt-pw-left,
-    .yt-pw-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .yt-pw-btn {
-      background: transparent;
-      border: none;
-      color: #f8fafc;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 4px 7px;
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      line-height: 1;
-      transition: background 0.18s ease, color 0.18s ease;
-    }
-    .yt-pw-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-      color: #fbbf24;
-    }
-    .yt-pw-vol {
-      width: 64px;
-      height: 4px;
-      accent-color: #38bdf8;
-      cursor: pointer;
-    }
-    .yt-pw-speed-select {
-      background: rgba(15, 23, 42, 0.92);
-      color: #fbbf24;
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
-      font-weight: 900;
-      cursor: pointer;
-      outline: none;
-    }
-    .yt-pw-speed-select option {
-      background: #0f172a;
-      color: #ffffff;
-    }
-    #phantomConsoleScreen.yt-mode .frame-locked-brand-tag {
-      bottom: 66px !important;
-      right: 16px !important;
-      font-size: 15px !important;
-    }
-    #phantomConsoleScreen.yt-mode .yt-pw-hud-idle .frame-locked-brand-tag,
-    #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag {
-      bottom: 16px !important;
-      right: 16px !important;
-    }
-    @media (max-width: 640px) {
-      .yt-pw-bottom-bar {
-        padding: 8px 10px 8px;
-        gap: 4px;
-      }
-      .yt-pw-vol {
-        width: 44px;
-      }
-      .yt-pw-left,
-      .yt-pw-right {
-        gap: 6px;
-      }
-      .yt-pw-btn {
-        font-size: 10px;
-        padding: 3px 5px;
-      }
     }
 
     .skip-alert-badge {
@@ -1657,7 +1424,6 @@
         ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend"].forEach(function(ev) {
           lockShield.addEventListener(ev, function(e) {
             if (!lockShield.classList.contains("lock-enabled")) return;
-            if (isYouTubeSource) return;
             e.preventDefault();
             e.stopPropagation();
             if (isAnyFullscreen()) {
@@ -1678,7 +1444,7 @@
       });
 
       document.addEventListener("keydown", function(e) {
-        if (!isYouTubeSource && !isGDriveEmbed) return;
+        if (!isGDriveEmbed) return;
         var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1689,9 +1455,6 @@
         } else if (e.key === "ArrowRight" || key === "l") {
           e.preventDefault();
           triggerSideSeek("right");
-        } else if ((e.key === " " || key === "k") && isYouTubeSource) {
-          e.preventDefault();
-          toggleVideoPlay();
         }
       });
 
@@ -1899,7 +1662,7 @@
           </div>
         `;
       }
-      // 4. YOUTUBE NATIVE EMBED + CUSTOM CONTROLS
+      // 4. YOUTUBE NATIVE PLAYER (WITHOUT PW CUSTOM OVERLAYS/CONTROLS)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -1909,88 +1672,10 @@
         applyScreenLockForMode('youtube');
         applySourceButtonPermissions('youtube');
         playerRoot.innerHTML = `
-          <div class="yt-custom-container is-paused" id="ytPwContainer" oncontextmenu="return false;">
+          <div class="yt-custom-container" id="ytContainer">
             <div id="ytPlayerFrame"></div>
-            <div class="yt-top-link-block" id="ytTopLinkBlock" oncontextmenu="return false;"></div>
-            <div class="yt-bottom-link-block" id="ytBottomLinkBlock" oncontextmenu="return false;"></div>
-            <div class="yt-pause-brand-shield" id="ytPauseBrandShield" oncontextmenu="return false;"></div>
-            <div class="yt-pw-top-bar" id="ytPwTopBar">
-              <button type="button" class="yt-pw-btn" onclick="if(isAnyFullscreen()){exitFullscreenOnly();}else{window.history.back();}" title="Back">
-                &larr; <span id="ytPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
-              </button>
-            </div>
-            <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
-            <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
-            <div class="yt-pw-bottom-bar" id="ytPwBottomBar">
-              <div class="yt-pw-scrubber-row">
-                <span id="ytPwCurTime">0:00</span>
-                <span class="yt-pw-speed-badge" id="ytPwSpeedBadge">1x</span>
-                <div class="yt-pw-track" id="ytPwTrack" onclick="seekVideoTrack(event)">
-                  <div class="yt-pw-fill" id="ytPwFill"></div>
-                </div>
-                <span id="ytPwTotTime">0:00</span>
-              </div>
-              <div class="yt-pw-controls-row">
-                <div class="yt-pw-left">
-                  <button type="button" class="yt-pw-btn" id="ytPwPlayBtn" onclick="toggleVideoPlay()" title="Play / Pause">▶</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" title="Rewind 10s">↺ 10s</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" title="Forward 10s">10s ↻</button>
-                  <button type="button" class="yt-pw-btn" id="ytPwMuteBtn" onclick="toggleYtPwMute()" title="Mute / Unmute">🔊</button>
-                  <input type="range" class="yt-pw-vol" id="ytPwVolSlider" min="0" max="100" value="100" oninput="setYtPwVolume(this.value)" title="Volume" />
-                </div>
-                <div class="yt-pw-right">
-                  <select id="ytPwSpeedSelect" class="yt-pw-speed-select" onchange="updateVideoSpeed(this.value)" title="Playback Speed">
-                    <option value="1">1x</option>
-                    <option value="1.25">1.25x</option>
-                    <option value="1.5">1.5x</option>
-                    <option value="1.75">1.75x</option>
-                    <option value="2">2x</option>
-                  </select>
-                  <button type="button" class="yt-pw-btn" id="ytPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
-                </div>
-              </div>
-            </div>
           </div>
         `;
-
-        ["ytTopLinkBlock", "ytBottomLinkBlock", "ytPauseBrandShield"].forEach(function(shieldId) {
-          var el = document.getElementById(shieldId);
-          if (!el) return;
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend"].forEach(function(ev) {
-            el.addEventListener(ev, function(e) {
-              e.preventDefault();
-              e.stopPropagation();
-              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-              return false;
-            }, { passive: false, capture: true });
-          });
-        });
-
-        var ytHudTimer = null;
-        window.wakeYtPwHudFor5s = function() {
-          var box = document.getElementById("ytPwContainer");
-          if (!box) return;
-          box.classList.remove("yt-pw-hud-idle");
-          clearTimeout(ytHudTimer);
-          ytHudTimer = setTimeout(function() {
-            if (isPlaying && box) {
-              box.classList.add("yt-pw-hud-idle");
-            }
-          }, 5000);
-        };
-
-        var ytBox = document.getElementById("ytPwContainer");
-        if (ytBox) {
-          ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function(ev) {
-            ytBox.addEventListener(ev, window.wakeYtPwHudFor5s, { passive: true });
-          });
-        }
-
-        ["pointermove", "mousemove", "touchstart", "keydown"].forEach(function(ev) {
-          document.addEventListener(ev, function() {
-            if (isYouTubeSource && window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-          }, { passive: true });
-        });
 
         window.onYouTubeIframeAPIReady = () => {
           ytInstance = new YT.Player('ytPlayerFrame', {
@@ -1999,13 +1684,8 @@
             playerVars: {
               autoplay: 0,
               controls: 1,
-              disablekb: 1,
-              fs: 0,
               modestbranding: 1,
               rel: 0,
-              showinfo: 0,
-              iv_load_policy: 3,
-              cc_load_policy: 0,
               playsinline: 1,
               origin: (window.location.origin && window.location.origin !== 'null') ? window.location.origin : undefined
             },
@@ -2019,12 +1699,10 @@
                   isPlaying = true;
                   updatePlayLabel();
                   document.getElementById('securityOverlay').classList.add('hidden');
-                  if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else {
                   isPlaying = false;
                   updatePlayLabel();
-                  if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 }
               }
@@ -2043,44 +1721,6 @@
     function updatePlayLabel() {
       const btn = document.getElementById("playTrigger");
       if (btn) btn.innerText = isPlaying ? "⏸ PAUSE" : "▶ PLAY";
-      const pwPlay = document.getElementById("ytPwPlayBtn");
-      if (pwPlay) pwPlay.innerText = isPlaying ? "⏸" : "▶";
-      const ytContainer = document.getElementById("ytPwContainer");
-      if (ytContainer) {
-        if (isPlaying) ytContainer.classList.remove("is-paused");
-        else ytContainer.classList.add("is-paused");
-      }
-    }
-
-    function setYtPwVolume(val) {
-      const num = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
-      const slider = document.getElementById("ytPwVolSlider");
-      const muteBtn = document.getElementById("ytPwMuteBtn");
-      if (slider && String(slider.value) !== String(num)) slider.value = String(num);
-      if (isYouTubeSource && ytInstance && typeof ytInstance.setVolume === "function") {
-        if (num > 0 && typeof ytInstance.unMute === "function") ytInstance.unMute();
-        ytInstance.setVolume(num);
-      }
-      if (muteBtn) muteBtn.innerText = num === 0 ? "🔇" : "🔊";
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-    }
-
-    function toggleYtPwMute() {
-      if (!isYouTubeSource || !ytInstance) return;
-      const slider = document.getElementById("ytPwVolSlider");
-      const muteBtn = document.getElementById("ytPwMuteBtn");
-      const muted = typeof ytInstance.isMuted === "function" ? ytInstance.isMuted() : false;
-      if (muted || (slider && parseInt(slider.value, 10) === 0)) {
-        if (typeof ytInstance.unMute === "function") ytInstance.unMute();
-        const nextVol = (slider && parseInt(slider.value, 10) > 0) ? parseInt(slider.value, 10) : 100;
-        if (typeof ytInstance.setVolume === "function") ytInstance.setVolume(nextVol);
-        if (slider) slider.value = String(nextVol);
-        if (muteBtn) muteBtn.innerText = "🔊";
-      } else {
-        if (typeof ytInstance.mute === "function") ytInstance.mute();
-        if (muteBtn) muteBtn.innerText = "🔇";
-      }
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function activateStream() {
@@ -2119,17 +1759,12 @@
     function updateVideoSpeed(rate) {
       if (isGDriveEmbed) return;
       const spd = parseFloat(rate);
-      const badge = document.getElementById("ytPwSpeedBadge");
-      if (badge) badge.innerText = spd + "x";
-      const pwSel = document.getElementById("ytPwSpeedSelect");
-      if (pwSel && String(pwSel.value) !== String(rate)) pwSel.value = String(rate);
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) vid.playbackRate = spd;
       } else if (isYouTubeSource && ytInstance && ytInstance.setPlaybackRate) {
         ytInstance.setPlaybackRate(spd);
       }
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
@@ -2276,18 +1911,12 @@
             const pctStr = ((c / d) * 100) + "%";
             const fill = document.getElementById("trackFill");
             if (fill) fill.style.width = pctStr;
-            const pwFill = document.getElementById("ytPwFill");
-            if (pwFill) pwFill.style.width = pctStr;
             var curStr = formatSeconds(c);
             var totStr = formatSeconds(d);
             var curEl = document.getElementById("currentTimeLabel");
             var totEl = document.getElementById("totalTimeLabel");
             if (curEl) curEl.innerText = curStr;
             if (totEl) totEl.innerText = totStr;
-            var pwCur = document.getElementById("ytPwCurTime");
-            var pwTot = document.getElementById("ytPwTotTime");
-            if (pwCur) pwCur.innerText = curStr;
-            if (pwTot) pwTot.innerText = totStr;
           }
         }
       }, 400);
