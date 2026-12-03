@@ -121,21 +121,22 @@
     }
     .phantom-btn:active { transform: scale(0.96); }
 
-    /* Pre-start Loading Overlay (All modes except Google Drive) */
+    /* Fullscreen-only Pre-start Loading Curtain (All modes except Google Drive) */
     .phantom-prestart-loader {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2147483645;
-      background: rgba(2, 6, 23, 0.96);
+      width: 100vw;
+      height: 100vh;
+      z-index: 2147483647;
+      background: #020617;
       display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 14px;
       pointer-events: auto;
       user-select: none;
+      cursor: pointer;
     }
     .phantom-prestart-loader.active {
       display: flex;
@@ -144,8 +145,8 @@
       display: none !important;
     }
     .phantom-spinner {
-      width: 38px;
-      height: 38px;
+      width: 42px;
+      height: 42px;
       border: 3px solid rgba(251, 191, 36, 0.25);
       border-top-color: #fbbf24;
       border-radius: 50%;
@@ -156,11 +157,17 @@
     }
     .phantom-loading-text {
       font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 900;
       letter-spacing: 2px;
       color: #fbbf24;
       text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+    }
+    .phantom-loading-sub {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: #94a3b8;
     }
 
     /* 1. Corner Live Time Tracker Widget */
@@ -1176,6 +1183,13 @@
   </script>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden" oncontextmenu="return false;">
+  <!-- FULLSCREEN-ONLY PRE-START LOADING CURTAIN (ALL MODES EXCEPT GOOGLE DRIVE) -->
+  <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
+    <div class="phantom-spinner"></div>
+    <div class="phantom-loading-text">LOADING...</div>
+    <div class="phantom-loading-sub" id="phantomLoadingHint">TAP TO ENTER FULLSCREEN</div>
+  </div>
+
   <!-- CENTER POPUP DURING DOWNLOAD -->
   <div id="downloadStayPopup" class="download-stay-popup">
     <div style="font-family:'Orbitron',sans-serif; font-size:11px; color:#fbbf24; font-weight:900; margin-bottom:4px;">
@@ -1235,11 +1249,6 @@
         </div>
 
         <div class="video-viewport-box" id="videoViewportBox">
-          <div class="phantom-prestart-loader" id="phantomPrestartLoader">
-            <div class="phantom-spinner"></div>
-            <div class="phantom-loading-text">LOADING...</div>
-          </div>
-
           <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
           <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO FULL SCREEN TO PLAY LECTURES</div>
 
@@ -1453,11 +1462,15 @@
 
     function syncPrestartLoadingUI() {
       var loader = document.getElementById("phantomPrestartLoader");
+      var hint = document.getElementById("phantomLoadingHint");
       if (!loader) return;
       if (!isNonGDriveMode() || videoHasStarted) {
         loader.classList.remove("active");
-      } else {
-        loader.classList.add("active");
+        return;
+      }
+      loader.classList.add("active");
+      if (hint) {
+        hint.innerText = isAnyFullscreen() ? "STARTING LECTURE..." : "TAP TO ENTER FULLSCREEN";
       }
     }
 
@@ -2420,6 +2433,7 @@
       var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
       const nowFs = isAnyFullscreen();
       PLAYER.isFullscreen = nowFs;
+      syncPrestartLoadingUI();
       if (screen) {
         screen.classList.toggle("gdrive-iframe-fs", !!(nowFs && fsEl && fsEl.id === "gdriveIframe"));
       }
