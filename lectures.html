@@ -646,6 +646,64 @@
       color: #94a3b8;
     }
 
+    /* SPECIAL ARCHIVE PRE-START LOADER WITH CIRCULAR PERCENTAGE RING */
+    .archive-special-loader {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 80;
+      background: rgba(2, 6, 23, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+      user-select: none;
+    }
+    .archive-special-loader.active {
+      display: flex;
+    }
+    .arc-ring-wrap {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arc-ring-circle {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: conic-gradient(#fbbf24 var(--arc-pct, 0%), rgba(255, 255, 255, 0.14) 0%);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      transition: background 0.18s linear;
+    }
+    .arc-ring-pct {
+      position: absolute;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+    .arc-loader-title {
+      font-family: "Orbitron", sans-serif;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 2.2px;
+      color: #ffffff;
+    }
+    .arc-loader-sub {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: #fbbf24;
+    }
+
     #phantomConsoleScreen {
       position: relative;
       width: 100%;
@@ -1053,7 +1111,8 @@
       pointer-events: none !important;
     }
 
-    #phantomConsoleScreen.yt-mode .phantom-bottom-deck {
+    #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
+    #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
       display: none !important;
     }
     .yt-pw-top-bar {
@@ -1217,13 +1276,16 @@
       background: #0f172a;
       color: #ffffff;
     }
-    #phantomConsoleScreen.yt-mode .frame-locked-brand-tag {
+    #phantomConsoleScreen.yt-mode .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode .frame-locked-brand-tag {
       bottom: 66px !important;
       right: 16px !important;
       font-size: 18px !important;
     }
     #phantomConsoleScreen.yt-mode .yt-pw-hud-idle .frame-locked-brand-tag,
-    #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag {
+    #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode .yt-pw-hud-idle .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode.fs-idle .frame-locked-brand-tag {
       bottom: 16px !important;
       right: 16px !important;
     }
@@ -2027,6 +2089,8 @@
     let isPlayerStageOpen = false;
     let isClosingPlayerStage = false;
     let prestartFallbackTimer = null;
+    let archivePctInterval = null;
+    let archiveCurrentPct = 0;
 
     var PLAYER = {
       mode: "youtube",
@@ -2041,6 +2105,57 @@
         squadron: getCurrentPlayerSquadron()
       }
     };
+
+    function updateArchiveLoadingPercent(pctValue) {
+      var clamped = Math.max(0, Math.min(100, Math.round(pctValue)));
+      if (clamped < archiveCurrentPct && clamped < 100) {
+        clamped = archiveCurrentPct;
+      }
+      archiveCurrentPct = clamped;
+      var ring = document.getElementById("arcRingCircle");
+      var pctText = document.getElementById("arcRingPct");
+      if (ring) ring.style.setProperty("--arc-pct", clamped + "%");
+      if (pctText) pctText.innerText = clamped + "%";
+    }
+
+    function startArchiveLoadingProgress(vidEl) {
+      stopArchiveLoadingProgress();
+      archiveCurrentPct = 0;
+      updateArchiveLoadingPercent(1);
+      var loader = document.getElementById("archiveSpecialLoader");
+      if (loader) loader.classList.add("active");
+
+      archivePctInterval = setInterval(function () {
+        if (!isDirectArchiveVideo || videoHasStarted || !isPlayerStageOpen) {
+          stopArchiveLoadingProgress();
+          return;
+        }
+        var computedPct = 0;
+        if (vidEl && vidEl.duration && vidEl.duration > 0 && vidEl.buffered && vidEl.buffered.length > 0) {
+          try {
+            var bufEnd = vidEl.buffered.end(vidEl.buffered.length - 1);
+            computedPct = Math.min(99, Math.round((bufEnd / vidEl.duration) * 100));
+          } catch (e) {}
+        }
+        if (computedPct > archiveCurrentPct) {
+          updateArchiveLoadingPercent(computedPct);
+        } else if (archiveCurrentPct < 94) {
+          updateArchiveLoadingPercent(archiveCurrentPct + 2);
+        }
+      }, 300);
+    }
+
+    function stopArchiveLoadingProgress(completeTo100) {
+      if (archivePctInterval) {
+        clearInterval(archivePctInterval);
+        archivePctInterval = null;
+      }
+      if (completeTo100) {
+        updateArchiveLoadingPercent(100);
+      }
+      var loader = document.getElementById("archiveSpecialLoader");
+      if (loader) loader.classList.remove("active");
+    }
 
     function applyHighestAvailableYouTubeQuality(playerRef) {
       var targetPlayer = playerRef || ytInstance;
@@ -2088,6 +2203,7 @@
         clearTimeout(prestartFallbackTimer);
         prestartFallbackTimer = null;
       }
+      stopArchiveLoadingProgress(true);
       syncPrestartLoadingUI();
     }
 
@@ -2160,6 +2276,7 @@
       isPlayerStageOpen = false;
       hasEnteredFullscreenOnce = false;
       isPlaying = false;
+      stopArchiveLoadingProgress(false);
       if (prestartFallbackTimer) {
         clearTimeout(prestartFallbackTimer);
         prestartFallbackTimer = null;
@@ -2335,6 +2452,7 @@
       if (screen) {
         screen.classList.toggle("gdrive-mode", mode === "gdrive");
         screen.classList.toggle("yt-mode", mode === "youtube");
+        screen.classList.toggle("archive-mode", mode === "archive");
         screen.classList.toggle("nx-mode", mode === "nexashield");
         screen.classList.remove("fs-idle");
       }
@@ -2479,6 +2597,86 @@
       });
     }
 
+    function bindPwGestureAndHud(containerId, gestureId) {
+      var hudTimer = null;
+      var wakeHud = function () {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.classList.remove("yt-pw-hud-idle");
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(function () {
+          if (isPlaying && box) {
+            box.classList.add("yt-pw-hud-idle");
+          }
+        }, 5000);
+      };
+      window.wakeYtPwHudFor5s = wakeHud;
+
+      var boxEl = document.getElementById(containerId);
+      if (boxEl) {
+        ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
+          boxEl.addEventListener(ev, wakeHud, { passive: true });
+        });
+      }
+
+      var gestureEl = document.getElementById(gestureId);
+      if (gestureEl) {
+        var singleTapTimer = null;
+        var lastTapMs = 0;
+        var lastTapClientX = 0;
+        var ignoreMouseUntil = 0;
+        function handleSurfaceTap(clientX) {
+          wakeHud();
+          if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+          var now = Date.now();
+          var rect = gestureEl.getBoundingClientRect();
+          var isLeft = clientX - rect.left < rect.width / 2;
+          if (now - lastTapMs > 30 && now - lastTapMs < 340 && Math.abs(clientX - lastTapClientX) < 100) {
+            if (singleTapTimer) {
+              clearTimeout(singleTapTimer);
+              singleTapTimer = null;
+            }
+            lastTapMs = 0;
+            triggerSideSeek(isLeft ? "left" : "right");
+          } else {
+            lastTapMs = now;
+            lastTapClientX = clientX;
+            if (singleTapTimer) clearTimeout(singleTapTimer);
+            singleTapTimer = setTimeout(function () {
+              singleTapTimer = null;
+              toggleVideoPlay();
+              wakeHud();
+            }, 240);
+          }
+        }
+        gestureEl.addEventListener("dblclick", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (singleTapTimer) {
+            clearTimeout(singleTapTimer);
+            singleTapTimer = null;
+          }
+          var rect = gestureEl.getBoundingClientRect();
+          var isLeft = e.clientX - rect.left < rect.width / 2;
+          triggerSideSeek(isLeft ? "left" : "right");
+        });
+        gestureEl.addEventListener("touchend", function (e) {
+          var t = e.changedTouches && e.changedTouches[0];
+          if (!t) return;
+          e.preventDefault();
+          e.stopPropagation();
+          ignoreMouseUntil = Date.now() + 500;
+          handleSurfaceTap(t.clientX);
+        }, { passive: false });
+        gestureEl.addEventListener("click", function (e) {
+          if (Date.now() < ignoreMouseUntil) return;
+          e.preventDefault();
+          e.stopPropagation();
+          handleSurfaceTap(e.clientX);
+        });
+      }
+    }
+
     function initPlayerWithSource(rawVideo, rawTitle) {
       var stage = document.getElementById("phantomInPagePlayerStage");
       if (stage) stage.classList.add("active");
@@ -2488,6 +2686,7 @@
       hasEnteredFullscreenOnce = false;
       videoHasStarted = false;
       isPlaying = false;
+      stopArchiveLoadingProgress(false);
 
       if (prestartFallbackTimer) {
         clearTimeout(prestartFallbackTimer);
@@ -2585,7 +2784,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER
+      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS + CIRCULAR % LOADER
       else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:"))) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2596,7 +2795,7 @@
         var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
         PLAYER.lecture.source = directArchiveSrc;
         playerRoot.innerHTML = `
-          <div class="archive-box">
+          <div class="archive-box yt-custom-container" id="arcPwContainer">
             <video
               id="archiveVideo"
               src="${directArchiveSrc}"
@@ -2607,15 +2806,74 @@
               playsinline
               oncontextmenu="return false;">
             </video>
+            <div id="arcPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
+            <div class="archive-special-loader active" id="archiveSpecialLoader">
+              <div class="arc-ring-wrap">
+                <div class="arc-ring-circle" id="arcRingCircle" style="--arc-pct: 0%;"></div>
+                <div class="arc-ring-pct" id="arcRingPct">0%</div>
+              </div>
+              <div class="arc-loader-title">LOADING</div>
+              <div class="arc-loader-sub">STARTING VIDEO</div>
+            </div>
+            <div class="yt-pw-top-bar" id="arcPwTopBar">
+              <button type="button" class="yt-pw-btn" onclick="returnToLecturesPage()" title="Back">
+                &larr; <span id="arcPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
+              </button>
+            </div>
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
+            <div class="yt-pw-bottom-bar" id="arcPwBottomBar">
+              <div class="yt-pw-scrubber-row">
+                <span id="arcPwCurTime">0:00</span>
+                <span class="yt-pw-speed-badge" id="arcPwSpeedBadge">1x</span>
+                <div class="yt-pw-track" id="arcPwTrack" onclick="seekVideoTrack(event)">
+                  <div class="yt-pw-fill" id="arcPwFill"></div>
+                </div>
+                <span id="arcPwTotTime">0:00</span>
+              </div>
+              <div class="yt-pw-controls-row">
+                <div class="yt-pw-left">
+                  <button type="button" class="yt-pw-btn" id="arcPwPlayBtn" onclick="toggleVideoPlay()" title="Play / Pause">▶</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" title="Rewind 10s">↺ 10s</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" title="Forward 10s">10s ↻</button>
+                  <button type="button" class="yt-pw-btn" id="arcPwMuteBtn" onclick="toggleArchiveMute()" title="Mute / Unmute">🔊</button>
+                  <input type="range" class="yt-pw-vol" id="arcPwVolSlider" min="0" max="100" value="100" oninput="setArchiveVolume(this.value)" title="Volume" />
+                </div>
+                <div class="yt-pw-right">
+                  <select id="arcPwSpeedSelect" class="yt-pw-speed-select" onchange="updateVideoSpeed(this.value)" title="Playback Speed">
+                    <option value="1">1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="1.75">1.75x</option>
+                    <option value="2">2x</option>
+                  </select>
+                  <button type="button" class="yt-pw-btn" id="arcPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
+                </div>
+              </div>
+            </div>
           </div>
         `;
+
+        bindSeekTrackInteraction(document.getElementById("arcPwTrack"));
+        bindPwGestureAndHud("arcPwContainer", "arcPwGestureSurface");
+
         var archVid = document.getElementById("archiveVideo");
         if (archVid) {
           archVid.controls = false;
+          startArchiveLoadingProgress(archVid);
+          archVid.addEventListener("progress", () => {
+            if (!videoHasStarted && archVid.duration > 0 && archVid.buffered && archVid.buffered.length > 0) {
+              try {
+                var p = Math.min(99, Math.round((archVid.buffered.end(archVid.buffered.length - 1) / archVid.duration) * 100));
+                if (p > archiveCurrentPct) updateArchiveLoadingPercent(p);
+              } catch (e) {}
+            }
+          });
           archVid.addEventListener("playing", () => {
             markVideoStarted();
+            isPlaying = true;
+            updatePlayLabel();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("timeupdate", () => {
             if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
@@ -2824,86 +3082,7 @@
         `;
 
         bindSeekTrackInteraction(document.getElementById("ytPwTrack"));
-
-        var ytHudTimer = null;
-        window.wakeYtPwHudFor5s = function () {
-          var box = document.getElementById("ytPwContainer");
-          if (!box) return;
-          box.classList.remove("yt-pw-hud-idle");
-          clearTimeout(ytHudTimer);
-          ytHudTimer = setTimeout(function () {
-            if (isPlaying && box) {
-              box.classList.add("yt-pw-hud-idle");
-            }
-          }, 5000);
-        };
-
-        var ytBox = document.getElementById("ytPwContainer");
-        if (ytBox) {
-          ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
-            ytBox.addEventListener(ev, window.wakeYtPwHudFor5s, { passive: true });
-          });
-        }
-
-        var ytGesture = document.getElementById("ytPwGestureSurface");
-        if (ytGesture) {
-          var singleTapTimer = null;
-          var lastTapMs = 0;
-          var lastTapClientX = 0;
-          var ignoreMouseUntil = 0;
-          function handleSurfaceTap(clientX) {
-            window.wakeYtPwHudFor5s();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-            var now = Date.now();
-            var rect = ytGesture.getBoundingClientRect();
-            var isLeft = clientX - rect.left < rect.width / 2;
-            if (now - lastTapMs > 30 && now - lastTapMs < 340 && Math.abs(clientX - lastTapClientX) < 100) {
-              if (singleTapTimer) {
-                clearTimeout(singleTapTimer);
-                singleTapTimer = null;
-              }
-              lastTapMs = 0;
-              triggerSideSeek(isLeft ? "left" : "right");
-            } else {
-              lastTapMs = now;
-              lastTapClientX = clientX;
-              if (singleTapTimer) clearTimeout(singleTapTimer);
-              singleTapTimer = setTimeout(function () {
-                singleTapTimer = null;
-                toggleVideoPlay();
-                window.wakeYtPwHudFor5s();
-              }, 240);
-            }
-          }
-          ytGesture.addEventListener("dblclick", function (e) {
-            if (!isYouTubeSource) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (singleTapTimer) {
-              clearTimeout(singleTapTimer);
-              singleTapTimer = null;
-            }
-            var rect = ytGesture.getBoundingClientRect();
-            var isLeft = e.clientX - rect.left < rect.width / 2;
-            triggerSideSeek(isLeft ? "left" : "right");
-          });
-          ytGesture.addEventListener("touchend", function (e) {
-            if (!isYouTubeSource) return;
-            var t = e.changedTouches && e.changedTouches[0];
-            if (!t) return;
-            e.preventDefault();
-            e.stopPropagation();
-            ignoreMouseUntil = Date.now() + 500;
-            handleSurfaceTap(t.clientX);
-          }, { passive: false });
-          ytGesture.addEventListener("click", function (e) {
-            if (!isYouTubeSource) return;
-            if (Date.now() < ignoreMouseUntil) return;
-            e.preventDefault();
-            e.stopPropagation();
-            handleSurfaceTap(e.clientX);
-          });
-        }
+        bindPwGestureAndHud("ytPwContainer", "ytPwGestureSurface");
 
         const mountYouTubePlayer = () => {
           if (!window.YT || !window.YT.Player) return;
@@ -2982,7 +3161,7 @@
         if (!videoHasStarted && isPlayerStageOpen) {
           markVideoStarted();
         }
-      }, 12000);
+      }, 15000);
 
       refreshCurrentDownloadButtonState();
     }
@@ -3000,7 +3179,7 @@
         ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend"].forEach(function (ev) {
           lockShield.addEventListener(ev, function (e) {
             if (!lockShield.classList.contains("lock-enabled")) return;
-            if (isYouTubeSource) return;
+            if (isYouTubeSource || isDirectArchiveVideo) return;
             e.preventDefault();
             e.stopPropagation();
             if (isAnyFullscreen()) {
@@ -3025,7 +3204,7 @@
 
       document.addEventListener("keydown", function (e) {
         if (!isPlayerStageOpen) return;
-        if (!isYouTubeSource && !isGDriveEmbed) return;
+        if (!isYouTubeSource && !isDirectArchiveVideo && !isGDriveEmbed) return;
         var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3036,7 +3215,7 @@
         } else if (e.key === "ArrowRight" || key === "l") {
           e.preventDefault();
           triggerSideSeek("right");
-        } else if ((e.key === " " || key === "k") && isYouTubeSource) {
+        } else if ((e.key === " " || key === "k") && (isYouTubeSource || isDirectArchiveVideo)) {
           e.preventDefault();
           toggleVideoPlay();
         }
@@ -3048,6 +3227,40 @@
       if (btn) btn.innerText = isPlaying ? "⏸ PAUSE" : "▶ PLAY";
       const pwPlay = document.getElementById("ytPwPlayBtn");
       if (pwPlay) pwPlay.innerText = isPlaying ? "⏸" : "▶";
+      const arcPlay = document.getElementById("arcPwPlayBtn");
+      if (arcPlay) arcPlay.innerText = isPlaying ? "⏸" : "▶";
+    }
+
+    function setArchiveVolume(val) {
+      const num = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+      const slider = document.getElementById("arcPwVolSlider");
+      const muteBtn = document.getElementById("arcPwMuteBtn");
+      const vid = document.getElementById("archiveVideo");
+      if (slider && String(slider.value) !== String(num)) slider.value = String(num);
+      if (vid) {
+        vid.volume = num / 100;
+        vid.muted = num === 0;
+      }
+      if (muteBtn) muteBtn.innerText = num === 0 ? "🔇" : "🔊";
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+    }
+
+    function toggleArchiveMute() {
+      const vid = document.getElementById("archiveVideo");
+      const slider = document.getElementById("arcPwVolSlider");
+      const muteBtn = document.getElementById("arcPwMuteBtn");
+      if (!vid) return;
+      if (vid.muted || vid.volume === 0) {
+        var nextVol = slider && parseInt(slider.value, 10) > 0 ? parseInt(slider.value, 10) : 100;
+        vid.muted = false;
+        vid.volume = nextVol / 100;
+        if (slider) slider.value = String(nextVol);
+        if (muteBtn) muteBtn.innerText = "🔊";
+      } else {
+        vid.muted = true;
+        if (muteBtn) muteBtn.innerText = "🔇";
+      }
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function setYtPwVolume(val) {
@@ -3094,8 +3307,12 @@
       const spd = parseFloat(rate);
       const badge = document.getElementById("ytPwSpeedBadge");
       if (badge) badge.innerText = spd + "x";
+      const arcBadge = document.getElementById("arcPwSpeedBadge");
+      if (arcBadge) arcBadge.innerText = spd + "x";
       const pwSel = document.getElementById("ytPwSpeedSelect");
       if (pwSel && String(pwSel.value) !== String(rate)) pwSel.value = String(rate);
+      const arcSel = document.getElementById("arcPwSpeedSelect");
+      if (arcSel && String(arcSel.value) !== String(rate)) arcSel.value = String(rate);
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) vid.playbackRate = spd;
@@ -3213,7 +3430,7 @@
 
     function seekVideoTrack(e) {
       if (isGDriveEmbed) return;
-      var trackEl = e.currentTarget || document.getElementById("ytPwTrack") || document.getElementById("seekTrackBar");
+      var trackEl = e.currentTarget || document.getElementById("ytPwTrack") || document.getElementById("arcPwTrack") || document.getElementById("seekTrackBar");
       if (!trackEl) return;
       var rect = trackEl.getBoundingClientRect();
       if (!rect || rect.width <= 0) return;
@@ -3224,8 +3441,12 @@
         const vid = document.getElementById("archiveVideo");
         if (vid && vid.duration > 0) {
           vid.currentTime = pos * vid.duration;
+          const arcFill = document.getElementById("arcPwFill");
+          if (arcFill) arcFill.style.width = pos * 100 + "%";
           const fill = document.getElementById("trackFill");
           if (fill) fill.style.width = pos * 100 + "%";
+          const arcCur = document.getElementById("arcPwCurTime");
+          if (arcCur) arcCur.innerText = formatSeconds(pos * vid.duration);
         }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
@@ -3255,12 +3476,21 @@
             const c = vid.currentTime || 0;
             const d = vid.duration || 0;
             if (c > 0 && !videoHasStarted) markVideoStarted();
+            const pctStr = (c / d) * 100 + "%";
+            const arcFill = document.getElementById("arcPwFill");
+            if (arcFill) arcFill.style.width = pctStr;
             const fill = document.getElementById("trackFill");
-            if (fill) fill.style.width = (c / d) * 100 + "%";
+            if (fill) fill.style.width = pctStr;
+            var curStr = formatSeconds(c);
+            var totStr = formatSeconds(d);
+            var arcCur = document.getElementById("arcPwCurTime");
+            var arcTot = document.getElementById("arcPwTotTime");
+            if (arcCur) arcCur.innerText = curStr;
+            if (arcTot) arcTot.innerText = totStr;
             var curEl = document.getElementById("currentTimeLabel");
             var totEl = document.getElementById("totalTimeLabel");
-            if (curEl) curEl.innerText = formatSeconds(c);
-            if (totEl) totEl.innerText = formatSeconds(d);
+            if (curEl) curEl.innerText = curStr;
+            if (totEl) totEl.innerText = totStr;
           }
           return;
         }
