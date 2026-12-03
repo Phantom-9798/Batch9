@@ -50,7 +50,6 @@
         }, 900);
       }
 
-      // Block new tabs / external page opens from this website
       window.open = function () {
         return null;
       };
@@ -90,10 +89,8 @@
         }
       });
 
-      // 1. Disable right-click context menu
       document.addEventListener("contextmenu", (event) => event.preventDefault());
 
-      // 2. Block DevTools, save, print, and source shortcuts
       document.addEventListener("keydown", (event) => {
         const key = (event.key || "").toUpperCase();
         const isBlockedShortcut =
@@ -109,7 +106,6 @@
         }
       });
 
-      // 3. Detect injected downloaders or debugger pauses
       setInterval(() => {
         if (securityTriggered) return;
 
@@ -127,7 +123,6 @@
         }
       }, 1500);
 
-      // 4. Periodically clear console output
       setInterval(() => {
         if (!securityTriggered) {
           try {
@@ -1039,11 +1034,9 @@
     #ytPlayerFrame {
       position: absolute !important;
       width: 100% !important;
-      height: 132% !important;
-      top: -16% !important;
+      height: 126% !important;
+      top: -13% !important;
       left: 0 !important;
-      transform: scale(1.16) !important;
-      transform-origin: center center !important;
       pointer-events: none !important;
     }
     #phantomConsoleScreen:fullscreen #ytPlayerFrame,
@@ -1055,8 +1048,6 @@
       height: 100vh !important;
       top: 0 !important;
       left: 0 !important;
-      transform: scale(1.18) !important;
-      transform-origin: center center !important;
       pointer-events: none !important;
     }
 
@@ -2049,6 +2040,27 @@
       }
     };
 
+    function applyHighestAvailableYouTubeQuality(playerRef) {
+      var targetPlayer = playerRef || ytInstance;
+      if (!targetPlayer || typeof targetPlayer.setPlaybackQuality !== "function") return;
+      var priorityOrder = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
+      var chosen = "hd1080";
+      try {
+        if (typeof targetPlayer.getAvailableQualityLevels === "function") {
+          var levels = targetPlayer.getAvailableQualityLevels() || [];
+          for (var i = 0; i < priorityOrder.length; i++) {
+            if (levels.indexOf(priorityOrder[i]) !== -1) {
+              chosen = priorityOrder[i];
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+      try {
+        targetPlayer.setPlaybackQuality(chosen);
+      } catch (e) {}
+    }
+
     function isAnyFullscreen() {
       return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
     }
@@ -2133,7 +2145,10 @@
         const vid = document.getElementById("archiveVideo");
         if (vid) vid.play().catch(function () {});
       } else if (isYouTubeSource && ytInstance && typeof ytInstance.playVideo === "function") {
-        try { ytInstance.playVideo(); } catch (e) {}
+        try {
+          applyHighestAvailableYouTubeQuality(ytInstance);
+          ytInstance.playVideo();
+        } catch (e) {}
       }
     }
 
@@ -2912,13 +2927,17 @@
               origin: window.location.origin
             },
             events: {
-              onReady: () => {
+              onReady: (ev) => {
                 PLAYER.isReady = true;
                 startTimerSync();
-                try { ytInstance.playVideo(); } catch (err) {}
+                try {
+                  applyHighestAvailableYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
+                  ytInstance.playVideo();
+                } catch (err) {}
               },
               onStateChange: (e) => {
                 if (e.data === YT.PlayerState.PLAYING) {
+                  applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
@@ -2928,7 +2947,10 @@
                   isPlaying = false;
                   updatePlayLabel();
                   if (isPlayerStageOpen && !isClosingPlayerStage && e.data === YT.PlayerState.CUED) {
-                    try { ytInstance.playVideo(); } catch (err) {}
+                    try {
+                      applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
+                      ytInstance.playVideo();
+                    } catch (err) {}
                   }
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
