@@ -121,6 +121,48 @@
     }
     .phantom-btn:active { transform: scale(0.96); }
 
+    /* Pre-start Loading Overlay (All modes except Google Drive) */
+    .phantom-prestart-loader {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2147483645;
+      background: rgba(2, 6, 23, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      pointer-events: auto;
+      user-select: none;
+    }
+    .phantom-prestart-loader.active {
+      display: flex;
+    }
+    #phantomConsoleScreen.gdrive-mode .phantom-prestart-loader {
+      display: none !important;
+    }
+    .phantom-spinner {
+      width: 38px;
+      height: 38px;
+      border: 3px solid rgba(251, 191, 36, 0.25);
+      border-top-color: #fbbf24;
+      border-radius: 50%;
+      animation: phantomSpin 0.85s linear infinite;
+    }
+    @keyframes phantomSpin {
+      to { transform: rotate(360deg); }
+    }
+    .phantom-loading-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fbbf24;
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+    }
+
     /* 1. Corner Live Time Tracker Widget */
     #phantomStudyTimerWidget {
       position: fixed;
@@ -1176,7 +1218,7 @@
           </h1>
         </div>
       </div>
-      <button onclick="window.history.back()" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-[11px] font-orbitron font-bold px-2.5 py-1 rounded-md uppercase tracking-wider transition cursor-pointer phantom-btn flex items-center gap-1">
+      <button onclick="returnToLecturesPage()" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-[11px] font-orbitron font-bold px-2.5 py-1 rounded-md uppercase tracking-wider transition cursor-pointer phantom-btn flex items-center gap-1">
         &larr; Back to Classes
       </button>
     </div>
@@ -1187,12 +1229,17 @@
     <div class="w-full armor-panel rounded-xl p-2 overflow-hidden shadow-xl relative">
       <div id="phantomConsoleScreen">
         <div class="fs-top-bar" id="fsTopBar">
-          <button type="button" class="fs-back-btn" onclick="exitFullscreenOnly()">&larr; Back</button>
+          <button type="button" class="fs-back-btn" onclick="returnToLecturesPage()">&larr; Back</button>
           <div class="fs-lecture-label" id="fsLectureTitle">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE</div>
           <div style="width: 64px;"></div>
         </div>
 
         <div class="video-viewport-box" id="videoViewportBox">
+          <div class="phantom-prestart-loader" id="phantomPrestartLoader">
+            <div class="phantom-spinner"></div>
+            <div class="phantom-loading-text">LOADING...</div>
+          </div>
+
           <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
           <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO FULL SCREEN TO PLAY LECTURES</div>
 
@@ -1369,6 +1416,7 @@
 
     let ytInstance = null;
     let isPlaying = false;
+    let videoHasStarted = false;
     let timerSync = null;
     let isDirectArchiveVideo = false;
     let isGDriveEmbed = false;
@@ -1382,6 +1430,8 @@
     let gdriveVirtualSeekSec = 0;
     let gdriveSpeedRate = 1;
     let ytFullscreenUnlocked = false;
+    let hasEnteredFullscreenOnce = false;
+    let isExitingToLectures = false;
 
     var PLAYER = {
       mode: 'youtube',
@@ -1396,6 +1446,82 @@
         squadron: getCurrentPlayerSquadron()
       }
     };
+
+    function isNonGDriveMode() {
+      return !isGDriveEmbed && PLAYER.mode !== 'gdrive';
+    }
+
+    function syncPrestartLoadingUI() {
+      var loader = document.getElementById("phantomPrestartLoader");
+      if (!loader) return;
+      if (!isNonGDriveMode() || videoHasStarted) {
+        loader.classList.remove("active");
+      } else {
+        loader.classList.add("active");
+      }
+    }
+
+    function markVideoStarted() {
+      if (!isNonGDriveMode()) return;
+      videoHasStarted = true;
+      syncPrestartLoadingUI();
+    }
+
+    function unlockOrientationLandscape() {
+      if (!isNonGDriveMode()) return;
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === "function") {
+          screen.orientation.lock("landscape").catch(function() {});
+        }
+      } catch (e) {}
+    }
+
+    function unlockOrientationDefault() {
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === "function") {
+          screen.orientation.unlock();
+        }
+      } catch (e) {}
+    }
+
+    function returnToLecturesPage() {
+      if (isExitingToLectures) return;
+      isExitingToLectures = true;
+      unlockOrientationDefault();
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        var sq = getCurrentPlayerSquadron();
+        window.location.href = sq ? ("lectures.html?batch=" + encodeURIComponent(sq)) : "lectures.html";
+      }
+    }
+
+    function getFullscreenTargetElement() {
+      if (!isNonGDriveMode()) return null;
+      if (PLAYER.mode === "nexashield") {
+        return document.getElementById("nexashieldBox") || document.getElementById("phantomConsoleScreen");
+      }
+      return document.getElementById("phantomConsoleScreen");
+    }
+
+    function attemptAutoFullscreen() {
+      if (!isNonGDriveMode() || isExitingToLectures || isAnyFullscreen()) return;
+      var target = getFullscreenTargetElement();
+      if (!target) return;
+      try {
+        var p = null;
+        if (target.requestFullscreen) p = target.requestFullscreen();
+        else if (target.webkitRequestFullscreen) p = target.webkitRequestFullscreen();
+        else if (target.msRequestFullscreen) p = target.msRequestFullscreen();
+        if (p && typeof p.then === "function") {
+          p.then(function() {
+            unlockOrientationLandscape();
+          }).catch(function() {});
+        } else {
+          unlockOrientationLandscape();
+        }
+      } catch (e) {}
+    }
 
     function syncYouTubeFullscreenGateUI() {
       var screen = document.getElementById("phantomConsoleScreen");
@@ -1550,6 +1676,7 @@
         ytFullscreenUnlocked = true;
       }
       syncYouTubeFullscreenGateUI();
+      syncPrestartLoadingUI();
       if (lockShield) {
         lockShield.classList.toggle("lock-enabled", mode === "youtube" || mode === "archive");
       }
@@ -1726,6 +1853,9 @@
       ["pointerdown", "click", "mousemove", "touchstart", "keydown"].forEach(function(evtName) {
         screenEl.addEventListener(evtName, wakeFullscreenControlsFor5s);
         document.addEventListener(evtName, function() {
+          if (isNonGDriveMode() && !isAnyFullscreen() && !isExitingToLectures) {
+            attemptAutoFullscreen();
+          }
           if (isAnyFullscreen()) {
             wakeFullscreenControlsFor5s();
           }
@@ -1828,6 +1958,14 @@
         var archVid = document.getElementById("archiveVideo");
         if (archVid) {
           archVid.controls = false;
+          archVid.addEventListener("playing", () => {
+            markVideoStarted();
+          });
+          archVid.addEventListener("timeupdate", () => {
+            if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
+              markVideoStarted();
+            }
+          });
           archVid.addEventListener("play", () => {
             isPlaying = true;
             updatePlayLabel();
@@ -1878,6 +2016,15 @@
           </div>
         `;
 
+        var nxFrameEl = document.getElementById("archiveIframe");
+        if (nxFrameEl) {
+          nxFrameEl.addEventListener("load", () => {
+            setTimeout(() => {
+              markVideoStarted();
+            }, 900);
+          });
+        }
+
         attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
 
         const nxTitleLock = document.getElementById("nexashieldTitleLock");
@@ -1924,15 +2071,16 @@
             event.stopPropagation();
             try {
               if (isBoxFullscreen()) {
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
+                returnToLecturesPage();
               } else if (box.requestFullscreen) {
                 await box.requestFullscreen();
+                unlockOrientationLandscape();
               } else if (box.webkitRequestFullscreen) {
                 box.webkitRequestFullscreen();
+                unlockOrientationLandscape();
               } else if (box.msRequestFullscreen) {
                 box.msRequestFullscreen();
+                unlockOrientationLandscape();
               }
             } catch (error) {
               console.warn("Nexashield fullscreen could not be changed:", error);
@@ -1957,6 +2105,14 @@
             <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           </div>
         `;
+        var zoomFrameEl = document.getElementById("zoomIframe");
+        if (zoomFrameEl) {
+          zoomFrameEl.addEventListener("load", () => {
+            setTimeout(() => {
+              markVideoStarted();
+            }, 900);
+          });
+        }
       }
       // 4. YOUTUBE PLAYER
       else {
@@ -1972,7 +2128,7 @@
             <div id="ytPlayerFrame"></div>
             <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
             <div class="yt-pw-top-bar" id="ytPwTopBar">
-              <button type="button" class="yt-pw-btn" onclick="if(isAnyFullscreen()){exitFullscreenOnly();}else{window.history.back();}" title="Back">
+              <button type="button" class="yt-pw-btn" onclick="returnToLecturesPage()" title="Back">
                 &larr; <span id="ytPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
               </button>
             </div>
@@ -2117,6 +2273,7 @@
                     updatePlayLabel();
                     return;
                   }
+                  markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
                   document.getElementById('securityOverlay').classList.add('hidden');
@@ -2138,6 +2295,15 @@
         }
       }
 
+      if (isNonGDriveMode()) {
+        attemptAutoFullscreen();
+        setTimeout(function() {
+          if (!videoHasStarted && isNonGDriveMode()) {
+            markVideoStarted();
+          }
+        }, 12000);
+      }
+
       refreshCurrentDownloadButtonState();
     });
 
@@ -2146,11 +2312,6 @@
       if (btn) btn.innerText = isPlaying ? "⏸ PAUSE" : "▶ PLAY";
       const pwPlay = document.getElementById("ytPwPlayBtn");
       if (pwPlay) pwPlay.innerText = isPlaying ? "⏸" : "▶";
-      const ytContainer = document.getElementById("ytPwContainer");
-      if (ytContainer) {
-        if (isPlaying) ytContainer.classList.remove("is-paused");
-        else ytContainer.classList.add("is-paused");
-      }
     }
 
     function setYtPwVolume(val) {
@@ -2185,6 +2346,9 @@
     }
 
     function activateStream() {
+      if (isNonGDriveMode() && !isAnyFullscreen()) {
+        attemptAutoFullscreen();
+      }
       if (isYouTubeSource && !ytFullscreenUnlocked && !isAnyFullscreen()) {
         return;
       }
@@ -2244,10 +2408,10 @@
         if (target.requestFullscreen) target.requestFullscreen();
         else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
         else if (target.msRequestFullscreen) target.msRequestFullscreen();
+        unlockOrientationLandscape();
         syncFullscreenButtons(true);
       } else {
-        exitFullscreenOnly();
-        syncFullscreenButtons(false);
+        returnToLecturesPage();
       }
     }
 
@@ -2259,12 +2423,9 @@
       if (screen) {
         screen.classList.toggle("gdrive-iframe-fs", !!(nowFs && fsEl && fsEl.id === "gdriveIframe"));
       }
-      if (!nowFs) {
-        clearTimeout(fsIdleTimer);
-        if (screen) screen.classList.remove("fs-idle");
-        syncFullscreenButtons(false);
-        syncYouTubeFullscreenGateUI();
-      } else {
+      if (nowFs) {
+        hasEnteredFullscreenOnce = true;
+        unlockOrientationLandscape();
         syncFullscreenButtons(true);
         if (isYouTubeSource) {
           unlockYouTubeOnFullscreen(true);
@@ -2273,6 +2434,14 @@
           if (screen) screen.classList.add("fs-idle");
         } else {
           wakeFullscreenControlsFor5s();
+        }
+      } else {
+        clearTimeout(fsIdleTimer);
+        if (screen) screen.classList.remove("fs-idle");
+        syncFullscreenButtons(false);
+        syncYouTubeFullscreenGateUI();
+        if (isNonGDriveMode() && hasEnteredFullscreenOnce && !isExitingToLectures) {
+          returnToLecturesPage();
         }
       }
     }
@@ -2372,6 +2541,7 @@
           if (vid && vid.duration > 0) {
             const c = vid.currentTime || 0;
             const d = vid.duration || 0;
+            if (c > 0 && !videoHasStarted) markVideoStarted();
             const fill = document.getElementById("trackFill");
             if (fill) fill.style.width = ((c / d) * 100) + "%";
             var curEl = document.getElementById("currentTimeLabel");
@@ -2384,6 +2554,7 @@
         if (isYouTubeSource && ytInstance && ytInstance.getCurrentTime) {
           const c = ytInstance.getCurrentTime() || 0;
           const d = ytInstance.getDuration() || 0;
+          if (c > 0 && !videoHasStarted) markVideoStarted();
           if (d > 0) {
             const pctStr = ((c / d) * 100) + "%";
             const fill = document.getElementById("trackFill");
@@ -2703,6 +2874,9 @@
     })();
 
     window.addEventListener('load', () => {
+      if (isNonGDriveMode()) {
+        attemptAutoFullscreen();
+      }
       const audio = document.getElementById("ambientAudio");
       if (audio) {
         audio.volume = 0.4;
