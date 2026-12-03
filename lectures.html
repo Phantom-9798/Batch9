@@ -171,6 +171,34 @@
       return urlOrId;
     }
 
+    function isGoogleDriveSource(val) {
+      if (!val) return false;
+      const s = String(val).trim();
+      return /drive\.google\.com|docs\.google\.com/i.test(s) || /^[a-zA-Z0-9_-]{20,}$/.test(s);
+    }
+
+    function requestStrictLaunchFullscreen() {
+      const rootEl = document.documentElement;
+      try {
+        let p = null;
+        if (rootEl.requestFullscreen) p = rootEl.requestFullscreen();
+        else if (rootEl.webkitRequestFullscreen) p = rootEl.webkitRequestFullscreen();
+        else if (rootEl.msRequestFullscreen) p = rootEl.msRequestFullscreen();
+
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (screen.orientation && typeof screen.orientation.lock === "function") {
+              screen.orientation.lock("landscape").catch(() => {});
+            }
+          }).catch(() => {});
+        } else if (screen.orientation && typeof screen.orientation.lock === "function") {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch (err) {
+        // Ignore fullscreen restriction errors before navigation
+      }
+    }
+
     function renderLecturesList() {
       const urlParams = new URLSearchParams(window.location.search);
       currentBatch = urlParams.get("batch") || urlParams.get("squadron") || "capf";
@@ -321,6 +349,12 @@
       }
       sessionStorage.setItem("phantom_current_video", videoId);
       sessionStorage.setItem("phantom_current_title", title || "TACTICAL SESSION");
+      if (!isGoogleDriveSource(videoId)) {
+        sessionStorage.setItem("phantom_autofullscreen", "1");
+        requestStrictLaunchFullscreen();
+      } else {
+        sessionStorage.removeItem("phantom_autofullscreen");
+      }
       window.location.href = "player.html";
     };
 
