@@ -8,6 +8,12 @@
   <script>
     (() => {
       let securityTriggered = false;
+      window.__phantomAllowNavigation = false;
+
+      window.phantomNavigate = function (url) {
+        window.__phantomAllowNavigation = true;
+        window.location.href = url;
+      };
 
       function autoLogoutOnThreat(reason) {
         if (securityTriggered) return;
@@ -35,20 +41,24 @@
 
         setTimeout(() => {
           try {
+            window.__phantomAllowNavigation = true;
             window.location.replace(window.location.pathname);
           } catch (err) {
+            window.__phantomAllowNavigation = true;
             window.location.reload();
           }
         }, 900);
       }
 
+      // Block new tabs / external page opens from this website
       window.open = function () {
         return null;
       };
+
       document.addEventListener(
         "click",
         function (e) {
-          const linkEl = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+          const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
           if (!linkEl) return;
           e.preventDefault();
           e.stopPropagation();
@@ -58,8 +68,32 @@
         true
       );
 
+      document.addEventListener(
+        "auxclick",
+        function (e) {
+          const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
+          if (linkEl || e.button === 1) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            return false;
+          }
+        },
+        true
+      );
+
+      window.addEventListener("beforeunload", function (e) {
+        if (!window.__phantomAllowNavigation) {
+          e.preventDefault();
+          e.returnValue = "";
+          return "";
+        }
+      });
+
+      // 1. Disable right-click context menu
       document.addEventListener("contextmenu", (event) => event.preventDefault());
 
+      // 2. Block DevTools, save, print, and source shortcuts
       document.addEventListener("keydown", (event) => {
         const key = (event.key || "").toUpperCase();
         const isBlockedShortcut =
@@ -75,6 +109,7 @@
         }
       });
 
+      // 3. Detect injected downloaders or debugger pauses
       setInterval(() => {
         if (securityTriggered) return;
 
@@ -92,6 +127,7 @@
         }
       }, 1500);
 
+      // 4. Periodically clear console output
       setInterval(() => {
         if (!securityTriggered) {
           try {
@@ -153,11 +189,11 @@
     const localToken = localStorage.getItem("phantom_session_token");
 
     if (!localUid || !localToken) {
-      window.location.href = "intro.html";
+      window.phantomNavigate("intro.html");
     } else {
       onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (!docSnap.exists()) {
-          window.location.href = "intro.html";
+          window.phantomNavigate("intro.html");
           return;
         }
 
@@ -167,7 +203,7 @@
           alert("SECURITY PROTOCOL: Active session detected on another terminal. Logging out.");
           localStorage.removeItem("phantom_session_token");
           localStorage.removeItem("phantom_uid");
-          window.location.href = "intro.html";
+          window.phantomNavigate("intro.html");
           return;
         }
 
@@ -341,30 +377,28 @@
       if (typeof window.openInPageTacticalPlayer === "function") {
         window.openInPageTacticalPlayer(videoId, title || "TACTICAL SESSION");
       } else {
-        window.location.href = "player.html";
+        window.phantomNavigate("player.html");
       }
     };
 
     window.openClassNotes = function (url) {
       if (!url || url === "#") {
         alert("Notes dossier: It will be uploaded very soon.");
-        return;
       }
-      window.open(url, "_blank");
     };
 
     window.navigateBackToSubjects = function () {
       const urlParams = new URLSearchParams(window.location.search);
       const batch = urlParams.get("batch") || "cds-kilo";
       const mode = urlParams.get("mode") || "live";
-      window.location.href = `subjects.html?batch=${encodeURIComponent(batch)}&mode=${encodeURIComponent(mode)}`;
+      window.phantomNavigate(`subjects.html?batch=${encodeURIComponent(batch)}&mode=${encodeURIComponent(mode)}`);
     };
 
     window.terminateCadetSession = function () {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
-      window.location.href = "intro.html";
+      window.phantomNavigate("intro.html");
     };
   </script>
 
@@ -889,30 +923,32 @@
       position: absolute;
       top: 0;
       right: 0;
-      width: 104px;
-      height: 92px;
-      z-index: 99999;
+      width: 120px;
+      height: 100px;
+      z-index: 2147483647;
       background: transparent;
-      pointer-events: auto;
+      pointer-events: auto !important;
       cursor: not-allowed;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+      touch-action: none;
     }
     @media (max-width: 768px) {
       .gdrive-popout-lock {
-        width: 64px;
-        height: 56px;
+        width: 84px;
+        height: 76px;
       }
     }
     .gdrive-popout-lock.active,
     #phantomConsoleScreen.gdrive-mode .gdrive-popout-lock.active,
     #phantomConsoleScreen.gdrive-mode:fullscreen .gdrive-popout-lock.active,
-    #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .gdrive-popout-lock.active {
+    #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .gdrive-popout-lock.active,
+    #phantomInPagePlayerStage.is-gdrive .gdrive-popout-lock {
       display: block !important;
       opacity: 1 !important;
       pointer-events: auto !important;
-      z-index: 99999 !important;
+      z-index: 2147483647 !important;
     }
 
     .frame-locked-brand-tag {
@@ -2389,6 +2425,22 @@
       }, { passive: false });
     }
 
+    function attachGDrivePopoutShield(shieldEl) {
+      if (!shieldEl) return;
+      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
+        shieldEl.addEventListener(
+          ev,
+          function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            return false;
+          },
+          { passive: false, capture: true }
+        );
+      });
+    }
+
     function attachTopHalfShield(shieldEl) {
       if (!shieldEl) return;
       ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
@@ -2489,6 +2541,7 @@
               id="gdriveIframe"
               src="${gdrivePreviewUrl}"
               class="gdrive-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               allowfullscreen
               webkitallowfullscreen
@@ -2511,17 +2564,7 @@
             }, 900);
           });
         }
-        const popoutLock = document.getElementById("gdrivePopoutLock");
-        if (popoutLock) {
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend"].forEach(function (ev) {
-            popoutLock.addEventListener(ev, function (e) {
-              e.preventDefault();
-              e.stopPropagation();
-              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-              return false;
-            }, { passive: false, capture: true });
-          });
-        }
+        attachGDrivePopoutShield(document.getElementById("gdrivePopoutLock"));
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
@@ -2594,6 +2637,7 @@
               id="archiveIframe"
               src="${finalVideo}"
               class="archive-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
             <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
@@ -2698,7 +2742,7 @@
         applySourceButtonPermissions("zoom");
         playerRoot.innerHTML = `
           <div class="zoom-box">
-            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           </div>
         `;
         var zoomFrameEl = document.getElementById("zoomIframe");
