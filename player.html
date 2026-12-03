@@ -493,7 +493,7 @@
       padding: 0 !important;
       color: rgba(255, 255, 255, 0.92);
       font-family: 'Black Ops One', cursive;
-      font-size: 18px;
+      font-size: 22px;
       letter-spacing: 2.2px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 6px rgba(0, 0, 0, 0.9);
       transition: bottom 0.28s ease;
@@ -505,7 +505,7 @@
         right: 14px;
         top: auto !important;
         left: auto !important;
-        font-size: 14px;
+        font-size: 17px;
         opacity: 0.9 !important;
       }
     }
@@ -513,28 +513,28 @@
     #phantomConsoleScreen:-webkit-full-screen .frame-locked-brand-tag {
       bottom: 112px;
       right: 56px;
-      font-size: 20px;
+      font-size: 24px;
     }
     #phantomConsoleScreen.fs-idle .frame-locked-brand-tag,
     #phantomConsoleScreen.gdrive-mode:fullscreen .frame-locked-brand-tag,
     #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .frame-locked-brand-tag {
       bottom: 22px;
       right: 56px;
-      font-size: 20px;
+      font-size: 24px;
     }
     @media (max-width: 768px) {
       #phantomConsoleScreen.gdrive-mode:fullscreen .frame-locked-brand-tag,
       #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .frame-locked-brand-tag {
         bottom: 52px;
         right: 16px;
-        font-size: 15px;
+        font-size: 18px;
       }
     }
     #phantomConsoleScreen.gdrive-iframe-fs .frame-locked-brand-tag {
       position: fixed !important;
       bottom: 54px !important;
       right: 18px !important;
-      font-size: 16px !important;
+      font-size: 19px !important;
       z-index: 2147483647 !important;
     }
 
@@ -728,7 +728,7 @@
     #phantomConsoleScreen.yt-mode .frame-locked-brand-tag {
       bottom: 66px !important;
       right: 16px !important;
-      font-size: 15px !important;
+      font-size: 18px !important;
     }
     #phantomConsoleScreen.yt-mode .yt-pw-hud-idle .frame-locked-brand-tag,
     #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag {
@@ -1075,7 +1075,7 @@
       display: block !important;
       visibility: visible !important;
       opacity: 0.92 !important;
-      font-size: 20px !important;
+      font-size: 24px !important;
       z-index: 2147483647 !important;
     }
     @media (max-width: 768px) {
@@ -1084,7 +1084,7 @@
       .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
         bottom: 52px !important;
         right: 16px !important;
-        font-size: 15px !important;
+        font-size: 18px !important;
       }
     }
   </style>
@@ -1353,24 +1353,6 @@
       var dMatch = s.match(/drive\.google\.com\/.*\/d\/([a-zA-Z0-9_-]+)/i);
       if (dMatch) return dMatch[1];
       if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return s;
-      return null;
-    }
-
-    function extractVidmolyEmbedUrl(input) {
-      if (!input) return null;
-      var s = String(input).trim();
-      if (/vidmoly\./i.test(s)) {
-        var embedMatch = s.match(/https?:\/\/vidmoly\.[a-z0-9.-]+\/embed-[a-zA-Z0-9_-]+\.html(?:\?[^\s"'<>]*)?/i);
-        if (embedMatch) return embedMatch[0];
-        var idMatch = s.match(/vidmoly\.[a-z0-9.-]+\/(?:embed-)?([a-zA-Z0-9_-]+)(?:\.html)?/i);
-        if (idMatch && idMatch[1]) {
-          return "https://vidmoly.to/embed-" + idMatch[1].replace(/^embed-/, "") + ".html";
-        }
-        return s;
-      }
-      if (/^embed-[a-zA-Z0-9_-]+\.html$/i.test(s)) {
-        return "https://vidmoly.to/" + s;
-      }
       return null;
     }
 
@@ -1772,7 +1754,6 @@
       const playerRoot = document.getElementById("playerRoot");
       const ytId = extractYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
-      const vidmolyEmbedUrl = (!ytId && !gdriveId) ? extractVidmolyEmbedUrl(finalVideo) : null;
 
       // 0. GOOGLE DRIVE EMBED PLAYER
       if (gdriveId) {
@@ -1876,17 +1857,13 @@
         PLAYER.mode = 'nexashield';
         applyScreenLockForMode('nexashield');
         applySourceButtonPermissions('nexashield');
-        var resolvedExternalSrc = vidmolyEmbedUrl || finalVideo;
-        var iframeAttrs = vidmolyEmbedUrl
-          ? `sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"`
-          : `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"`;
         playerRoot.innerHTML = `
           <div class="archive-box nexashield-box" id="nexashieldBox">
             <iframe
               id="archiveIframe"
-              src="${resolvedExternalSrc}"
+              src="${finalVideo}"
               class="archive-frame"
-              ${iframeAttrs}>
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
             <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
