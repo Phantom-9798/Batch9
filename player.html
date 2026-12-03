@@ -1500,6 +1500,7 @@
     function returnToLecturesPage() {
       if (isExitingToLectures) return;
       isExitingToLectures = true;
+      try { sessionStorage.removeItem("phantom_autofullscreen"); } catch (e) {}
       unlockOrientationDefault();
       if (window.history.length > 1) {
         window.history.back();
