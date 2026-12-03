@@ -578,6 +578,8 @@
       pointer-events: none !important;
     }
 
+    #phantomConsoleScreen.yt-mode .phantom-bottom-deck {
+      display: none !important;
     }
     .yt-pw-top-bar {
       position: absolute;
@@ -1992,7 +1994,6 @@
           <div class="yt-custom-container is-paused" id="ytPwContainer">
             <div id="ytPlayerFrame"></div>
             <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
-            <div class="yt-pause-brand-shield" id="ytPauseBrandShield"></div>
             <div class="yt-pw-top-bar" id="ytPwTopBar">
               <button type="button" class="yt-pw-btn" onclick="if(isAnyFullscreen()){exitFullscreenOnly();}else{window.history.back();}" title="Back">
                 &larr; <span id="ytPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
