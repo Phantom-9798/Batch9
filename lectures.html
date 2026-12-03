@@ -704,6 +704,75 @@
       color: #fbbf24;
     }
 
+    /* UNIVERSAL SEEK / RELOAD AESTHETIC RING OVERLAY (ALL MODES) */
+    .phantom-seek-reload-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2147483645;
+      background: radial-gradient(circle at center, rgba(2, 6, 23, 0.78) 0%, rgba(2, 6, 23, 0.45) 100%);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      user-select: none;
+    }
+    .phantom-seek-reload-overlay.active {
+      display: flex;
+    }
+    .phantom-seek-float-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      animation: phantomSeekFloatBob 1.7s ease-in-out infinite;
+    }
+    @keyframes phantomSeekFloatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .phantom-seek-ring-box {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .phantom-seek-ring-conic {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #38bdf8 var(--seek-pct, 35%), #fbbf24 calc(var(--seek-pct, 35%) + 22%), rgba(255, 255, 255, 0.14) 0%);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      animation: phantomSeekRingSpin 1.15s linear infinite;
+    }
+    @keyframes phantomSeekRingSpin {
+      to { transform: rotate(360deg); }
+    }
+    .phantom-seek-pct-label {
+      position: relative;
+      z-index: 2;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+    }
+    .phantom-seek-status-label {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.6px;
+      color: #f8fafc;
+      text-transform: uppercase;
+    }
+
     #phantomConsoleScreen {
       position: relative;
       width: 100%;
@@ -1708,6 +1777,18 @@
             </div>
 
             <div id="playerRoot" class="w-full h-full relative"></div>
+
+            <!-- UNIVERSAL SEEK / BUFFER RELOAD RING OVERLAY (ALL MODES) -->
+            <div class="phantom-seek-reload-overlay" id="phantomSeekReloadOverlay">
+              <div class="phantom-seek-float-stack">
+                <div class="phantom-seek-ring-box">
+                  <div class="phantom-seek-ring-conic" id="phantomSeekRingConic" style="--seek-pct: 40%;"></div>
+                  <div class="phantom-seek-pct-label" id="phantomSeekPctLabel">40%</div>
+                </div>
+                <div class="phantom-seek-status-label" id="phantomSeekStatusLabel">SEEKING &amp; RELOADING...</div>
+              </div>
+            </div>
+
             <div class="video-screen-lock-shield" id="videoScreenLockShield" oncontextmenu="return false;"></div>
             <div class="frame-locked-brand-tag">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
           </div>
@@ -2091,6 +2172,9 @@
     let prestartFallbackTimer = null;
     let archivePctInterval = null;
     let archiveCurrentPct = 0;
+    let seekReloadTimer = null;
+    let seekReloadPctTimer = null;
+    let seekReloadPct = 15;
 
     var PLAYER = {
       mode: "youtube",
@@ -2105,6 +2189,51 @@
         squadron: getCurrentPlayerSquadron()
       }
     };
+
+    function hideSeekReloadOverlay() {
+      if (seekReloadTimer) {
+        clearTimeout(seekReloadTimer);
+        seekReloadTimer = null;
+      }
+      if (seekReloadPctTimer) {
+        clearInterval(seekReloadPctTimer);
+        seekReloadPctTimer = null;
+      }
+      var ov = document.getElementById("phantomSeekReloadOverlay");
+      if (ov) ov.classList.remove("active");
+    }
+
+    function showSeekReloadOverlay(customStatus, durationMs) {
+      if (!isPlayerStageOpen || isClosingPlayerStage) return;
+      hideSeekReloadOverlay();
+      var ov = document.getElementById("phantomSeekReloadOverlay");
+      var conic = document.getElementById("phantomSeekRingConic");
+      var pctLbl = document.getElementById("phantomSeekPctLabel");
+      var statusLbl = document.getElementById("phantomSeekStatusLabel");
+      if (!ov) return;
+
+      seekReloadPct = 15;
+      if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
+      if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
+      if (statusLbl) statusLbl.innerText = customStatus || "SEEKING & RELOADING...";
+      ov.classList.add("active");
+
+      seekReloadPctTimer = setInterval(function () {
+        if (!isPlayerStageOpen || isClosingPlayerStage) {
+          hideSeekReloadOverlay();
+          return;
+        }
+        seekReloadPct = Math.min(98, seekReloadPct + 9);
+        if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
+        if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
+      }, 140);
+
+      seekReloadTimer = setTimeout(function () {
+        if (pctLbl) pctLbl.innerText = "100%";
+        if (conic) conic.style.setProperty("--seek-pct", "100%");
+        setTimeout(hideSeekReloadOverlay, 140);
+      }, durationMs || 1400);
+    }
 
     function updateArchiveLoadingPercent(pctValue) {
       var clamped = Math.max(0, Math.min(100, Math.round(pctValue)));
@@ -2276,6 +2405,7 @@
       isPlayerStageOpen = false;
       hasEnteredFullscreenOnce = false;
       isPlaying = false;
+      hideSeekReloadOverlay();
       stopArchiveLoadingProgress(false);
       if (prestartFallbackTimer) {
         clearTimeout(prestartFallbackTimer);
@@ -2463,7 +2593,7 @@
       syncYouTubeFullscreenGateUI();
       syncPrestartLoadingUI();
       if (lockShield) {
-        lockShield.classList.toggle("lock-enabled", mode === "youtube" || mode === "archive");
+        lockShield.classList.toggle("lock-enabled", mode === "youtube");
       }
       if (popoutLock) {
         popoutLock.classList.toggle("active", mode === "gdrive");
@@ -2646,7 +2776,7 @@
               singleTapTimer = null;
               toggleVideoPlay();
               wakeHud();
-            }, 240);
+            }, 220);
           }
         }
         gestureEl.addEventListener("dblclick", function (e) {
@@ -2686,6 +2816,7 @@
       hasEnteredFullscreenOnce = false;
       videoHasStarted = false;
       isPlaying = false;
+      hideSeekReloadOverlay();
       stopArchiveLoadingProgress(false);
 
       if (prestartFallbackTimer) {
@@ -2861,6 +2992,20 @@
         if (archVid) {
           archVid.controls = false;
           startArchiveLoadingProgress(archVid);
+          archVid.addEventListener("seeking", () => {
+            showSeekReloadOverlay("RELOADING STREAM...", 1500);
+          });
+          archVid.addEventListener("seeked", () => {
+            setTimeout(hideSeekReloadOverlay, 250);
+          });
+          archVid.addEventListener("waiting", () => {
+            if (videoHasStarted) {
+              showSeekReloadOverlay("BUFFERING VIDEO...", 1800);
+            }
+          });
+          archVid.addEventListener("canplay", () => {
+            hideSeekReloadOverlay();
+          });
           archVid.addEventListener("progress", () => {
             if (!videoHasStarted && archVid.duration > 0 && archVid.buffered && archVid.buffered.length > 0) {
               try {
@@ -2870,6 +3015,7 @@
             }
           });
           archVid.addEventListener("playing", () => {
+            hideSeekReloadOverlay();
             markVideoStarted();
             isPlaying = true;
             updatePlayLabel();
@@ -3118,12 +3264,19 @@
               },
               onStateChange: (e) => {
                 if (e.data === YT.PlayerState.PLAYING) {
+                  hideSeekReloadOverlay();
                   applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+                } else if (e.data === YT.PlayerState.BUFFERING) {
+                  if (videoHasStarted) {
+                    showSeekReloadOverlay("BUFFERING VIDEO...", 1800);
+                  }
+                  isPlaying = false;
+                  updatePlayLabel();
                 } else {
                   isPlaying = false;
                   updatePlayLabel();
@@ -3375,6 +3528,7 @@
     function skipSeconds(s) {
       if (isGDriveEmbed && PLAYER.gdriveId) {
         gdriveVirtualSeekSec = Math.max(0, gdriveVirtualSeekSec + s);
+        showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1100);
         const gdFrame = document.getElementById("gdriveIframe");
         if (gdFrame) {
           try {
@@ -3393,11 +3547,15 @@
       }
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
-        if (vid) vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
+        if (vid) {
+          showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1200);
+          vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
+        }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance || !ytInstance.getCurrentTime) return;
+      showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1200);
       const target = Math.max(0, ytInstance.getCurrentTime() + s);
       ytInstance.seekTo(target, true);
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
@@ -3440,6 +3598,7 @@
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid && vid.duration > 0) {
+          showSeekReloadOverlay("SEEKING & RELOADING...", 1500);
           vid.currentTime = pos * vid.duration;
           const arcFill = document.getElementById("arcPwFill");
           if (arcFill) arcFill.style.width = pos * 100 + "%";
@@ -3454,6 +3613,7 @@
       if (!isYouTubeSource || !ytInstance || !ytInstance.getDuration) return;
       var dur = ytInstance.getDuration() || 0;
       if (dur > 0) {
+        showSeekReloadOverlay("SEEKING & RELOADING...", 1500);
         ytInstance.seekTo(pos * dur, true);
         const pwFill = document.getElementById("ytPwFill");
         if (pwFill) pwFill.style.width = pos * 100 + "%";
