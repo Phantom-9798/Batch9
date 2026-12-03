@@ -1395,6 +1395,24 @@
       return null;
     }
 
+    function extractVidmolyEmbedUrl(input) {
+      if (!input) return null;
+      var s = String(input).trim();
+      if (/vidmoly\./i.test(s)) {
+        var embedMatch = s.match(/https?:\/\/vidmoly\.[a-z0-9.-]+\/embed-[a-zA-Z0-9_-]+\.html(?:\?[^\s"'<>]*)?/i);
+        if (embedMatch) return embedMatch[0];
+        var idMatch = s.match(/vidmoly\.[a-z0-9.-]+\/(?:embed-)?([a-zA-Z0-9_-]+)(?:\.html)?/i);
+        if (idMatch && idMatch[1]) {
+          return "https://vidmoly.to/embed-" + idMatch[1].replace(/^embed-/, "") + ".html";
+        }
+        return s;
+      }
+      if (/^embed-[a-zA-Z0-9_-]+\.html$/i.test(s)) {
+        return "https://vidmoly.to/" + s;
+      }
+      return null;
+    }
+
     function normalizeArchiveDirectUrl(url) {
       if (!url) return url;
       var u = String(url).trim();
@@ -1793,6 +1811,7 @@
       const playerRoot = document.getElementById("playerRoot");
       const ytId = extractYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
+      const vidmolyEmbedUrl = (!ytId && !gdriveId) ? extractVidmolyEmbedUrl(finalVideo) : null;
 
       // 0. GOOGLE DRIVE EMBED PLAYER
       if (gdriveId) {
@@ -1896,13 +1915,17 @@
         PLAYER.mode = 'nexashield';
         applyScreenLockForMode('nexashield');
         applySourceButtonPermissions('nexashield');
+        var resolvedExternalSrc = vidmolyEmbedUrl || finalVideo;
+        var iframeAttrs = vidmolyEmbedUrl
+          ? `sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"`
+          : `allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"`;
         playerRoot.innerHTML = `
           <div class="archive-box nexashield-box" id="nexashieldBox">
             <iframe
               id="archiveIframe"
-              src="${finalVideo}"
+              src="${resolvedExternalSrc}"
               class="archive-frame"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
+              ${iframeAttrs}>
             </iframe>
             <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
