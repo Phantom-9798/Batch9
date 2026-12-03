@@ -83,7 +83,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-- {
+* {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -1863,7 +1863,7 @@
       }
 
       const screenEl = document.getElementById("phantomConsoleScreen");
-      ["pointerdown", "click", "mousemove", "touchstart", "keydown"].forEach(function(evtName) {
+      ["pointerdown", "mousedown", "click", "mousemove", "touchstart", "keydown"].forEach(function(evtName) {
         screenEl.addEventListener(evtName, wakeFullscreenControlsFor5s);
         document.addEventListener(evtName, function() {
           if (isNonGDriveMode() && !isAnyFullscreen() && !isExitingToLectures) {
