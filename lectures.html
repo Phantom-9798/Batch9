@@ -85,11 +85,12 @@
         if (typeof window.__phantomOnPageExit === "function") {
           try { window.__phantomOnPageExit(); } catch (err) {}
         }
-        if (!window.__phantomAllowNavigation) {
-          e.preventDefault();
-          e.returnValue = "";
-          return "";
+        if (window.__phantomAllowNavigation) {
+          return undefined;
         }
+        e.preventDefault();
+        e.returnValue = "";
+        return "";
       });
 
       document.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -4253,7 +4254,7 @@
         return false;
       }
 
-      var finalTitle = title || rec.name || "Downloaded Lecture";
+      var finalTitle = String(title || rec.name || "Downloaded Lecture");
       try {
         sessionStorage.setItem("phantom_downloaded_lecture_id", String(rec.id));
         sessionStorage.setItem("phantom_downloaded_lecture_squadron", activeSq);
@@ -4269,11 +4270,11 @@
         "&title=" +
         encodeURIComponent(finalTitle);
 
+      window.__phantomAllowNavigation = true;
       if (typeof window.phantomNavigate === "function") {
         window.phantomNavigate(targetUrl);
       } else {
-        window.__phantomAllowNavigation = true;
-        window.location.href = targetUrl;
+        window.location.assign(targetUrl);
       }
       return true;
     };
