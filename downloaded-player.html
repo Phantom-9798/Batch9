@@ -79,7 +79,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
-- {
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -927,6 +927,20 @@
     let fsIdleTimer = null;
     let activeBlobUrl = null;
 
+    function resolveTargetSquadron(params) {
+      var fromUrl = (params && (params.get("squadron") || params.get("batch"))) || "";
+      if (fromUrl) return String(fromUrl).toLowerCase().trim();
+      try {
+        var fromSession = sessionStorage.getItem("phantom_downloaded_lecture_squadron") || sessionStorage.getItem("phantom_active_squadron") || "";
+        if (fromSession) return String(fromSession).toLowerCase().trim();
+      } catch (e) {}
+      try {
+        var fromLocal = localStorage.getItem("phantom_active_squadron") || "";
+        if (fromLocal) return String(fromLocal).toLowerCase().trim();
+      } catch (e) {}
+      return "";
+    }
+
     function openPhantomDownloadsDB() {
       return new Promise(function(resolve, reject) {
         if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
@@ -942,23 +956,32 @@
       });
     }
 
-    async function fetchDownloadedRecord(targetId, fallbackTitle) {
+    async function fetchDownloadedRecord(targetId, fallbackTitle, expectedSquadron) {
       try {
         var db = await openPhantomDownloadsDB();
+        var cleanSq = expectedSquadron ? String(expectedSquadron).toLowerCase().trim() : "";
+
         return await new Promise(function(resolve) {
           var tx = db.transaction("lectures", "readonly");
           var store = tx.objectStore("lectures");
+
+          var matchSquadron = function(rec) {
+            if (!rec || !rec.blob || rec.blob.size <= 0) return false;
+            if (!cleanSq) return true;
+            return String(rec.squadron || "").toLowerCase().trim() === cleanSq;
+          };
+
           if (targetId) {
             var gReq = store.get(String(targetId));
             gReq.onsuccess = function() {
               var rec = gReq.result;
-              if (rec && rec.blob && rec.blob.size > 0) {
+              if (matchSquadron(rec)) {
                 resolve(rec);
                 return;
               }
               var allReq = store.getAll();
               allReq.onsuccess = function() {
-                var rows = (allReq.result || []).filter(function(r) { return r && r.blob && r.blob.size > 0; });
+                var rows = (allReq.result || []).filter(matchSquadron);
                 var matchByTitle = fallbackTitle
                   ? rows.find(function(r) { return r.name === fallbackTitle; })
                   : null;
@@ -970,7 +993,7 @@
           } else {
             var allReq2 = store.getAll();
             allReq2.onsuccess = function() {
-              var rows2 = (allReq2.result || []).filter(function(r) { return r && r.blob && r.blob.size > 0; });
+              var rows2 = (allReq2.result || []).filter(matchSquadron);
               rows2.sort(function(a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
               var match2 = fallbackTitle
                 ? rows2.find(function(r) { return r.name === fallbackTitle; })
@@ -1029,9 +1052,15 @@
     document.addEventListener("DOMContentLoaded", async () => {
       var params = new URLSearchParams(window.location.search);
       var reqId = params.get("id") || params.get("lecture_id") || "";
-      var reqTitle = params.get("title") || sessionStorage.getItem("phantom_current_title") || "";
+      var reqTitle = params.get("title") || sessionStorage.getItem("phantom_downloaded_lecture_title") || sessionStorage.getItem("phantom_current_title") || "";
+      var targetSquadron = resolveTargetSquadron(params);
       if (reqTitle) {
         try { reqTitle = decodeURIComponent(reqTitle); } catch (e) {}
+      }
+
+      var classLbl = document.getElementById("classLabelIndicator");
+      if (classLbl && targetSquadron) {
+        classLbl.innerText = "DOWNLOADED LECTURE • " + targetSquadron.toUpperCase();
       }
 
       const lockShield = document.getElementById("videoScreenLockShield");
@@ -1132,9 +1161,9 @@
         }
       });
 
-      var record = await fetchDownloadedRecord(reqId, reqTitle);
+      var record = await fetchDownloadedRecord(reqId, reqTitle, targetSquadron);
       if (!record || !record.blob) {
-        renderUnavailableState("No downloaded video found in browser storage for this lecture.");
+        renderUnavailableState("No downloaded video found in browser storage for this lecture in the selected squadron.");
         return;
       }
 
