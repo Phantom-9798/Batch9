@@ -2190,7 +2190,12 @@
       }
     };
 
+    let isSeekOrBufferWaiting = false;
+    let lastCheckedMediaTime = -1;
+    let stallCheckCount = 0;
+
     function hideSeekReloadOverlay() {
+      isSeekOrBufferWaiting = false;
       if (seekReloadTimer) {
         clearTimeout(seekReloadTimer);
         seekReloadTimer = null;
@@ -2200,39 +2205,63 @@
         seekReloadPctTimer = null;
       }
       var ov = document.getElementById("phantomSeekReloadOverlay");
+      var conic = document.getElementById("phantomSeekRingConic");
+      var pctLbl = document.getElementById("phantomSeekPctLabel");
+      if (pctLbl) pctLbl.innerText = "100%";
+      if (conic) conic.style.setProperty("--seek-pct", "100%");
       if (ov) ov.classList.remove("active");
     }
 
-    function showSeekReloadOverlay(customStatus, durationMs) {
+    function showSeekReloadOverlay(customStatus, maxSafetyMs) {
       if (!isPlayerStageOpen || isClosingPlayerStage) return;
-      hideSeekReloadOverlay();
       var ov = document.getElementById("phantomSeekReloadOverlay");
       var conic = document.getElementById("phantomSeekRingConic");
       var pctLbl = document.getElementById("phantomSeekPctLabel");
       var statusLbl = document.getElementById("phantomSeekStatusLabel");
       if (!ov) return;
 
-      seekReloadPct = 15;
+      if (!isSeekOrBufferWaiting) {
+        seekReloadPct = 12;
+      }
+      isSeekOrBufferWaiting = true;
       if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
       if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
-      if (statusLbl) statusLbl.innerText = customStatus || "SEEKING & RELOADING...";
+      if (statusLbl) statusLbl.innerText = customStatus || "LOADING...";
       ov.classList.add("active");
 
+      if (seekReloadPctTimer) clearInterval(seekReloadPctTimer);
       seekReloadPctTimer = setInterval(function () {
-        if (!isPlayerStageOpen || isClosingPlayerStage) {
+        if (!isPlayerStageOpen || isClosingPlayerStage || !isSeekOrBufferWaiting) {
           hideSeekReloadOverlay();
           return;
         }
-        seekReloadPct = Math.min(98, seekReloadPct + 9);
+        // Check if video is actually advancing now
+        if (isDirectArchiveVideo) {
+          var v = document.getElementById("archiveVideo");
+          if (v && !v.paused && v.readyState >= 3 && !v.seeking) {
+            hideSeekReloadOverlay();
+            return;
+          }
+        } else if (isYouTubeSource && ytInstance && typeof ytInstance.getPlayerState === "function") {
+          try {
+            if (ytInstance.getPlayerState() === YT.PlayerState.PLAYING && seekReloadPct >= 45) {
+              hideSeekReloadOverlay();
+              return;
+            }
+          } catch (e) {}
+        }
+        var step = seekReloadPct < 70 ? 7 : (seekReloadPct < 92 ? 3 : 1);
+        seekReloadPct = Math.min(99, seekReloadPct + step);
         if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
         if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
-      }, 140);
+      }, 150);
 
+      if (seekReloadTimer) clearTimeout(seekReloadTimer);
       seekReloadTimer = setTimeout(function () {
-        if (pctLbl) pctLbl.innerText = "100%";
-        if (conic) conic.style.setProperty("--seek-pct", "100%");
-        setTimeout(hideSeekReloadOverlay, 140);
-      }, durationMs || 1400);
+        if (isSeekOrBufferWaiting) {
+          hideSeekReloadOverlay();
+        }
+      }, maxSafetyMs || 25000);
     }
 
     function updateArchiveLoadingPercent(pctValue) {
@@ -2946,11 +2975,6 @@
               <div class="arc-loader-title">LOADING</div>
               <div class="arc-loader-sub">STARTING VIDEO</div>
             </div>
-            <div class="yt-pw-top-bar" id="arcPwTopBar">
-              <button type="button" class="yt-pw-btn" onclick="returnToLecturesPage()" title="Back">
-                &larr; <span id="arcPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
-              </button>
-            </div>
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
             <div class="yt-pw-bottom-bar" id="arcPwBottomBar">
@@ -2993,18 +3017,27 @@
           archVid.controls = false;
           startArchiveLoadingProgress(archVid);
           archVid.addEventListener("seeking", () => {
-            showSeekReloadOverlay("RELOADING STREAM...", 1500);
+            showSeekReloadOverlay("LOADING...", 25000);
           });
           archVid.addEventListener("seeked", () => {
-            setTimeout(hideSeekReloadOverlay, 250);
+            if (!archVid.paused && archVid.readyState >= 3) {
+              hideSeekReloadOverlay();
+            }
           });
           archVid.addEventListener("waiting", () => {
             if (videoHasStarted) {
-              showSeekReloadOverlay("BUFFERING VIDEO...", 1800);
+              showSeekReloadOverlay("BUFFERING...", 25000);
+            }
+          });
+          archVid.addEventListener("stalled", () => {
+            if (videoHasStarted && !archVid.paused) {
+              showSeekReloadOverlay("NETWORK LOADING...", 25000);
             }
           });
           archVid.addEventListener("canplay", () => {
-            hideSeekReloadOverlay();
+            if (!archVid.seeking) {
+              hideSeekReloadOverlay();
+            }
           });
           archVid.addEventListener("progress", () => {
             if (!videoHasStarted && archVid.duration > 0 && archVid.buffered && archVid.buffered.length > 0) {
@@ -3024,6 +3057,9 @@
           archVid.addEventListener("timeupdate", () => {
             if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
               markVideoStarted();
+            }
+            if (isSeekOrBufferWaiting && !archVid.seeking && archVid.readyState >= 3) {
+              hideSeekReloadOverlay();
             }
           });
           archVid.addEventListener("play", () => {
@@ -3273,7 +3309,7 @@
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.BUFFERING) {
                   if (videoHasStarted) {
-                    showSeekReloadOverlay("BUFFERING VIDEO...", 1800);
+                    showSeekReloadOverlay("BUFFERING...", 25000);
                   }
                   isPlaying = false;
                   updatePlayLabel();
@@ -3548,14 +3584,14 @@
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) {
-          showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1200);
+          showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 25000);
           vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
         }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance || !ytInstance.getCurrentTime) return;
-      showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1200);
+      showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 25000);
       const target = Math.max(0, ytInstance.getCurrentTime() + s);
       ytInstance.seekTo(target, true);
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
@@ -3598,7 +3634,7 @@
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid && vid.duration > 0) {
-          showSeekReloadOverlay("SEEKING & RELOADING...", 1500);
+          showSeekReloadOverlay("LOADING...", 25000);
           vid.currentTime = pos * vid.duration;
           const arcFill = document.getElementById("arcPwFill");
           if (arcFill) arcFill.style.width = pos * 100 + "%";
@@ -3613,7 +3649,7 @@
       if (!isYouTubeSource || !ytInstance || !ytInstance.getDuration) return;
       var dur = ytInstance.getDuration() || 0;
       if (dur > 0) {
-        showSeekReloadOverlay("SEEKING & RELOADING...", 1500);
+        showSeekReloadOverlay("LOADING...", 25000);
         ytInstance.seekTo(pos * dur, true);
         const pwFill = document.getElementById("ytPwFill");
         if (pwFill) pwFill.style.width = pos * 100 + "%";
@@ -3628,6 +3664,8 @@
 
     function startTimerSync() {
       if (timerSync) clearInterval(timerSync);
+      lastCheckedMediaTime = -1;
+      stallCheckCount = 0;
       timerSync = setInterval(() => {
         if (!isPlayerStageOpen) return;
         if (isDirectArchiveVideo) {
@@ -3636,6 +3674,18 @@
             const c = vid.currentTime || 0;
             const d = vid.duration || 0;
             if (c > 0 && !videoHasStarted) markVideoStarted();
+            if (videoHasStarted && !vid.paused) {
+              if (Math.abs(c - lastCheckedMediaTime) < 0.05) {
+                stallCheckCount++;
+                if (stallCheckCount >= 2 && !isSeekOrBufferWaiting) {
+                  showSeekReloadOverlay("BUFFERING...", 25000);
+                }
+              } else {
+                stallCheckCount = 0;
+                lastCheckedMediaTime = c;
+                if (isSeekOrBufferWaiting) hideSeekReloadOverlay();
+              }
+            }
             const pctStr = (c / d) * 100 + "%";
             const arcFill = document.getElementById("arcPwFill");
             if (arcFill) arcFill.style.width = pctStr;
@@ -3658,6 +3708,19 @@
           const c = ytInstance.getCurrentTime() || 0;
           const d = ytInstance.getDuration() || 0;
           if (c > 0 && !videoHasStarted) markVideoStarted();
+          try {
+            var ytState = typeof ytInstance.getPlayerState === "function" ? ytInstance.getPlayerState() : -1;
+            if (videoHasStarted && (ytState === YT.PlayerState.BUFFERING || (ytState === YT.PlayerState.PLAYING && Math.abs(c - lastCheckedMediaTime) < 0.05))) {
+              stallCheckCount++;
+              if ((ytState === YT.PlayerState.BUFFERING || stallCheckCount >= 2) && !isSeekOrBufferWaiting) {
+                showSeekReloadOverlay("BUFFERING...", 25000);
+              }
+            } else if (ytState === YT.PlayerState.PLAYING && Math.abs(c - lastCheckedMediaTime) >= 0.05) {
+              stallCheckCount = 0;
+              lastCheckedMediaTime = c;
+              if (isSeekOrBufferWaiting) hideSeekReloadOverlay();
+            }
+          } catch (e) {}
           if (d > 0) {
             const pctStr = (c / d) * 100 + "%";
             const fill = document.getElementById("trackFill");
