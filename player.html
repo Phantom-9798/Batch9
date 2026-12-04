@@ -6,12 +6,11 @@
   <title>☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ | Tactical Video Console</title>
   <script>
   (() => {
-    // Block new tabs / external page opens from this website
     window.open = function() {
       return null;
     };
     document.addEventListener('click', function(e) {
-      const linkEl = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      const linkEl = e.target && e.target.closest ? e.target.closest('a[href], [target="_blank"]') : null;
       if (!linkEl) return;
       e.preventDefault();
       e.stopPropagation();
@@ -76,42 +75,66 @@
   })();
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- YouTube IFrame API -->
   <script src="https://www.youtube.com/iframe_api"></script>
-  <!-- Military Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-* {
+    *,
+    *::before,
+    *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      font-family: 'Rajdhani', sans-serif;
+      font-family: "Rajdhani", sans-serif;
       font-weight: 700;
     }
-    html, body {
+
+    html,
+    body {
       background-color: #020617 !important;
       background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
       color: #f8fafc !important;
-      height: 100vh;
-      max-height: 100vh;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      overflow: hidden;
+      align-items: stretch;
+      overflow-x: hidden;
+      overflow-y: auto;
       position: relative;
       -webkit-user-select: none;
       user-select: none;
     }
-    .font-stencil { font-family: 'Black Ops One', cursive; }
-    .font-orbitron { font-family: 'Orbitron', sans-serif; font-weight: 900; }
-    .font-body { font-family: 'Inter', sans-serif; font-weight: 700; }
+
+    #starBubbleCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .font-stencil {
+      font-family: "Black Ops One", cursive;
+    }
+
+    .font-orbitron {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+    }
+
+    .font-body {
+      font-family: "Inter", sans-serif;
+      font-weight: 700;
+    }
+
     .phantom-btn {
       transition: all 0.3s ease-in-out;
       position: relative;
     }
+
     .phantom-btn:hover {
       background-color: #0ea5e9 !important;
       color: #ffffff !important;
@@ -119,9 +142,147 @@
       box-shadow: 0 0 25px #0ea5e9, 0 0 50px #38bdf8, inset 0 0 15px rgba(255, 255, 255, 0.5);
       transform: translateY(-2px);
     }
-    .phantom-btn:active { transform: scale(0.96); }
 
-    /* Fullscreen-only Pre-start Loading Curtain (All modes except Google Drive) */
+    .phantom-btn:active {
+      transform: scale(0.96);
+    }
+
+    .lecture-rect-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(8, 16, 36, 0.96);
+      border: 1px solid rgba(255, 215, 0, 0.35);
+      border-radius: 14px;
+      padding: 14px 24px;
+      gap: 16px;
+      transition: all 0.25s ease;
+      width: 100%;
+    }
+
+    .lecture-rect-row:hover {
+      border-color: #0ea5e9;
+      box-shadow: 0 0 25px rgba(14, 165, 233, 0.25);
+    }
+
+    @media (max-width: 640px) {
+      .lecture-rect-row {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 12px;
+        gap: 12px;
+      }
+
+      .lecture-rect-actions {
+        width: 100%;
+        display: flex;
+        gap: 8px;
+      }
+
+      .lecture-rect-actions button {
+        flex: 1;
+      }
+    }
+
+    #phantomStudyTimerWidget {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 99999;
+      background: rgba(4, 7, 13, 0.95);
+      border: 1px solid rgba(255, 215, 0, 0.5);
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-family: "Orbitron", sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+    }
+
+    #phantomStudyTimerWidget .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background-color: #ffd700;
+      border-radius: 50%;
+      animation: phantomPulse 1.5s infinite;
+    }
+
+    @keyframes phantomPulse {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+      }
+      50% {
+        transform: scale(1.3);
+        opacity: 1;
+        box-shadow: 0 0 10px #ffd700;
+      }
+      100% {
+        transform: scale(0.95);
+        opacity: 0.8;
+      }
+    }
+
+    #phantomFocusDock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 99998;
+      background: rgba(6, 12, 30, 0.96);
+      border: 1px solid rgba(255, 215, 0, 0.5);
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
+      padding: 8px 18px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: "Orbitron", sans-serif;
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      color: #ffd700;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .armor-panel {
+      background: rgba(6, 12, 30, 0.96);
+      border: 2px solid rgba(255, 215, 0, 0.7);
+      box-shadow: 0 0 60px rgba(255, 215, 0, 0.25), inset 0 0 25px rgba(255, 215, 0, 0.15);
+      position: relative;
+      z-index: 10;
+      width: 100%;
+    }
+
+    header,
+    main,
+    footer {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+    }
+
+    /* IN-PAGE TACTICAL PLAYER STAGE */
+    #phantomInPagePlayerStage {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2147483640;
+      background: #020617;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    #phantomInPagePlayerStage.active {
+      display: flex;
+    }
+
     .phantom-prestart-loader {
       position: fixed;
       inset: 0;
@@ -141,9 +302,6 @@
     .phantom-prestart-loader.active {
       display: flex;
     }
-    #phantomConsoleScreen.gdrive-mode .phantom-prestart-loader {
-      display: none !important;
-    }
     .phantom-spinner {
       width: 42px;
       height: 42px;
@@ -156,7 +314,7 @@
       to { transform: rotate(360deg); }
     }
     .phantom-loading-text {
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 2px;
@@ -164,77 +322,143 @@
       text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
     }
     .phantom-loading-sub {
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 10px;
       letter-spacing: 1px;
       color: #94a3b8;
     }
 
-    /* 1. Corner Live Time Tracker Widget */
-    #phantomStudyTimerWidget {
-      position: fixed;
-      bottom: 8px;
-      right: 15px;
-      z-index: 99999;
-      background: rgba(4, 7, 13, 0.95);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-family: 'Orbitron', sans-serif;
+    /* SPECIAL ARCHIVE PRE-START LOADER WITH CIRCULAR PERCENTAGE RING */
+    .archive-special-loader {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 80;
+      background: rgba(2, 6, 23, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: auto;
+      user-select: none;
+    }
+    .archive-special-loader.active {
+      display: flex;
+    }
+    .arc-ring-wrap {
+      position: relative;
+      width: 74px;
+      height: 74px;
       display: flex;
       align-items: center;
-      gap: 6px;
-      backdrop-filter: blur(8px);
+      justify-content: center;
     }
-    #phantomStudyTimerWidget .pulse-dot {
-      width: 6px;
-      height: 6px;
-      background-color: #ffd700;
+    .arc-ring-circle {
+      width: 74px;
+      height: 74px;
       border-radius: 50%;
-      animation: phantomPulse 1.5s infinite;
+      background: conic-gradient(#fbbf24 var(--arc-pct, 0%), rgba(255, 255, 255, 0.14) 0%);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      transition: background 0.18s linear;
     }
-    @keyframes phantomPulse {
-      0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #ffd700; }
-      100% { transform: scale(0.95); opacity: 0.8; }
+    .arc-ring-pct {
+      position: absolute;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+    .arc-loader-title {
+      font-family: "Orbitron", sans-serif;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 2.2px;
+      color: #ffffff;
+    }
+    .arc-loader-sub {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: #fbbf24;
     }
 
-    /* 2. Floating Focus Status Dock (Bottom Center) */
-    #phantomFocusDock {
-      position: fixed;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 99998;
-      background: rgba(6, 12, 30, 0.96);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
-      padding: 4px 12px;
-      border-radius: 9999px;
+    /* UNIVERSAL SEEK / RELOAD AESTHETIC RING OVERLAY (ALL MODES) */
+    .phantom-seek-reload-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2147483645;
+      background: radial-gradient(circle at center, rgba(2, 6, 23, 0.78) 0%, rgba(2, 6, 23, 0.45) 100%);
+      backdrop-filter: blur(3px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      user-select: none;
+    }
+    .phantom-seek-reload-overlay.active {
       display: flex;
+    }
+    .phantom-seek-float-stack {
+      display: flex;
+      flex-direction: column;
       align-items: center;
       gap: 8px;
-      font-family: 'Orbitron', sans-serif;
-      backdrop-filter: blur(10px);
-      font-size: 9px;
-      color: #ffd700;
-      font-weight: bold;
-      letter-spacing: 1px;
+      animation: phantomSeekFloatBob 1.7s ease-in-out infinite;
     }
-
-    .armor-panel {
-      background: rgba(6, 12, 30, 0.96);
-      border: 2px solid rgba(255, 215, 0, 0.7);
-      box-shadow: 0 0 30px rgba(255, 215, 0, 0.2), inset 0 0 10px rgba(255, 215, 0, 0.1);
+    @keyframes phantomSeekFloatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .phantom-seek-ring-box {
       position: relative;
-      z-index: 10;
-      width: 100%;
+      width: 72px;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .phantom-seek-ring-conic {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #38bdf8 var(--seek-pct, 35%), #fbbf24 calc(var(--seek-pct, 35%) + 22%), rgba(255, 255, 255, 0.14) 0%);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      animation: phantomSeekRingSpin 1.15s linear infinite;
+    }
+    @keyframes phantomSeekRingSpin {
+      to { transform: rotate(360deg); }
+    }
+    .phantom-seek-pct-label {
+      position: relative;
+      z-index: 2;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+    }
+    .phantom-seek-status-label {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.6px;
+      color: #f8fafc;
+      text-transform: uppercase;
     }
 
     #phantomConsoleScreen {
       position: relative;
       width: 100%;
+      height: 100%;
       background: #000000;
       overflow: hidden;
       border-radius: 0.4rem;
@@ -260,7 +484,9 @@
 
     #phantomConsoleScreen:fullscreen,
     #phantomConsoleScreen:-webkit-full-screen,
-    #phantomConsoleScreen:-ms-fullscreen {
+    #phantomConsoleScreen:-ms-fullscreen,
+    #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen,
+    #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen {
       width: 100vw !important;
       height: 100vh !important;
       max-width: none !important;
@@ -273,7 +499,9 @@
       overflow: hidden !important;
     }
     #phantomConsoleScreen:fullscreen .video-viewport-box,
-    #phantomConsoleScreen:-webkit-full-screen .video-viewport-box {
+    #phantomConsoleScreen:-webkit-full-screen .video-viewport-box,
+    #phantomInPagePlayerStage:fullscreen .video-viewport-box,
+    #phantomInPagePlayerStage:-webkit-full-screen .video-viewport-box {
       width: 100vw !important;
       height: 100vh !important;
       max-height: none !important;
@@ -282,7 +510,6 @@
       inset: 0 !important;
     }
 
-    /* Top Half Blocking Shield (Mobile + PC, Normal/Half-Screen + Fullscreen) */
     .top-half-block-shield {
       position: absolute;
       top: 0;
@@ -329,7 +556,9 @@
       transition: opacity 0.28s ease, transform 0.28s ease;
     }
     #phantomConsoleScreen:fullscreen .fs-top-bar,
-    #phantomConsoleScreen:-webkit-full-screen .fs-top-bar {
+    #phantomConsoleScreen:-webkit-full-screen .fs-top-bar,
+    #phantomInPagePlayerStage:fullscreen .fs-top-bar,
+    #phantomInPagePlayerStage:-webkit-full-screen .fs-top-bar {
       display: flex;
     }
     #phantomConsoleScreen.fs-idle .fs-top-bar {
@@ -338,7 +567,9 @@
       pointer-events: none !important;
     }
     #phantomConsoleScreen:fullscreen .phantom-bottom-deck,
-    #phantomConsoleScreen:-webkit-full-screen .phantom-bottom-deck {
+    #phantomConsoleScreen:-webkit-full-screen .phantom-bottom-deck,
+    #phantomInPagePlayerStage:fullscreen .phantom-bottom-deck,
+    #phantomInPagePlayerStage:-webkit-full-screen .phantom-bottom-deck {
       position: absolute !important;
       bottom: 0 !important;
       left: 0 !important;
@@ -366,7 +597,6 @@
       pointer-events: none !important;
     }
 
-    /* Hide all custom deck/top-bar controls completely in Nexashield mode */
     #phantomConsoleScreen.nx-mode .phantom-bottom-deck,
     #phantomConsoleScreen.nx-mode:fullscreen .phantom-bottom-deck,
     #phantomConsoleScreen.nx-mode:-webkit-full-screen .phantom-bottom-deck,
@@ -387,7 +617,7 @@
       border: none;
       border-radius: 999px;
       padding: 6px 14px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 900;
       cursor: pointer;
@@ -395,7 +625,7 @@
     }
     .fs-lecture-label {
       color: #f8fafc;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 12px;
       font-weight: 800;
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
@@ -416,12 +646,11 @@
       z-index: 60; cursor: pointer; transition: opacity 0.3s ease;
     }
     .security-overlay.hidden { display: none !important; opacity: 0; pointer-events: none; }
-    .brand-title { color: #ff2222; font-family: 'Black Ops One', cursive; font-size: 22px; text-shadow: 0 0 15px rgba(255,0,0,0.85); margin-bottom: 2px; }
-    .lecture-subtitle { color: #ffbb00; font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 900; margin-bottom: 2px; }
+    .brand-title { color: #ff2222; font-family: "Black Ops One", cursive; font-size: 22px; text-shadow: 0 0 15px rgba(255,0,0,0.85); margin-bottom: 2px; }
+    .lecture-subtitle { color: #ffbb00; font-family: "Orbitron", sans-serif; font-size: 12px; font-weight: 900; margin-bottom: 2px; }
     .big-play-btn { width: 56px; height: 56px; background-color: #ff0000; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(255,0,0,0.95); }
     .big-play-btn::after { content: ''; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 14px solid #ffffff; margin-left: 2px; }
 
-    /* YouTube Fullscreen Prompt: large & clear on both mobile and laptop without blocking watermark */
     .yt-fullscreen-gate-badge {
       position: absolute;
       top: 12px;
@@ -433,7 +662,7 @@
       color: #fbbf24;
       padding: 7px 14px;
       border-radius: 10px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 12px;
       font-weight: 900;
       letter-spacing: 0.7px;
@@ -498,30 +727,32 @@
       position: absolute;
       top: 0;
       right: 0;
-      width: 104px;
-      height: 92px;
-      z-index: 99999;
+      width: 120px;
+      height: 100px;
+      z-index: 2147483647;
       background: transparent;
-      pointer-events: auto;
+      pointer-events: auto !important;
       cursor: not-allowed;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+      touch-action: none;
     }
     @media (max-width: 768px) {
       .gdrive-popout-lock {
-        width: 64px;
-        height: 56px;
+        width: 84px;
+        height: 76px;
       }
     }
     .gdrive-popout-lock.active,
     #phantomConsoleScreen.gdrive-mode .gdrive-popout-lock.active,
     #phantomConsoleScreen.gdrive-mode:fullscreen .gdrive-popout-lock.active,
-    #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .gdrive-popout-lock.active {
+    #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .gdrive-popout-lock.active,
+    #phantomInPagePlayerStage.is-gdrive .gdrive-popout-lock {
       display: block !important;
       opacity: 1 !important;
       pointer-events: auto !important;
-      z-index: 99999 !important;
+      z-index: 2147483647 !important;
     }
 
     .frame-locked-brand-tag {
@@ -541,7 +772,7 @@
       box-shadow: none !important;
       padding: 0 !important;
       color: rgba(255, 255, 255, 0.92);
-      font-family: 'Black Ops One', cursive;
+      font-family: "Black Ops One", cursive;
       font-size: 22px;
       letter-spacing: 2.2px;
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 6px rgba(0, 0, 0, 0.9);
@@ -612,22 +843,27 @@
     #ytPlayerFrame {
       position: absolute !important;
       width: 100% !important;
-      height: 126% !important;
-      top: -13% !important;
+      height: 118% !important;
+      top: -9% !important;
       left: 0 !important;
+      transform: none !important;
       pointer-events: none !important;
     }
     #phantomConsoleScreen:fullscreen #ytPlayerFrame,
     #phantomConsoleScreen:-webkit-full-screen #ytPlayerFrame,
-    #phantomConsoleScreen:-ms-fullscreen #ytPlayerFrame {
+    #phantomConsoleScreen:-ms-fullscreen #ytPlayerFrame,
+    #phantomInPagePlayerStage:fullscreen #ytPlayerFrame,
+    #phantomInPagePlayerStage:-webkit-full-screen #ytPlayerFrame {
       width: 100vw !important;
-      height: 100vh !important;
-      top: 0 !important;
+      height: 116vh !important;
+      top: -8vh !important;
       left: 0 !important;
+      transform: none !important;
       pointer-events: none !important;
     }
 
-    #phantomConsoleScreen.yt-mode .phantom-bottom-deck {
+    #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
+    #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
       display: none !important;
     }
     .yt-pw-top-bar {
@@ -676,7 +912,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 10px;
       font-weight: 800;
       color: #f8fafc;
@@ -693,19 +929,36 @@
     }
     .yt-pw-track {
       flex: 1;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.26);
+      height: 8px;
+      padding: 2px 0;
+      background: transparent;
       border-radius: 999px;
       cursor: pointer;
       position: relative;
       overflow: visible;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+    }
+    .yt-pw-track::before {
+      content: "";
+      position: relative;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.26);
+      border-radius: 999px;
+      display: block;
     }
     .yt-pw-fill {
-      height: 100%;
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 4px;
       width: 0%;
       background: #0ea5e9;
       border-radius: 999px;
-      position: relative;
+      pointer-events: none;
     }
     .yt-pw-fill::after {
       content: '';
@@ -736,7 +989,7 @@
       background: transparent;
       border: none;
       color: #f8fafc;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 800;
       padding: 4px 7px;
@@ -764,7 +1017,7 @@
       border: 1px solid rgba(251, 191, 36, 0.5);
       border-radius: 7px;
       padding: 4px 8px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 10px;
       font-weight: 900;
       cursor: pointer;
@@ -774,13 +1027,16 @@
       background: #0f172a;
       color: #ffffff;
     }
-    #phantomConsoleScreen.yt-mode .frame-locked-brand-tag {
+    #phantomConsoleScreen.yt-mode .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode .frame-locked-brand-tag {
       bottom: 66px !important;
       right: 16px !important;
       font-size: 18px !important;
     }
     #phantomConsoleScreen.yt-mode .yt-pw-hud-idle .frame-locked-brand-tag,
-    #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag {
+    #phantomConsoleScreen.yt-mode.fs-idle .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode .yt-pw-hud-idle .frame-locked-brand-tag,
+    #phantomConsoleScreen.archive-mode.fs-idle .frame-locked-brand-tag {
       bottom: 16px !important;
       right: 16px !important;
     }
@@ -809,7 +1065,7 @@
       z-index: 48;
       background: rgba(255, 215, 0, 0.92);
       color: #000;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 12px;
       font-weight: 900;
       padding: 6px 14px;
@@ -837,7 +1093,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 10px;
       color: #e2e8f0;
     }
@@ -874,7 +1130,7 @@
       border: 1px solid rgba(148, 163, 184, 0.35);
       border-radius: 10px;
       padding: 7px 12px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
@@ -890,7 +1146,7 @@
       border: none;
       border-radius: 10px;
       padding: 7px 18px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 900;
       letter-spacing: 0.6px;
@@ -908,7 +1164,7 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
       border-radius: 10px;
       padding: 7px 12px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 900;
       cursor: pointer;
@@ -932,7 +1188,7 @@
       border: none;
       border-radius: 10px;
       padding: 8px 16px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 900;
       letter-spacing: 0.6px;
@@ -955,7 +1211,7 @@
       border: 1px solid rgba(248, 113, 113, 0.6);
       border-radius: 8px;
       padding: 5px 10px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 10px;
       font-weight: 900;
       cursor: pointer;
@@ -985,7 +1241,7 @@
       border: 1px solid rgba(255, 215, 0, 0.45);
       border-radius: 10px;
       padding: 8px 14px;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 11px;
       font-weight: 900;
       cursor: pointer;
@@ -1035,7 +1291,7 @@
       background: rgba(2, 132, 199, 0.22);
       border: 1px solid rgba(56, 189, 248, 0.55);
       color: #7dd3fc;
-      font-family: 'Orbitron', sans-serif;
+      font-family: "Orbitron", sans-serif;
       font-size: 9px;
       font-weight: 900;
       letter-spacing: 0.6px;
@@ -1045,9 +1301,7 @@
       display: inline-flex;
     }
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
-    header, main, footer { position: relative; z-index: 10; width: 100%; }
 
-    /* NEXASHIELD: top-left long title shield + top-right fullscreen/exit toggle */
     .nexashield-box { position: relative; }
     .nexashield-title-lock {
       position: absolute;
@@ -1112,7 +1366,6 @@
     }
     .nexashield-fs-icon svg { width: 20px; height: 20px; display: block; }
 
-    /* Keep Team Phantom watermark visible in Nexashield fullscreen */
     .nexashield-box:fullscreen .frame-locked-brand-tag,
     .nexashield-box:-webkit-full-screen .frame-locked-brand-tag,
     .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
@@ -1137,77 +1390,180 @@
       }
     }
   </style>
-  <script>
-    (() => {
-      document.addEventListener('contextmenu', e => e.preventDefault());
-      document.addEventListener('keydown', e => {
-        if (
-          e.key === 'F12' ||
-          (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
-          (e.ctrlKey && ['U', 'S', 'P'].includes(e.key.toUpperCase()))
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-          return false;
-        }
-      });
-    })();
-
-    function detectDownloaderAndLogout() {
-      const userAgent = navigator.userAgent.toLowerCase();
-      if (userAgent.includes('1dm') || userAgent.includes('idm') || userAgent.includes('download manager')) {
-        triggerLogoutWithWarning("1DM downloader detected, logging out.");
-      }
-    }
-
-    function triggerLogoutWithWarning(errorMessage) {
-      localStorage.clear();
-      sessionStorage.clear();
-      document.body.innerHTML = `
-        <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; color: #ef4444; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 999999; font-family: Arial, sans-serif; text-align: center; padding: 20px;">
-            <div style="background: #1e293b; padding: 30px; border-radius: 8px; border: 1px solid #ef4444; max-width: 400px; width: 100%;">
-                <h2 style="margin-bottom: 15px; font-size: 22px; color: #f87171;">⚠️ Security Alert</h2>
-                <p style="font-size: 16px; color: #f1f5f9; margin-bottom: 20px;">${errorMessage}</p>
-                <div style="font-size: 13px; color: #94a3b8;">Cleaning session and redirecting...</div>
-            </div>
-        </div>
-      `;
-      setTimeout(function() {
-        window.location.href = "login.html";
-      }, 2500);
-    }
-
-    window.addEventListener('DOMContentLoaded', function() {
-      detectDownloaderAndLogout();
-    });
-  </script>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden" oncontextmenu="return false;">
-  <!-- FULLSCREEN-ONLY PRE-START LOADING CURTAIN (ALL MODES EXCEPT GOOGLE DRIVE) -->
-  <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
-    <div class="phantom-spinner"></div>
-    <div class="phantom-loading-text">LOADING...</div>
-    <div class="phantom-loading-sub" id="phantomLoadingHint">TAP TO ENTER FULLSCREEN</div>
+  <!-- IN-PAGE TACTICAL PLAYER OVERLAY (INSIDE LECTURES.HTML) -->
+  <div id="phantomInPagePlayerStage">
+    <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
+      <div class="phantom-spinner"></div>
+      <div class="phantom-loading-text">LOADING...</div>
+      <div class="phantom-loading-sub" id="phantomLoadingHint">ENTERING FULLSCREEN...</div>
+    </div>
+
+    <div id="downloadStayPopup" class="download-stay-popup">
+      <div style="font-family:'Orbitron',sans-serif; font-size:11px; color:#fbbf24; font-weight:900; margin-bottom:4px;">
+        ⬇ DOWNLOAD IN PROGRESS
+      </div>
+      <div style="font-size:12px; color:#f8fafc; line-height:1.4;">
+        पूरा वीडियो डाउनलोड होने तक स्क्रीन पर बने रहें।
+      </div>
+    </div>
+
+    <header class="w-full pt-2 pb-2 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md z-50 shrink-0">
+      <div class="w-full flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <img src="logo.jpeg" alt="Logo" class="h-7 w-7 object-cover rounded-lg border border-amber-400 shadow-sm">
+          <div>
+            <div class="text-[8px] font-orbitron text-amber-400 tracking-widest uppercase font-bold" id="classLabelIndicator">CLASS SESSION</div>
+            <h1 class="font-orbitron font-bold text-xs sm:text-sm tracking-wider text-white uppercase" id="playerTitle">
+              ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE
+            </h1>
+          </div>
+        </div>
+        <button type="button" onclick="returnToLecturesPage()" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-[11px] font-orbitron font-bold px-2.5 py-1 rounded-md uppercase tracking-wider transition cursor-pointer phantom-btn flex items-center gap-1">
+          &larr; Back to Classes
+        </button>
+      </div>
+    </header>
+
+    <main class="w-full max-w-5xl mx-auto px-4 py-1.5 flex-grow flex flex-col items-center justify-center overflow-hidden">
+      <div class="w-full armor-panel rounded-xl p-2 overflow-hidden shadow-xl relative">
+        <div id="phantomConsoleScreen">
+          <div class="fs-top-bar" id="fsTopBar">
+            <button type="button" class="fs-back-btn" onclick="returnToLecturesPage()">&larr; Back</button>
+            <div class="fs-lecture-label" id="fsLectureTitle">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE</div>
+            <div style="width: 64px;"></div>
+          </div>
+
+          <div class="video-viewport-box" id="videoViewportBox">
+            <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
+            <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO FULL SCREEN TO PLAY LECTURES</div>
+
+            <div class="security-overlay hidden" id="securityOverlay" onclick="activateStream()">
+              <div class="brand-title">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
+              <div class="lecture-subtitle">⚡ PREMIUM LECTURE ⚡</div>
+              <div class="trusted-text" style="color: #a3a3a3; font-size: 9px; font-family: monospace;">SECURE • VERIFIED • TRUSTED • PROTECTED • RESTRICTED</div>
+              <div class="big-play-btn mt-2"></div>
+            </div>
+
+            <div id="securityWatermark" class="phantom-watermark-layer">
+              <span class="font-mono text-[11px] font-bold text-neutral-400 tracking-widest uppercase">
+                SECURE ACCESS: <span id="traceUid">TP-2026-CADET</span>
+              </span>
+              <span class="text-[9px] font-mono text-neutral-500 tracking-tighter" id="wmTimestamp">
+                ENCRYPTED SESSION ACTIVE
+              </span>
+            </div>
+
+            <div id="playerRoot" class="w-full h-full relative"></div>
+
+            <!-- UNIVERSAL SEEK / BUFFER RELOAD RING OVERLAY (ALL MODES) -->
+            <div class="phantom-seek-reload-overlay" id="phantomSeekReloadOverlay">
+              <div class="phantom-seek-float-stack">
+                <div class="phantom-seek-ring-box">
+                  <div class="phantom-seek-ring-conic" id="phantomSeekRingConic" style="--seek-pct: 40%;"></div>
+                  <div class="phantom-seek-pct-label" id="phantomSeekPctLabel">40%</div>
+                </div>
+                <div class="phantom-seek-status-label" id="phantomSeekStatusLabel">SEEKING &amp; RELOADING...</div>
+              </div>
+            </div>
+
+            <div class="video-screen-lock-shield" id="videoScreenLockShield" oncontextmenu="return false;"></div>
+            <div class="frame-locked-brand-tag">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
+          </div>
+
+          <div class="phantom-bottom-deck" id="phantomBottomDeck">
+            <div class="seek-row">
+              <span id="currentTimeLabel">0:00</span>
+              <div class="tactical-progress-track" id="seekTrackBar" onclick="seekVideoTrack(event)">
+                <div class="tactical-progress-fill" id="trackFill"></div>
+              </div>
+              <span id="totalTimeLabel">0:00</span>
+            </div>
+
+            <div class="controls-row-main">
+              <div class="transport-group">
+                <button type="button" id="btnRewind10" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" class="skip-btn">
+                  ↺ 10s
+                </button>
+                <button type="button" id="playTrigger" onclick="toggleVideoPlay()" class="play-pause-bold-btn">
+                  ▶ PLAY
+                </button>
+                <button type="button" id="btnForward10" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" class="skip-btn">
+                  10s ↻
+                </button>
+              </div>
+              <select id="ytBottomSpeedSelector" onchange="updateVideoSpeed(this.value)" class="speed-pill-select" title="Playback Speed">
+                <option value="1">1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="1.75">1.75x</option>
+                <option value="2">2x</option>
+              </select>
+            </div>
+
+            <div class="action-row-bottom">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" onclick="handleDownloadAction()" id="portalDownloadBtn" class="download-green-btn" disabled>
+                  ⬇ Download
+                </button>
+                <button type="button" onclick="deleteCurrentDownloadedLecture()" id="deleteDownloadedBtn" style="display:none; background:rgba(220,38,38,0.2); color:#fca5a5; border:1px solid rgba(248,113,113,0.45); border-radius:10px; padding:8px 12px; font-family:'Orbitron',sans-serif; font-size:10px; font-weight:900; cursor:pointer;">
+                  🗑 Delete
+                </button>
+              </div>
+              <button type="button" onclick="toggleTacticalFullscreen()" id="dockFsBtn" class="fs-dock-btn">
+                ⛶ Fullscreen
+              </button>
+            </div>
+
+            <div id="inpageDownloadBox" class="inpage-download-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <span id="dlStatusLabel" style="font-weight:700; color:#6ee7b7;">Saving to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ Portal...</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span id="dlSizeLabel" style="font-family:monospace; color:#cbd5e1;">0 MB / 0 MB</span>
+                  <button type="button" id="cancelDownloadBtn" onclick="cancelActiveDownload()" class="cancel-download-btn">
+                    ✕ Cancel Download
+                  </button>
+                </div>
+              </div>
+              <div style="width:100%; height:6px; background:rgba(255,255,255,0.12); border-radius:999px; overflow:hidden;">
+                <div id="dlProgressBar" style="width:0%; height:100%; background:#10b981; transition:width 0.2s ease;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-2">
+          <div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="px-1.5 py-0.2 rounded bg-amber-400/20 border border-amber-400/40 text-amber-300 font-orbitron text-[9px] uppercase font-bold tracking-wider">TACTICAL DOSSIER</span>
+              <span id="downloadedLectureIndicator" class="downloaded-mode-badge">✓ DOWNLOADED LECTURE</span>
+            </div>
+            <h3 class="font-orbitron font-bold text-xs sm:text-sm text-white mt-0.5" id="lectureDetailTitle">Loading Session Details...</h3>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="streamModePill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-400 text-[10px] font-orbitron uppercase font-bold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> SECURE STREAM
+            </span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="w-full bg-black/95 border-t border-amber-500/20 py-1.5 px-4 text-center shrink-0">
+      <p class="text-[9px] font-mono text-amber-300 tracking-wider">
+        &copy; 2026 ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ &bull; teamphantom.vercel.app &bull; SECURE TERMINAL
+      </p>
+    </footer>
   </div>
 
-  <!-- CENTER POPUP DURING DOWNLOAD -->
-  <div id="downloadStayPopup" class="download-stay-popup">
-    <div style="font-family:'Orbitron',sans-serif; font-size:11px; color:#fbbf24; font-weight:900; margin-bottom:4px;">
-      ⬇ DOWNLOAD IN PROGRESS
-    </div>
-    <div style="font-size:12px; color:#f8fafc; line-height:1.4;">
-      पूरा वीडियो डाउनलोड होने तक स्क्रीन पर बने रहें।
-    </div>
-  </div>
 
-  <!-- STUDY TIMER WIDGET -->
   <div id="phantomStudyTimerWidget">
     <div class="pulse-dot"></div>
     <div style="font-size: 7px; color: #a3a3a3; text-transform: uppercase; letter-spacing: 1px;">Focus:</div>
     <div id="phantomTimerDisplay" style="font-size: 9px; font-weight: bold; color: #ffd700;">00h 00m 00s</div>
   </div>
 
-  <!-- FOCUS STATUS DOCK -->
   <div id="phantomFocusDock">
     <span>🛡️ MISSION MODE: ACTIVE</span>
     <span>|</span>
@@ -1220,144 +1576,58 @@
     <source src="https://actions.google.com/sounds/v1/weather/rain_heavy.ogg" type="audio/ogg">
   </audio>
 
-  <!-- TOP HEADER -->
-  <header class="w-full pt-2 pb-2 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md z-50 shrink-0">
-    <div class="w-full flex items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
-        <img src="logo.jpeg" alt="Logo" class="h-7 w-7 object-cover rounded-lg border border-amber-400 shadow-sm">
-        <div>
-          <div class="text-[8px] font-orbitron text-amber-400 tracking-widest uppercase font-bold" id="classLabelIndicator">CLASS SESSION</div>
-          <h1 class="font-orbitron font-bold text-xs sm:text-sm tracking-wider text-white uppercase" id="playerTitle">
-            ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE
-          </h1>
-        </div>
-      </div>
-      <button onclick="returnToLecturesPage()" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-[11px] font-orbitron font-bold px-2.5 py-1 rounded-md uppercase tracking-wider transition cursor-pointer phantom-btn flex items-center gap-1">
-        &larr; Back to Classes
-      </button>
-    </div>
-  </header>
+  <script>
+    (function() {
+      const FOCUS_TIMER_KEY = "phantom_daily_seconds";
+      const todayStr = new Date().toDateString();
+      const lastDate = localStorage.getItem("phantom_study_date");
+      if (lastDate !== todayStr) {
+        localStorage.setItem("phantom_study_date", todayStr);
+        localStorage.setItem("phantom_daily_seconds", "0");
+      }
+      let totalSeconds = parseInt(localStorage.getItem(FOCUS_TIMER_KEY) || "0", 10) || 0;
+      let sessionSeconds = 0;
+      setInterval(() => {
+        if (!document.hidden) {
+          totalSeconds++;
+          sessionSeconds++;
+          localStorage.setItem(FOCUS_TIMER_KEY, totalSeconds.toString());
+        }
+        const hrs = Math.floor(totalSeconds / 3600);
+        const mins = Math.floor((totalSeconds % 3600) / 60);
+        const secs = totalSeconds % 60;
+        const displayStr = `${hrs.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`;
+        const displayEl = document.getElementById("phantomTimerDisplay");
+        if (displayEl) displayEl.innerText = displayStr;
 
-  <!-- MAIN VIDEO VIEWPORT -->
-  <main class="w-full max-w-5xl mx-auto px-4 py-1.5 flex-grow flex flex-col items-center justify-center overflow-hidden">
-    <div class="w-full armor-panel rounded-xl p-2 overflow-hidden shadow-xl relative">
-      <div id="phantomConsoleScreen">
-        <div class="fs-top-bar" id="fsTopBar">
-          <button type="button" class="fs-back-btn" onclick="returnToLecturesPage()">&larr; Back</button>
-          <div class="fs-lecture-label" id="fsLectureTitle">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE</div>
-          <div style="width: 64px;"></div>
-        </div>
+        const pHrs = Math.floor(sessionSeconds / 3600);
+        const pMins = Math.floor((sessionSeconds % 3600) / 60);
+        const pSecs = sessionSeconds % 60;
+        const pDisplayStr = pHrs > 0
+          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
+          : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
+        const autoPomoEl = document.getElementById("autoPomoDisplay");
+        if (autoPomoEl) autoPomoEl.innerText = pDisplayStr;
+      }, 1000);
+    })();
 
-        <div class="video-viewport-box" id="videoViewportBox">
-          <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
-          <div class="yt-fullscreen-gate-badge" id="ytFullscreenGateBadge">DO FULL SCREEN TO PLAY LECTURES</div>
+    window.addEventListener('load', () => {
+      if (typeof isNonGDriveMode === "function" && isNonGDriveMode() && typeof attemptAutoFullscreen === "function") {
+        attemptAutoFullscreen();
+      }
+      const audio = document.getElementById("ambientAudio");
+      if (audio) {
+        audio.volume = 0.4;
+        audio.play().catch(() => {
+          document.addEventListener('click', () => {
+            audio.play().catch(() => {});
+          }, { once: true });
+        });
+      }
+    });
+  </script>
 
-          <div class="security-overlay" id="securityOverlay" onclick="activateStream()">
-            <div class="brand-title">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
-            <div class="lecture-subtitle">⚡ PREMIUM LECTURE ⚡</div>
-            <div class="trusted-text" style="color: #a3a3a3; font-size: 9px; font-family: monospace;">SECURE • VERIFIED • TRUSTED • PROTECTED • RESTRICTED</div>
-            <div class="big-play-btn mt-2"></div>
-          </div>
-
-          <div id="securityWatermark" class="phantom-watermark-layer">
-            <span class="font-mono text-[11px] font-bold text-neutral-400 tracking-widest uppercase">
-              SECURE ACCESS: <span id="traceUid">TP-2026-CADET</span>
-            </span>
-            <span class="text-[9px] font-mono text-neutral-500 tracking-tighter" id="wmTimestamp">
-              ENCRYPTED SESSION ACTIVE
-            </span>
-          </div>
-
-          <div id="playerRoot" class="w-full h-full relative"></div>
-          <div class="video-screen-lock-shield" id="videoScreenLockShield" oncontextmenu="return false;"></div>
-          <div class="frame-locked-brand-tag">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
-        </div>
-
-        <div class="phantom-bottom-deck" id="phantomBottomDeck">
-          <div class="seek-row">
-            <span id="currentTimeLabel">0:00</span>
-            <div class="tactical-progress-track" id="seekTrackBar" onclick="seekVideoTrack(event)">
-              <div class="tactical-progress-fill" id="trackFill"></div>
-            </div>
-            <span id="totalTimeLabel">0:00</span>
-          </div>
-
-          <div class="controls-row-main">
-            <div class="transport-group">
-              <button type="button" id="btnRewind10" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" class="skip-btn">
-                ↺ 10s
-              </button>
-              <button type="button" id="playTrigger" onclick="toggleVideoPlay()" class="play-pause-bold-btn">
-                ▶ PLAY
-              </button>
-              <button type="button" id="btnForward10" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" class="skip-btn">
-                10s ↻
-              </button>
-            </div>
-            <select id="ytBottomSpeedSelector" onchange="updateVideoSpeed(this.value)" class="speed-pill-select" title="Playback Speed">
-              <option value="1">1x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="1.75">1.75x</option>
-              <option value="2">2x</option>
-            </select>
-          </div>
-
-          <div class="action-row-bottom">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button type="button" onclick="handleDownloadAction()" id="portalDownloadBtn" class="download-green-btn" disabled>
-                ⬇ Download
-              </button>
-              <button type="button" onclick="deleteCurrentDownloadedLecture()" id="deleteDownloadedBtn" style="display:none; background:rgba(220,38,38,0.2); color:#fca5a5; border:1px solid rgba(248,113,113,0.45); border-radius:10px; padding:8px 12px; font-family:'Orbitron',sans-serif; font-size:10px; font-weight:900; cursor:pointer;">
-                🗑 Delete
-              </button>
-            </div>
-            <button type="button" onclick="toggleTacticalFullscreen()" id="dockFsBtn" class="fs-dock-btn">
-              ⛶ Fullscreen
-            </button>
-          </div>
-
-          <div id="inpageDownloadBox" class="inpage-download-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-              <span id="dlStatusLabel" style="font-weight:700; color:#6ee7b7;">Saving to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ Portal...</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span id="dlSizeLabel" style="font-family:monospace; color:#cbd5e1;">0 MB / 0 MB</span>
-                <button type="button" id="cancelDownloadBtn" onclick="cancelActiveDownload()" class="cancel-download-btn">
-                  ✕ Cancel Download
-                </button>
-              </div>
-            </div>
-            <div style="width:100%; height:6px; background:rgba(255,255,255,0.12); border-radius:999px; overflow:hidden;">
-              <div id="dlProgressBar" style="width:0%; height:100%; background:#10b981; transition:width 0.2s ease;"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-2">
-        <div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span class="px-1.5 py-0.2 rounded bg-amber-400/20 border border-amber-400/40 text-amber-300 font-orbitron text-[9px] uppercase font-bold tracking-wider">TACTICAL DOSSIER</span>
-            <span id="downloadedLectureIndicator" class="downloaded-mode-badge">✓ DOWNLOADED LECTURE</span>
-          </div>
-          <h3 class="font-orbitron font-bold text-xs sm:text-sm text-white mt-0.5" id="lectureDetailTitle">Loading Session Details...</h3>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span id="streamModePill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-400 text-[10px] font-orbitron uppercase font-bold">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> SECURE STREAM
-          </span>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- FOOTER -->
-  <footer class="w-full bg-black/95 border-t border-amber-500/20 py-1.5 px-4 text-center shrink-0">
-    <p class="text-[9px] font-mono text-amber-300 tracking-wider">
-      &copy; 2026 ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ &bull; teamphantom.vercel.app &bull; SECURE TERMINAL
-    </p>
-  </footer>
-
+  <!-- INTEGRATED PLAYER LOGIC -->
   <script>
     const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
     const SQUADRON_DISPLAY_NAMES = {
@@ -1391,7 +1661,7 @@
       return "cds";
     }
 
-    function extractYouTubeId(input) {
+    function extractPlayerYouTubeId(input) {
       if (!input) return null;
       var trimmed = String(input).trim();
       if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
@@ -1418,7 +1688,7 @@
       var detailsMatch = u.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
       if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(u)) {
         var itemId = detailsMatch[1];
-        return 'https://archive.org/download/' + itemId + '/' + itemId + '.mp4';
+        return "https://archive.org/download/" + itemId + "/" + itemId + ".mp4";
       }
       return u;
     }
@@ -1438,53 +1708,210 @@
     let downloadPopupHideTimer = null;
     let gdriveVirtualSeekSec = 0;
     let gdriveSpeedRate = 1;
-    let ytFullscreenUnlocked = false;
+    let ytFullscreenUnlocked = true;
     let hasEnteredFullscreenOnce = false;
-    let isExitingToLectures = false;
+    let isPlayerStageOpen = false;
+    let isClosingPlayerStage = false;
+    let prestartFallbackTimer = null;
+    let archivePctInterval = null;
+    let archiveCurrentPct = 0;
+    let seekReloadTimer = null;
+    let seekReloadPctTimer = null;
+    let seekReloadPct = 15;
 
     var PLAYER = {
-      mode: 'youtube',
+      mode: "youtube",
       ytId: null,
       gdriveId: null,
       isReady: false,
       isFullscreen: false,
       lecture: {
-        id: 'lec_' + Date.now(),
-        title: '☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE',
-        source: '',
+        id: "lec_" + Date.now(),
+        title: "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE",
+        source: "",
         squadron: getCurrentPlayerSquadron()
       }
     };
 
-    function isNonGDriveMode() {
-      return !isGDriveEmbed && PLAYER.mode !== 'gdrive';
+    let isSeekOrBufferWaiting = false;
+    let lastCheckedMediaTime = -1;
+    let stallCheckCount = 0;
+
+    function hideSeekReloadOverlay() {
+      isSeekOrBufferWaiting = false;
+      if (seekReloadTimer) {
+        clearTimeout(seekReloadTimer);
+        seekReloadTimer = null;
+      }
+      if (seekReloadPctTimer) {
+        clearInterval(seekReloadPctTimer);
+        seekReloadPctTimer = null;
+      }
+      var ov = document.getElementById("phantomSeekReloadOverlay");
+      var conic = document.getElementById("phantomSeekRingConic");
+      var pctLbl = document.getElementById("phantomSeekPctLabel");
+      if (pctLbl) pctLbl.innerText = "100%";
+      if (conic) conic.style.setProperty("--seek-pct", "100%");
+      if (ov) ov.classList.remove("active");
+    }
+
+    function showSeekReloadOverlay(customStatus, maxSafetyMs) {
+      if (!isPlayerStageOpen || isClosingPlayerStage) return;
+      var ov = document.getElementById("phantomSeekReloadOverlay");
+      var conic = document.getElementById("phantomSeekRingConic");
+      var pctLbl = document.getElementById("phantomSeekPctLabel");
+      var statusLbl = document.getElementById("phantomSeekStatusLabel");
+      if (!ov) return;
+
+      if (!isSeekOrBufferWaiting) {
+        seekReloadPct = 12;
+      }
+      isSeekOrBufferWaiting = true;
+      if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
+      if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
+      if (statusLbl) statusLbl.innerText = customStatus || "LOADING...";
+      ov.classList.add("active");
+
+      if (seekReloadPctTimer) clearInterval(seekReloadPctTimer);
+      seekReloadPctTimer = setInterval(function () {
+        if (!isPlayerStageOpen || isClosingPlayerStage || !isSeekOrBufferWaiting) {
+          hideSeekReloadOverlay();
+          return;
+        }
+        // Check if video is actually advancing now
+        if (isDirectArchiveVideo) {
+          var v = document.getElementById("archiveVideo");
+          if (v && !v.paused && v.readyState >= 3 && !v.seeking) {
+            hideSeekReloadOverlay();
+            return;
+          }
+        } else if (isYouTubeSource && ytInstance && typeof ytInstance.getPlayerState === "function") {
+          try {
+            if (ytInstance.getPlayerState() === YT.PlayerState.PLAYING && seekReloadPct >= 45) {
+              hideSeekReloadOverlay();
+              return;
+            }
+          } catch (e) {}
+        }
+        var step = seekReloadPct < 70 ? 7 : (seekReloadPct < 92 ? 3 : 1);
+        seekReloadPct = Math.min(99, seekReloadPct + step);
+        if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
+        if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
+      }, 150);
+
+      if (seekReloadTimer) clearTimeout(seekReloadTimer);
+      seekReloadTimer = setTimeout(function () {
+        if (isSeekOrBufferWaiting) {
+          hideSeekReloadOverlay();
+        }
+      }, maxSafetyMs || 25000);
+    }
+
+    function updateArchiveLoadingPercent(pctValue) {
+      var clamped = Math.max(0, Math.min(100, Math.round(pctValue)));
+      if (clamped < archiveCurrentPct && clamped < 100) {
+        clamped = archiveCurrentPct;
+      }
+      archiveCurrentPct = clamped;
+      var ring = document.getElementById("arcRingCircle");
+      var pctText = document.getElementById("arcRingPct");
+      if (ring) ring.style.setProperty("--arc-pct", clamped + "%");
+      if (pctText) pctText.innerText = clamped + "%";
+    }
+
+    function startArchiveLoadingProgress(vidEl) {
+      stopArchiveLoadingProgress();
+      archiveCurrentPct = 0;
+      updateArchiveLoadingPercent(1);
+      var loader = document.getElementById("archiveSpecialLoader");
+      if (loader) loader.classList.add("active");
+
+      archivePctInterval = setInterval(function () {
+        if (!isDirectArchiveVideo || videoHasStarted || !isPlayerStageOpen) {
+          stopArchiveLoadingProgress();
+          return;
+        }
+        var computedPct = 0;
+        if (vidEl && vidEl.duration && vidEl.duration > 0 && vidEl.buffered && vidEl.buffered.length > 0) {
+          try {
+            var bufEnd = vidEl.buffered.end(vidEl.buffered.length - 1);
+            computedPct = Math.min(99, Math.round((bufEnd / vidEl.duration) * 100));
+          } catch (e) {}
+        }
+        if (computedPct > archiveCurrentPct) {
+          updateArchiveLoadingPercent(computedPct);
+        } else if (archiveCurrentPct < 94) {
+          updateArchiveLoadingPercent(archiveCurrentPct + 2);
+        }
+      }, 300);
+    }
+
+    function stopArchiveLoadingProgress(completeTo100) {
+      if (archivePctInterval) {
+        clearInterval(archivePctInterval);
+        archivePctInterval = null;
+      }
+      if (completeTo100) {
+        updateArchiveLoadingPercent(100);
+      }
+      var loader = document.getElementById("archiveSpecialLoader");
+      if (loader) loader.classList.remove("active");
+    }
+
+    function applyHighestAvailableYouTubeQuality(playerRef) {
+      var targetPlayer = playerRef || ytInstance;
+      if (!targetPlayer || typeof targetPlayer.setPlaybackQuality !== "function") return;
+      var priorityOrder = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
+      var chosen = "hd1080";
+      try {
+        if (typeof targetPlayer.getAvailableQualityLevels === "function") {
+          var levels = targetPlayer.getAvailableQualityLevels() || [];
+          for (var i = 0; i < priorityOrder.length; i++) {
+            if (levels.indexOf(priorityOrder[i]) !== -1) {
+              chosen = priorityOrder[i];
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+      try {
+        targetPlayer.setPlaybackQuality(chosen);
+      } catch (e) {}
+    }
+
+    function isAnyFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
     }
 
     function syncPrestartLoadingUI() {
       var loader = document.getElementById("phantomPrestartLoader");
       var hint = document.getElementById("phantomLoadingHint");
       if (!loader) return;
-      if (!isNonGDriveMode() || videoHasStarted) {
+      if (!isPlayerStageOpen || videoHasStarted) {
         loader.classList.remove("active");
         return;
       }
       loader.classList.add("active");
       if (hint) {
-        hint.innerText = isAnyFullscreen() ? "STARTING LECTURE..." : "TAP TO ENTER FULLSCREEN";
+        hint.innerText = isAnyFullscreen() ? "STARTING LECTURE..." : "ENTERING FULLSCREEN...";
       }
     }
 
     function markVideoStarted() {
-      if (!isNonGDriveMode()) return;
+      if (videoHasStarted) return;
       videoHasStarted = true;
+      if (prestartFallbackTimer) {
+        clearTimeout(prestartFallbackTimer);
+        prestartFallbackTimer = null;
+      }
+      stopArchiveLoadingProgress(true);
       syncPrestartLoadingUI();
     }
 
     function unlockOrientationLandscape() {
-      if (!isNonGDriveMode()) return;
       try {
         if (screen.orientation && typeof screen.orientation.lock === "function") {
-          screen.orientation.lock("landscape").catch(function() {});
+          screen.orientation.lock("landscape").catch(function () {});
         }
       } catch (e) {}
     }
@@ -1497,29 +1924,18 @@
       } catch (e) {}
     }
 
-    function returnToLecturesPage() {
-      if (isExitingToLectures) return;
-      isExitingToLectures = true;
-      try { sessionStorage.removeItem("phantom_autofullscreen"); } catch (e) {}
-      unlockOrientationDefault();
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        var sq = getCurrentPlayerSquadron();
-        window.location.href = sq ? ("lectures.html?batch=" + encodeURIComponent(sq)) : "lectures.html";
-      }
-    }
-
     function getFullscreenTargetElement() {
-      if (!isNonGDriveMode()) return null;
       if (PLAYER.mode === "nexashield") {
         return document.getElementById("nexashieldBox") || document.getElementById("phantomConsoleScreen");
+      }
+      if (isGDriveEmbed || PLAYER.mode === "gdrive") {
+        return document.getElementById("phantomConsoleScreen") || document.getElementById("phantomInPagePlayerStage");
       }
       return document.getElementById("phantomConsoleScreen");
     }
 
     function attemptAutoFullscreen() {
-      if (!isNonGDriveMode() || isExitingToLectures || isAnyFullscreen()) return;
+      if (!isPlayerStageOpen || isClosingPlayerStage || isAnyFullscreen()) return;
       var target = getFullscreenTargetElement();
       if (!target) return;
       try {
@@ -1528,20 +1944,102 @@
         else if (target.webkitRequestFullscreen) p = target.webkitRequestFullscreen();
         else if (target.msRequestFullscreen) p = target.msRequestFullscreen();
         if (p && typeof p.then === "function") {
-          p.then(function() {
+          p.then(function () {
             unlockOrientationLandscape();
-          }).catch(function() {});
+          }).catch(function () {});
         } else {
           unlockOrientationLandscape();
         }
       } catch (e) {}
     }
 
+    function triggerAutoPlayNow() {
+      if (!isPlayerStageOpen || isClosingPlayerStage) return;
+      var ov = document.getElementById("securityOverlay");
+      if (ov) {
+        ov.classList.add("hidden");
+        ov.style.display = "none";
+      }
+      if (isDirectArchiveVideo) {
+        const vid = document.getElementById("archiveVideo");
+        if (vid) vid.play().catch(function () {});
+      } else if (isYouTubeSource && ytInstance && typeof ytInstance.playVideo === "function") {
+        try {
+          applyHighestAvailableYouTubeQuality(ytInstance);
+          ytInstance.playVideo();
+        } catch (e) {}
+      }
+    }
+
+    function returnToLecturesPage() {
+      if (isClosingPlayerStage) return;
+      isClosingPlayerStage = true;
+      isPlayerStageOpen = false;
+      hasEnteredFullscreenOnce = false;
+      isPlaying = false;
+      hideSeekReloadOverlay();
+      stopArchiveLoadingProgress(false);
+      if (prestartFallbackTimer) {
+        clearTimeout(prestartFallbackTimer);
+        prestartFallbackTimer = null;
+      }
+      if (timerSync) {
+        clearInterval(timerSync);
+        timerSync = null;
+      }
+      cancelActiveDownload();
+      unlockOrientationDefault();
+
+      try {
+        if (ytInstance && typeof ytInstance.stopVideo === "function") {
+          ytInstance.stopVideo();
+        }
+      } catch (e) {}
+
+      var archVid = document.getElementById("archiveVideo");
+      if (archVid) {
+        try { archVid.pause(); } catch (e) {}
+      }
+
+      var playerRoot = document.getElementById("playerRoot");
+      if (playerRoot) playerRoot.innerHTML = "";
+
+      var stage = document.getElementById("phantomInPagePlayerStage");
+      if (stage) {
+        stage.classList.remove("active", "is-gdrive");
+      }
+
+      var loader = document.getElementById("phantomPrestartLoader");
+      if (loader) loader.classList.remove("active");
+
+      if (isAnyFullscreen()) {
+        exitFullscreenOnly();
+      }
+      try {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          var sq = getCurrentPlayerSquadron();
+          window.location.href = sq ? ("lectures.html?batch=" + encodeURIComponent(sq)) : "lectures.html";
+        }
+      } catch (e) {}
+
+      setTimeout(function () {
+        isClosingPlayerStage = false;
+      }, 150);
+    }
+
+    function exitFullscreenOnly() {
+      if (!isAnyFullscreen()) return;
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (document.msExitFullscreen) document.msExitFullscreen();
+    }
+
     function syncYouTubeFullscreenGateUI() {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen) return;
-      var unlocked = !isYouTubeSource || ytFullscreenUnlocked || isAnyFullscreen();
-      screen.classList.toggle("yt-fullscreen-unlocked", unlocked);
+      screen.classList.add("yt-fullscreen-unlocked");
     }
 
     function unlockYouTubeOnFullscreen(autoPlayNow) {
@@ -1549,14 +2047,7 @@
       ytFullscreenUnlocked = true;
       syncYouTubeFullscreenGateUI();
       if (autoPlayNow) {
-        var ov = document.getElementById('securityOverlay');
-        if (ov) {
-          ov.classList.add('hidden');
-          ov.style.display = 'none';
-        }
-        if (ytInstance && typeof ytInstance.playVideo === "function") {
-          try { ytInstance.playVideo(); } catch (e) {}
-        }
+        triggerAutoPlayNow();
       }
     }
 
@@ -1565,7 +2056,7 @@
       if (!popup) return;
       popup.classList.add("active");
       clearTimeout(downloadPopupHideTimer);
-      downloadPopupHideTimer = setTimeout(function() {
+      downloadPopupHideTimer = setTimeout(function () {
         popup.classList.remove("active");
       }, 1300);
     }
@@ -1573,7 +2064,7 @@
     function startDownloadStayPopupLoop() {
       stopDownloadStayPopupLoop();
       showStayPopupOnce();
-      downloadPopupInterval = setInterval(function() {
+      downloadPopupInterval = setInterval(function () {
         if (!activeDownloadController) {
           stopDownloadStayPopupLoop();
           return;
@@ -1631,10 +2122,6 @@
       }
     }
 
-    function isAnyFullscreen() {
-      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
-    }
-
     function wakeFullscreenControlsFor5s() {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen) return;
@@ -1645,19 +2132,12 @@
       screen.classList.remove("fs-idle");
       clearTimeout(fsIdleTimer);
       if (isAnyFullscreen()) {
-        fsIdleTimer = setTimeout(function() {
+        fsIdleTimer = setTimeout(function () {
           if (isAnyFullscreen() && !isGDriveEmbed && PLAYER.mode !== "nexashield") {
             screen.classList.add("fs-idle");
           }
         }, 5000);
       }
-    }
-
-    function exitFullscreenOnly() {
-      if (!isAnyFullscreen()) return;
-      if (document.exitFullscreen) document.exitFullscreen();
-      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      else if (document.msExitFullscreen) document.msExitFullscreen();
     }
 
     function syncFullscreenButtons(isFs) {
@@ -1676,23 +2156,24 @@
 
     function applyScreenLockForMode(mode) {
       var screen = document.getElementById("phantomConsoleScreen");
+      var stage = document.getElementById("phantomInPagePlayerStage");
       var lockShield = document.getElementById("videoScreenLockShield");
       var popoutLock = document.getElementById("gdrivePopoutLock");
       if (screen) {
         screen.classList.toggle("gdrive-mode", mode === "gdrive");
         screen.classList.toggle("yt-mode", mode === "youtube");
+        screen.classList.toggle("archive-mode", mode === "archive");
         screen.classList.toggle("nx-mode", mode === "nexashield");
         screen.classList.remove("fs-idle");
       }
-      if (mode === "youtube") {
-        ytFullscreenUnlocked = isAnyFullscreen();
-      } else {
-        ytFullscreenUnlocked = true;
+      if (stage) {
+        stage.classList.toggle("is-gdrive", mode === "gdrive");
       }
+      ytFullscreenUnlocked = true;
       syncYouTubeFullscreenGateUI();
       syncPrestartLoadingUI();
       if (lockShield) {
-        lockShield.classList.toggle("lock-enabled", mode === "youtube" || mode === "archive");
+        lockShield.classList.toggle("lock-enabled", mode === "youtube");
       }
       if (popoutLock) {
         popoutLock.classList.toggle("active", mode === "gdrive");
@@ -1706,21 +2187,21 @@
       var speedSel = document.getElementById("ytBottomSpeedSelector");
       var dlBtn = document.getElementById("portalDownloadBtn");
       var seekBar = document.getElementById("seekTrackBar");
-      var canSkipButtons = (mode === 'youtube' || mode === 'archive');
-      var canDownload = (mode === 'archive' || mode === 'gdrive');
+      var canSkipButtons = mode === "youtube" || mode === "archive";
+      var canDownload = mode === "archive" || mode === "gdrive";
 
-      [rwBtn, fwBtn].forEach(function(btn) {
+      [rwBtn, fwBtn].forEach(function (btn) {
         if (!btn) return;
         btn.disabled = !canSkipButtons;
         btn.classList.toggle("is-disabled", !canSkipButtons);
       });
       if (ppBtn) {
-        var canTogglePlay = (mode === 'youtube' || mode === 'archive');
+        var canTogglePlay = mode === "youtube" || mode === "archive";
         ppBtn.disabled = !canTogglePlay;
         ppBtn.classList.toggle("is-disabled", !canTogglePlay);
       }
       if (speedSel) {
-        var canSpeed = (mode === 'youtube' || mode === 'archive');
+        var canSpeed = mode === "youtube" || mode === "archive";
         speedSel.disabled = !canSpeed;
         speedSel.classList.toggle("is-disabled", !canSpeed);
       }
@@ -1730,7 +2211,7 @@
         dlBtn.classList.toggle("is-disabled", !canDownload);
       }
       if (seekBar) {
-        var canSeekBar = (mode === 'youtube' || mode === 'archive');
+        var canSeekBar = mode === "youtube" || mode === "archive";
         seekBar.style.pointerEvents = canSeekBar ? "auto" : "none";
         seekBar.style.opacity = canSeekBar ? "1" : "0.35";
       }
@@ -1761,20 +2242,20 @@
       function temporarilyPassPointer() {
         zoneEl.style.pointerEvents = "none";
         clearTimeout(passThroughTimer);
-        passThroughTimer = setTimeout(function() {
+        passThroughTimer = setTimeout(function () {
           if (zoneEl) zoneEl.style.pointerEvents = "auto";
         }, 320);
       }
-      ["pointermove", "mousemove", "click"].forEach(function(evName) {
+      ["pointermove", "mousemove", "click"].forEach(function (evName) {
         zoneEl.addEventListener(evName, temporarilyPassPointer);
       });
-      zoneEl.addEventListener("dblclick", function(e) {
+      zoneEl.addEventListener("dblclick", function (e) {
         if (!isGDriveEmbed) return;
         e.preventDefault();
         e.stopPropagation();
         triggerSideSeek(side);
       });
-      zoneEl.addEventListener("touchend", function(e) {
+      zoneEl.addEventListener("touchend", function (e) {
         if (!isGDriveEmbed) return;
         var now = Date.now();
         if (now - lastTapTime > 40 && now - lastTapTime < 340) {
@@ -1789,10 +2270,26 @@
       }, { passive: false });
     }
 
+    function attachGDrivePopoutShield(shieldEl) {
+      if (!shieldEl) return;
+      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
+        shieldEl.addEventListener(
+          ev,
+          function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            return false;
+          },
+          { passive: false, capture: true }
+        );
+      });
+    }
+
     function attachTopHalfShield(shieldEl) {
       if (!shieldEl) return;
-      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function(ev) {
-        shieldEl.addEventListener(ev, function(e) {
+      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
+        shieldEl.addEventListener(ev, function (e) {
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -1801,19 +2298,115 @@
       });
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
-      attachTopHalfShield(document.getElementById("topHalfBlockShield"));
+    function bindSeekTrackInteraction(trackEl) {
+      if (!trackEl) return;
+      trackEl.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        seekVideoTrack(e);
+      });
+    }
 
-      const urlParams = new URLSearchParams(window.location.search);
-      let urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
-      const urlTitle = urlParams.get("title");
-      const urlLectureId = urlParams.get("id") || urlParams.get("lecture_id");
-      const isOfflineMode = urlParams.get("offline") === "1";
+    function bindPwGestureAndHud(containerId, gestureId) {
+      var hudTimer = null;
+      var wakeHud = function () {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.classList.remove("yt-pw-hud-idle");
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(function () {
+          if (isPlaying && box) {
+            box.classList.add("yt-pw-hud-idle");
+          }
+        }, 5000);
+      };
+      window.wakeYtPwHudFor5s = wakeHud;
+
+      var boxEl = document.getElementById(containerId);
+      if (boxEl) {
+        ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
+          boxEl.addEventListener(ev, wakeHud, { passive: true });
+        });
+      }
+
+      var gestureEl = document.getElementById(gestureId);
+      if (gestureEl) {
+        var singleTapTimer = null;
+        var lastTapMs = 0;
+        var lastTapClientX = 0;
+        var ignoreMouseUntil = 0;
+        function handleSurfaceTap(clientX) {
+          wakeHud();
+          if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+          var now = Date.now();
+          var rect = gestureEl.getBoundingClientRect();
+          var isLeft = clientX - rect.left < rect.width / 2;
+          if (now - lastTapMs > 30 && now - lastTapMs < 340 && Math.abs(clientX - lastTapClientX) < 100) {
+            if (singleTapTimer) {
+              clearTimeout(singleTapTimer);
+              singleTapTimer = null;
+            }
+            lastTapMs = 0;
+            triggerSideSeek(isLeft ? "left" : "right");
+          } else {
+            lastTapMs = now;
+            lastTapClientX = clientX;
+            if (singleTapTimer) clearTimeout(singleTapTimer);
+            singleTapTimer = setTimeout(function () {
+              singleTapTimer = null;
+              toggleVideoPlay();
+              wakeHud();
+            }, 220);
+          }
+        }
+        gestureEl.addEventListener("dblclick", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (singleTapTimer) {
+            clearTimeout(singleTapTimer);
+            singleTapTimer = null;
+          }
+          var rect = gestureEl.getBoundingClientRect();
+          var isLeft = e.clientX - rect.left < rect.width / 2;
+          triggerSideSeek(isLeft ? "left" : "right");
+        });
+        gestureEl.addEventListener("touchend", function (e) {
+          var t = e.changedTouches && e.changedTouches[0];
+          if (!t) return;
+          e.preventDefault();
+          e.stopPropagation();
+          ignoreMouseUntil = Date.now() + 500;
+          handleSurfaceTap(t.clientX);
+        }, { passive: false });
+        gestureEl.addEventListener("click", function (e) {
+          if (Date.now() < ignoreMouseUntil) return;
+          e.preventDefault();
+          e.stopPropagation();
+          handleSurfaceTap(e.clientX);
+        });
+      }
+    }
+
+    function initPlayerWithSource(rawVideo, rawTitle) {
+      var stage = document.getElementById("phantomInPagePlayerStage");
+      if (stage) stage.classList.add("active");
+
+      isPlayerStageOpen = true;
+      isClosingPlayerStage = false;
+      hasEnteredFullscreenOnce = false;
+      videoHasStarted = false;
+      isPlaying = false;
+      hideSeekReloadOverlay();
+      stopArchiveLoadingProgress(false);
+
+      if (prestartFallbackTimer) {
+        clearTimeout(prestartFallbackTimer);
+        prestartFallbackTimer = null;
+      }
+
       const activeSquadron = getCurrentPlayerSquadron();
-      const storedVideo = sessionStorage.getItem("phantom_current_video");
-      const storedTitle = sessionStorage.getItem("phantom_current_title");
-      let finalVideo = urlVideo || storedVideo;
-      const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
+      let finalVideo = rawVideo || "";
+      const finalTitle = rawTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
       if (finalVideo) {
         try {
@@ -1831,7 +2424,7 @@
         var fsTitleEl = document.getElementById("fsLectureTitle");
         if (fsTitleEl) fsTitleEl.innerText = decodedTitle;
         if (decodedTitle.includes("(")) {
-          var rawBatchTag = decodedTitle.split('(')[1].replace(')', '').trim().toLowerCase();
+          var rawBatchTag = decodedTitle.split("(")[1].replace(")", "").trim().toLowerCase();
           document.getElementById("classLabelIndicator").innerText = formatSquadronDisplayName(rawBatchTag) + " • SESSION";
         } else if (activeSquadron === "nda") {
           document.getElementById("classLabelIndicator").innerText = formatSquadronDisplayName("nda") + " • SESSION";
@@ -1839,64 +2432,23 @@
       }
 
       PLAYER.lecture = {
-        id: urlLectureId ? String(urlLectureId) : btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (finalVideo || "yt")))).slice(0, 24),
+        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (finalVideo || "yt")))).slice(0, 24),
         title: decodedTitle,
         source: finalVideo || "",
         squadron: activeSquadron
       };
 
-      isWatchingDownloadedLecture = !!isOfflineMode;
+      isWatchingDownloadedLecture = false;
       syncDownloadedLectureLabels();
 
-      const lockShield = document.getElementById("videoScreenLockShield");
-      if (lockShield) {
-        ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend"].forEach(function(ev) {
-          lockShield.addEventListener(ev, function(e) {
-            if (!lockShield.classList.contains("lock-enabled")) return;
-            if (isYouTubeSource) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (isAnyFullscreen()) {
-              wakeFullscreenControlsFor5s();
-            }
-          }, { passive: false });
-        });
+      const ovReset = document.getElementById("securityOverlay");
+      if (ovReset) {
+        ovReset.classList.add("hidden");
+        ovReset.style.display = "none";
       }
 
-      const screenEl = document.getElementById("phantomConsoleScreen");
-      ["pointerdown", "mousedown", "click", "mousemove", "touchstart", "keydown"].forEach(function(evtName) {
-        screenEl.addEventListener(evtName, wakeFullscreenControlsFor5s);
-        document.addEventListener(evtName, function() {
-          if (isNonGDriveMode() && !isAnyFullscreen() && !isExitingToLectures) {
-            attemptAutoFullscreen();
-          }
-          if (isAnyFullscreen()) {
-            wakeFullscreenControlsFor5s();
-          }
-        });
-      });
-
-      document.addEventListener("keydown", function(e) {
-        if (!isYouTubeSource && !isGDriveEmbed) return;
-        var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
-        var key = (e.key || "").toLowerCase();
-        if (e.key === "ArrowLeft" || key === "j") {
-          e.preventDefault();
-          triggerSideSeek("left");
-        } else if (e.key === "ArrowRight" || key === "l") {
-          e.preventDefault();
-          triggerSideSeek("right");
-        } else if ((e.key === " " || key === "k") && isYouTubeSource) {
-          e.preventDefault();
-          if (!ytFullscreenUnlocked && !isAnyFullscreen()) return;
-          toggleVideoPlay();
-        }
-      });
-
       const playerRoot = document.getElementById("playerRoot");
-      const ytId = extractYouTubeId(finalVideo);
+      const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
       // 0. GOOGLE DRIVE EMBED PLAYER
@@ -1904,18 +2456,19 @@
         isDirectArchiveVideo = false;
         isGDriveEmbed = true;
         isYouTubeSource = false;
-        PLAYER.mode = 'gdrive';
+        PLAYER.mode = "gdrive";
         PLAYER.gdriveId = gdriveId;
         var gdrivePreviewUrl = "https://drive.google.com/file/d/" + gdriveId + "/preview";
         PLAYER.lecture.source = gdrivePreviewUrl;
-        applyScreenLockForMode('gdrive');
-        applySourceButtonPermissions('gdrive');
+        applyScreenLockForMode("gdrive");
+        applySourceButtonPermissions("gdrive");
         playerRoot.innerHTML = `
           <div class="gdrive-box">
             <iframe
               id="gdriveIframe"
               src="${gdrivePreviewUrl}"
               class="gdrive-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               allowfullscreen
               webkitallowfullscreen
@@ -1930,60 +2483,139 @@
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
           </div>
         `;
-        const popoutLock = document.getElementById("gdrivePopoutLock");
-        if (popoutLock) {
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend"].forEach(function(ev) {
-            popoutLock.addEventListener(ev, function(e) {
-              e.preventDefault();
-              e.stopPropagation();
-              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-              return false;
-            }, { passive: false, capture: true });
+        var gdFrameEl = document.getElementById("gdriveIframe");
+        if (gdFrameEl) {
+          gdFrameEl.addEventListener("load", () => {
+            setTimeout(() => {
+              markVideoStarted();
+            }, 900);
           });
         }
+        attachGDrivePopoutShield(document.getElementById("gdrivePopoutLock"));
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER
+      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS + CIRCULAR % LOADER
       else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:"))) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
         isYouTubeSource = false;
-        PLAYER.mode = 'archive';
-        applyScreenLockForMode('archive');
-        applySourceButtonPermissions('archive');
+        PLAYER.mode = "archive";
+        applyScreenLockForMode("archive");
+        applySourceButtonPermissions("archive");
         var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
         PLAYER.lecture.source = directArchiveSrc;
         playerRoot.innerHTML = `
-          <div class="archive-box">
+          <div class="archive-box yt-custom-container" id="arcPwContainer">
             <video
               id="archiveVideo"
               src="${directArchiveSrc}"
               class="archive-frame locked-media"
               controlsList="nodownload nofullscreen noremoteplayback"
               disablePictureInPicture
+              autoplay
               playsinline
               oncontextmenu="return false;">
             </video>
+            <div id="arcPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
+            <div class="archive-special-loader active" id="archiveSpecialLoader">
+              <div class="arc-ring-wrap">
+                <div class="arc-ring-circle" id="arcRingCircle" style="--arc-pct: 0%;"></div>
+                <div class="arc-ring-pct" id="arcRingPct">0%</div>
+              </div>
+              <div class="arc-loader-title">LOADING</div>
+              <div class="arc-loader-sub">STARTING VIDEO</div>
+            </div>
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
+            <div class="yt-pw-bottom-bar" id="arcPwBottomBar">
+              <div class="yt-pw-scrubber-row">
+                <span id="arcPwCurTime">0:00</span>
+                <span class="yt-pw-speed-badge" id="arcPwSpeedBadge">1x</span>
+                <div class="yt-pw-track" id="arcPwTrack" onclick="seekVideoTrack(event)">
+                  <div class="yt-pw-fill" id="arcPwFill"></div>
+                </div>
+                <span id="arcPwTotTime">0:00</span>
+              </div>
+              <div class="yt-pw-controls-row">
+                <div class="yt-pw-left">
+                  <button type="button" class="yt-pw-btn" id="arcPwPlayBtn" onclick="toggleVideoPlay()" title="Play / Pause">▶</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" title="Rewind 10s">↺ 10s</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" title="Forward 10s">10s ↻</button>
+                  <button type="button" class="yt-pw-btn" id="arcPwMuteBtn" onclick="toggleArchiveMute()" title="Mute / Unmute">🔊</button>
+                  <input type="range" class="yt-pw-vol" id="arcPwVolSlider" min="0" max="100" value="100" oninput="setArchiveVolume(this.value)" title="Volume" />
+                </div>
+                <div class="yt-pw-right">
+                  <select id="arcPwSpeedSelect" class="yt-pw-speed-select" onchange="updateVideoSpeed(this.value)" title="Playback Speed">
+                    <option value="1">1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="1.75">1.75x</option>
+                    <option value="2">2x</option>
+                  </select>
+                  <button type="button" class="yt-pw-btn" id="arcPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
+                </div>
+              </div>
+            </div>
           </div>
         `;
+
+        bindSeekTrackInteraction(document.getElementById("arcPwTrack"));
+        bindPwGestureAndHud("arcPwContainer", "arcPwGestureSurface");
+
         var archVid = document.getElementById("archiveVideo");
         if (archVid) {
           archVid.controls = false;
+          startArchiveLoadingProgress(archVid);
+          archVid.addEventListener("seeking", () => {
+            showSeekReloadOverlay("LOADING...", 25000);
+          });
+          archVid.addEventListener("seeked", () => {
+            if (!archVid.paused && archVid.readyState >= 3) {
+              hideSeekReloadOverlay();
+            }
+          });
+          archVid.addEventListener("waiting", () => {
+            if (videoHasStarted) {
+              showSeekReloadOverlay("BUFFERING...", 25000);
+            }
+          });
+          archVid.addEventListener("stalled", () => {
+            if (videoHasStarted && !archVid.paused) {
+              showSeekReloadOverlay("NETWORK LOADING...", 25000);
+            }
+          });
+          archVid.addEventListener("canplay", () => {
+            if (!archVid.seeking) {
+              hideSeekReloadOverlay();
+            }
+          });
+          archVid.addEventListener("progress", () => {
+            if (!videoHasStarted && archVid.duration > 0 && archVid.buffered && archVid.buffered.length > 0) {
+              try {
+                var p = Math.min(99, Math.round((archVid.buffered.end(archVid.buffered.length - 1) / archVid.duration) * 100));
+                if (p > archiveCurrentPct) updateArchiveLoadingPercent(p);
+              } catch (e) {}
+            }
+          });
           archVid.addEventListener("playing", () => {
+            hideSeekReloadOverlay();
             markVideoStarted();
+            isPlaying = true;
+            updatePlayLabel();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("timeupdate", () => {
             if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
               markVideoStarted();
             }
+            if (isSeekOrBufferWaiting && !archVid.seeking && archVid.readyState >= 3) {
+              hideSeekReloadOverlay();
+            }
           });
           archVid.addEventListener("play", () => {
             isPlaying = true;
             updatePlayLabel();
-            document.getElementById('securityOverlay').classList.add('hidden');
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("pause", () => {
@@ -1995,9 +2627,7 @@
             isPlaying = false;
             updatePlayLabel();
           });
-          if (isOfflineMode) {
-            loadOfflineBlobIntoVideo(PLAYER.lecture.id, archVid);
-          }
+          archVid.play().catch(function () {});
         }
         startTimerSync();
       }
@@ -2006,15 +2636,16 @@
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = false;
-        PLAYER.mode = 'nexashield';
-        applyScreenLockForMode('nexashield');
-        applySourceButtonPermissions('nexashield');
+        PLAYER.mode = "nexashield";
+        applyScreenLockForMode("nexashield");
+        applySourceButtonPermissions("nexashield");
         playerRoot.innerHTML = `
           <div class="archive-box nexashield-box" id="nexashieldBox">
             <iframe
               id="archiveIframe"
               src="${finalVideo}"
               class="archive-frame"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
             <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
@@ -2043,17 +2674,20 @@
 
         const nxTitleLock = document.getElementById("nexashieldTitleLock");
         if (nxTitleLock) {
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach(ev => {
-            nxTitleLock.addEventListener(ev, e => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-              return false;
-            }, { passive: false, capture: true });
+          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach((ev) => {
+            nxTitleLock.addEventListener(
+              ev,
+              (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+                return false;
+              },
+              { passive: false, capture: true }
+            );
           });
         }
 
-        // Nexashield: top-right fullscreen / exit-fullscreen toggle button + keep brand watermark visible in fullscreen.
         (() => {
           const box = document.getElementById("nexashieldBox");
           const toggle = document.getElementById("nexashieldFsToggle");
@@ -2100,7 +2734,7 @@
               console.warn("Nexashield fullscreen could not be changed:", error);
             }
           });
-          ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(type => {
+          ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach((type) => {
             document.addEventListener(type, syncFullscreenIcon);
           });
           syncFullscreenIcon();
@@ -2111,12 +2745,12 @@
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = false;
-        PLAYER.mode = 'zoom';
-        applyScreenLockForMode('zoom');
-        applySourceButtonPermissions('zoom');
+        PLAYER.mode = "zoom";
+        applyScreenLockForMode("zoom");
+        applySourceButtonPermissions("zoom");
         playerRoot.innerHTML = `
           <div class="zoom-box">
-            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           </div>
         `;
         var zoomFrameEl = document.getElementById("zoomIframe");
@@ -2133,12 +2767,12 @@
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = true;
-        PLAYER.mode = 'youtube';
+        PLAYER.mode = "youtube";
         PLAYER.ytId = ytId || finalVideo;
-        applyScreenLockForMode('youtube');
-        applySourceButtonPermissions('youtube');
+        applyScreenLockForMode("youtube");
+        applySourceButtonPermissions("youtube");
         playerRoot.innerHTML = `
-          <div class="yt-custom-container is-paused" id="ytPwContainer">
+          <div class="yt-custom-container" id="ytPwContainer">
             <div id="ytPlayerFrame"></div>
             <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
             <div class="yt-pw-top-bar" id="ytPwTopBar">
@@ -2180,89 +2814,21 @@
           </div>
         `;
 
-        var ytHudTimer = null;
-        window.wakeYtPwHudFor5s = function() {
-          var box = document.getElementById("ytPwContainer");
-          if (!box) return;
-          box.classList.remove("yt-pw-hud-idle");
-          clearTimeout(ytHudTimer);
-          ytHudTimer = setTimeout(function() {
-            if (isPlaying && box) {
-              box.classList.add("yt-pw-hud-idle");
+        bindSeekTrackInteraction(document.getElementById("ytPwTrack"));
+        bindPwGestureAndHud("ytPwContainer", "ytPwGestureSurface");
+
+        const mountYouTubePlayer = () => {
+          if (!window.YT || !window.YT.Player) return;
+          try {
+            if (ytInstance && typeof ytInstance.destroy === "function") {
+              ytInstance.destroy();
             }
-          }, 5000);
-        };
-
-        var ytBox = document.getElementById("ytPwContainer");
-        if (ytBox) {
-          ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function(ev) {
-            ytBox.addEventListener(ev, window.wakeYtPwHudFor5s, { passive: true });
-          });
-        }
-
-        ["pointermove", "mousemove", "touchstart", "keydown"].forEach(function(ev) {
-          document.addEventListener(ev, function() {
-            if (isYouTubeSource && window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-          }, { passive: true });
-        });
-
-        var ytGesture = document.getElementById("ytPwGestureSurface");
-        if (ytGesture) {
-          var singleTapTimer = null;
-          var lastTapMs = 0;
-          var lastTapClientX = 0;
-          var ignoreMouseUntil = 0;
-          function handleSurfaceTap(clientX) {
-            if (isYouTubeSource && !ytFullscreenUnlocked && !isAnyFullscreen()) {
-              return;
-            }
-            window.wakeYtPwHudFor5s();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-            var now = Date.now();
-            var rect = ytGesture.getBoundingClientRect();
-            var isLeft = (clientX - rect.left) < (rect.width / 2);
-            if (now - lastTapMs > 30 && now - lastTapMs < 330 && Math.abs(clientX - lastTapClientX) < 90) {
-              if (singleTapTimer) {
-                clearTimeout(singleTapTimer);
-                singleTapTimer = null;
-              }
-              lastTapMs = 0;
-              triggerSideSeek(isLeft ? "left" : "right");
-            } else {
-              lastTapMs = now;
-              lastTapClientX = clientX;
-              if (singleTapTimer) clearTimeout(singleTapTimer);
-              singleTapTimer = setTimeout(function() {
-                singleTapTimer = null;
-                toggleVideoPlay();
-                window.wakeYtPwHudFor5s();
-              }, 260);
-            }
-          }
-          ytGesture.addEventListener("touchend", function(e) {
-            if (!isYouTubeSource) return;
-            var t = e.changedTouches && e.changedTouches[0];
-            if (!t) return;
-            e.preventDefault();
-            e.stopPropagation();
-            ignoreMouseUntil = Date.now() + 500;
-            handleSurfaceTap(t.clientX);
-          }, { passive: false });
-          ytGesture.addEventListener("click", function(e) {
-            if (!isYouTubeSource) return;
-            if (Date.now() < ignoreMouseUntil) return;
-            e.preventDefault();
-            e.stopPropagation();
-            handleSurfaceTap(e.clientX);
-          });
-        }
-
-        window.onYouTubeIframeAPIReady = () => {
-          ytInstance = new YT.Player('ytPlayerFrame', {
-            host: 'https://www.youtube-nocookie.com',
+          } catch (e) {}
+          ytInstance = new YT.Player("ytPlayerFrame", {
+            host: "https://www.youtube-nocookie.com",
             videoId: PLAYER.ytId,
             playerVars: {
-              autoplay: 0,
+              autoplay: 1,
               controls: 0,
               disablekb: 1,
               fs: 0,
@@ -2275,27 +2841,38 @@
               origin: window.location.origin
             },
             events: {
-              onReady: () => {
+              onReady: (ev) => {
                 PLAYER.isReady = true;
                 startTimerSync();
+                try {
+                  applyHighestAvailableYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
+                  ytInstance.playVideo();
+                } catch (err) {}
               },
               onStateChange: (e) => {
                 if (e.data === YT.PlayerState.PLAYING) {
-                  if (!ytFullscreenUnlocked && !isAnyFullscreen()) {
-                    try { ytInstance.pauseVideo(); } catch (err) {}
-                    isPlaying = false;
-                    updatePlayLabel();
-                    return;
-                  }
+                  hideSeekReloadOverlay();
+                  applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
-                  document.getElementById('securityOverlay').classList.add('hidden');
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+                } else if (e.data === YT.PlayerState.BUFFERING) {
+                  if (videoHasStarted) {
+                    showSeekReloadOverlay("BUFFERING...", 25000);
+                  }
+                  isPlaying = false;
+                  updatePlayLabel();
                 } else {
                   isPlaying = false;
                   updatePlayLabel();
+                  if (isPlayerStageOpen && !isClosingPlayerStage && e.data === YT.PlayerState.CUED) {
+                    try {
+                      applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
+                      ytInstance.playVideo();
+                    } catch (err) {}
+                  }
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 }
@@ -2304,21 +2881,85 @@
           });
         };
 
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prevReady === "function") {
+            try { prevReady(); } catch (e) {}
+          }
+          if (isYouTubeSource && isPlayerStageOpen) {
+            mountYouTubePlayer();
+          }
+        };
+
         if (window.YT && window.YT.Player) {
-          window.onYouTubeIframeAPIReady();
+          mountYouTubePlayer();
         }
       }
 
-      if (isNonGDriveMode()) {
-        attemptAutoFullscreen();
-        setTimeout(function() {
-          if (!videoHasStarted && isNonGDriveMode()) {
-            markVideoStarted();
-          }
-        }, 12000);
-      }
+      attemptAutoFullscreen();
+      prestartFallbackTimer = setTimeout(function () {
+        if (!videoHasStarted && isPlayerStageOpen) {
+          markVideoStarted();
+        }
+      }, 15000);
 
       refreshCurrentDownloadButtonState();
+    }
+
+    window.openInPageTacticalPlayer = function (videoId, title) {
+      initPlayerWithSource(videoId, title);
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      attachTopHalfShield(document.getElementById("topHalfBlockShield"));
+      bindSeekTrackInteraction(document.getElementById("seekTrackBar"));
+
+      const lockShield = document.getElementById("videoScreenLockShield");
+      if (lockShield) {
+        ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend"].forEach(function (ev) {
+          lockShield.addEventListener(ev, function (e) {
+            if (!lockShield.classList.contains("lock-enabled")) return;
+            if (isYouTubeSource || isDirectArchiveVideo) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (isAnyFullscreen()) {
+              wakeFullscreenControlsFor5s();
+            }
+          }, { passive: false });
+        });
+      }
+
+      const screenEl = document.getElementById("phantomConsoleScreen");
+      if (screenEl) {
+        ["pointerdown", "mousedown", "click", "mousemove", "touchstart", "keydown"].forEach(function (evtName) {
+          screenEl.addEventListener(evtName, wakeFullscreenControlsFor5s);
+        });
+      }
+
+      document.addEventListener("pointerdown", function () {
+        if (isPlayerStageOpen && !isAnyFullscreen() && !isClosingPlayerStage) {
+          attemptAutoFullscreen();
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!isPlayerStageOpen) return;
+        if (!isYouTubeSource && !isDirectArchiveVideo && !isGDriveEmbed) return;
+        var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        var key = (e.key || "").toLowerCase();
+        if (e.key === "ArrowLeft" || key === "j") {
+          e.preventDefault();
+          triggerSideSeek("left");
+        } else if (e.key === "ArrowRight" || key === "l") {
+          e.preventDefault();
+          triggerSideSeek("right");
+        } else if ((e.key === " " || key === "k") && (isYouTubeSource || isDirectArchiveVideo)) {
+          e.preventDefault();
+          toggleVideoPlay();
+        }
+      });
     });
 
     function updatePlayLabel() {
@@ -2326,6 +2967,40 @@
       if (btn) btn.innerText = isPlaying ? "⏸ PAUSE" : "▶ PLAY";
       const pwPlay = document.getElementById("ytPwPlayBtn");
       if (pwPlay) pwPlay.innerText = isPlaying ? "⏸" : "▶";
+      const arcPlay = document.getElementById("arcPwPlayBtn");
+      if (arcPlay) arcPlay.innerText = isPlaying ? "⏸" : "▶";
+    }
+
+    function setArchiveVolume(val) {
+      const num = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+      const slider = document.getElementById("arcPwVolSlider");
+      const muteBtn = document.getElementById("arcPwMuteBtn");
+      const vid = document.getElementById("archiveVideo");
+      if (slider && String(slider.value) !== String(num)) slider.value = String(num);
+      if (vid) {
+        vid.volume = num / 100;
+        vid.muted = num === 0;
+      }
+      if (muteBtn) muteBtn.innerText = num === 0 ? "🔇" : "🔊";
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+    }
+
+    function toggleArchiveMute() {
+      const vid = document.getElementById("archiveVideo");
+      const slider = document.getElementById("arcPwVolSlider");
+      const muteBtn = document.getElementById("arcPwMuteBtn");
+      if (!vid) return;
+      if (vid.muted || vid.volume === 0) {
+        var nextVol = slider && parseInt(slider.value, 10) > 0 ? parseInt(slider.value, 10) : 100;
+        vid.muted = false;
+        vid.volume = nextVol / 100;
+        if (slider) slider.value = String(nextVol);
+        if (muteBtn) muteBtn.innerText = "🔊";
+      } else {
+        vid.muted = true;
+        if (muteBtn) muteBtn.innerText = "🔇";
+      }
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function setYtPwVolume(val) {
@@ -2348,7 +3023,7 @@
       const muted = typeof ytInstance.isMuted === "function" ? ytInstance.isMuted() : false;
       if (muted || (slider && parseInt(slider.value, 10) === 0)) {
         if (typeof ytInstance.unMute === "function") ytInstance.unMute();
-        const nextVol = (slider && parseInt(slider.value, 10) > 0) ? parseInt(slider.value, 10) : 100;
+        const nextVol = slider && parseInt(slider.value, 10) > 0 ? parseInt(slider.value, 10) : 100;
         if (typeof ytInstance.setVolume === "function") ytInstance.setVolume(nextVol);
         if (slider) slider.value = String(nextVol);
         if (muteBtn) muteBtn.innerText = "🔊";
@@ -2360,42 +3035,11 @@
     }
 
     function activateStream() {
-      if (isNonGDriveMode() && !isAnyFullscreen()) {
+      if (!isAnyFullscreen()) {
         attemptAutoFullscreen();
       }
-      if (isYouTubeSource && !ytFullscreenUnlocked && !isAnyFullscreen()) {
-        return;
-      }
-      var ov = document.getElementById('securityOverlay');
-      if (ov) {
-        ov.classList.add('hidden');
-        ov.style.display = 'none';
-      }
-      if (isDirectArchiveVideo) {
-        const vid = document.getElementById("archiveVideo");
-        if (vid) vid.play();
-      } else if (isYouTubeSource && ytInstance && ytInstance.playVideo) {
-        ytInstance.playVideo();
-      }
+      triggerAutoPlayNow();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-    }
-
-    function applyCustomGDriveSpeed(spd) {
-      gdriveSpeedRate = spd;
-      const gdFrame = document.getElementById("gdriveIframe");
-      if (gdFrame) {
-        try {
-          if (gdFrame.contentWindow) {
-            gdFrame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "setPlaybackRate", args: [spd] }), "*");
-            gdFrame.contentWindow.postMessage({ type: "phantom_gdrive_speed", rate: spd }, "*");
-          }
-        } catch (e) {}
-      }
-      try {
-        window.dispatchEvent(new CustomEvent("phantom:gdriveSpeedChange", {
-          detail: { rate: spd, fileId: PLAYER.gdriveId }
-        }));
-      } catch (e) {}
     }
 
     function updateVideoSpeed(rate) {
@@ -2403,8 +3047,12 @@
       const spd = parseFloat(rate);
       const badge = document.getElementById("ytPwSpeedBadge");
       if (badge) badge.innerText = spd + "x";
+      const arcBadge = document.getElementById("arcPwSpeedBadge");
+      if (arcBadge) arcBadge.innerText = spd + "x";
       const pwSel = document.getElementById("ytPwSpeedSelect");
       if (pwSel && String(pwSel.value) !== String(rate)) pwSel.value = String(rate);
+      const arcSel = document.getElementById("arcPwSpeedSelect");
+      if (arcSel && String(arcSel.value) !== String(rate)) arcSel.value = String(rate);
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) vid.playbackRate = spd;
@@ -2455,7 +3103,7 @@
         if (screen) screen.classList.remove("fs-idle");
         syncFullscreenButtons(false);
         syncYouTubeFullscreenGateUI();
-        if (isNonGDriveMode() && hasEnteredFullscreenOnce && !isExitingToLectures) {
+        if (isPlayerStageOpen && hasEnteredFullscreenOnce && !isClosingPlayerStage) {
           returnToLecturesPage();
         }
       }
@@ -2467,6 +3115,7 @@
     function skipSeconds(s) {
       if (isGDriveEmbed && PLAYER.gdriveId) {
         gdriveVirtualSeekSec = Math.max(0, gdriveVirtualSeekSec + s);
+        showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 1100);
         const gdFrame = document.getElementById("gdriveIframe");
         if (gdFrame) {
           try {
@@ -2485,11 +3134,15 @@
       }
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
-        if (vid) vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
+        if (vid) {
+          showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 25000);
+          vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
+        }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance || !ytInstance.getCurrentTime) return;
+      showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 25000);
       const target = Math.max(0, ytInstance.getCurrentTime() + s);
       ytInstance.seekTo(target, true);
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
@@ -2499,24 +3152,16 @@
       if (!isYouTubeSource && !isDirectArchiveVideo && !isGDriveEmbed) return;
       const b = document.getElementById(id);
       if (!b) return;
-      b.classList.add('show');
-      setTimeout(() => b.classList.remove('show'), 550);
+      b.classList.add("show");
+      setTimeout(() => b.classList.remove("show"), 550);
     }
 
     function toggleVideoPlay() {
       if (isGDriveEmbed) return;
-      if (isYouTubeSource && !ytFullscreenUnlocked && !isAnyFullscreen()) {
-        return;
-      }
-      var ov = document.getElementById('securityOverlay');
-      if (ov) {
-        ov.classList.add('hidden');
-        ov.style.display = 'none';
-      }
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) {
-          if (vid.paused) vid.play();
+          if (vid.paused) vid.play().catch(function () {});
           else vid.pause();
         }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
@@ -2530,39 +3175,83 @@
 
     function seekVideoTrack(e) {
       if (isGDriveEmbed) return;
-      if (isYouTubeSource && !ytFullscreenUnlocked && !isAnyFullscreen()) return;
+      var trackEl = e.currentTarget || document.getElementById("ytPwTrack") || document.getElementById("arcPwTrack") || document.getElementById("seekTrackBar");
+      if (!trackEl) return;
+      var rect = trackEl.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      var clientX = typeof e.clientX === "number" ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : rect.left);
+      const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
-        if (vid && vid.duration) {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        if (vid && vid.duration > 0) {
+          showSeekReloadOverlay("LOADING...", 25000);
           vid.currentTime = pos * vid.duration;
+          const arcFill = document.getElementById("arcPwFill");
+          if (arcFill) arcFill.style.width = pos * 100 + "%";
+          const fill = document.getElementById("trackFill");
+          if (fill) fill.style.width = pos * 100 + "%";
+          const arcCur = document.getElementById("arcPwCurTime");
+          if (arcCur) arcCur.innerText = formatSeconds(pos * vid.duration);
         }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance || !ytInstance.getDuration) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      ytInstance.seekTo(pos * ytInstance.getDuration(), true);
+      var dur = ytInstance.getDuration() || 0;
+      if (dur > 0) {
+        showSeekReloadOverlay("LOADING...", 25000);
+        ytInstance.seekTo(pos * dur, true);
+        const pwFill = document.getElementById("ytPwFill");
+        if (pwFill) pwFill.style.width = pos * 100 + "%";
+        const fill = document.getElementById("trackFill");
+        if (fill) fill.style.width = pos * 100 + "%";
+        const pwCur = document.getElementById("ytPwCurTime");
+        if (pwCur) pwCur.innerText = formatSeconds(pos * dur);
+      }
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     function startTimerSync() {
       if (timerSync) clearInterval(timerSync);
+      lastCheckedMediaTime = -1;
+      stallCheckCount = 0;
       timerSync = setInterval(() => {
+        if (!isPlayerStageOpen) return;
         if (isDirectArchiveVideo) {
           const vid = document.getElementById("archiveVideo");
           if (vid && vid.duration > 0) {
             const c = vid.currentTime || 0;
             const d = vid.duration || 0;
             if (c > 0 && !videoHasStarted) markVideoStarted();
+            if (videoHasStarted && !vid.paused) {
+              if (Math.abs(c - lastCheckedMediaTime) < 0.05) {
+                stallCheckCount++;
+                if (stallCheckCount >= 2 && !isSeekOrBufferWaiting) {
+                  showSeekReloadOverlay("BUFFERING...", 25000);
+                }
+              } else {
+                stallCheckCount = 0;
+                lastCheckedMediaTime = c;
+                if (isSeekOrBufferWaiting) hideSeekReloadOverlay();
+              }
+            }
+            const pctStr = (c / d) * 100 + "%";
+            const arcFill = document.getElementById("arcPwFill");
+            if (arcFill) arcFill.style.width = pctStr;
             const fill = document.getElementById("trackFill");
-            if (fill) fill.style.width = ((c / d) * 100) + "%";
+            if (fill) fill.style.width = pctStr;
+            var curStr = formatSeconds(c);
+            var totStr = formatSeconds(d);
+            var arcCur = document.getElementById("arcPwCurTime");
+            var arcTot = document.getElementById("arcPwTotTime");
+            if (arcCur) arcCur.innerText = curStr;
+            if (arcTot) arcTot.innerText = totStr;
             var curEl = document.getElementById("currentTimeLabel");
             var totEl = document.getElementById("totalTimeLabel");
-            if (curEl) curEl.innerText = formatSeconds(c);
-            if (totEl) totEl.innerText = formatSeconds(d);
+            if (curEl) curEl.innerText = curStr;
+            if (totEl) totEl.innerText = totStr;
           }
           return;
         }
@@ -2570,8 +3259,21 @@
           const c = ytInstance.getCurrentTime() || 0;
           const d = ytInstance.getDuration() || 0;
           if (c > 0 && !videoHasStarted) markVideoStarted();
+          try {
+            var ytState = typeof ytInstance.getPlayerState === "function" ? ytInstance.getPlayerState() : -1;
+            if (videoHasStarted && (ytState === YT.PlayerState.BUFFERING || (ytState === YT.PlayerState.PLAYING && Math.abs(c - lastCheckedMediaTime) < 0.05))) {
+              stallCheckCount++;
+              if ((ytState === YT.PlayerState.BUFFERING || stallCheckCount >= 2) && !isSeekOrBufferWaiting) {
+                showSeekReloadOverlay("BUFFERING...", 25000);
+              }
+            } else if (ytState === YT.PlayerState.PLAYING && Math.abs(c - lastCheckedMediaTime) >= 0.05) {
+              stallCheckCount = 0;
+              lastCheckedMediaTime = c;
+              if (isSeekOrBufferWaiting) hideSeekReloadOverlay();
+            }
+          } catch (e) {}
           if (d > 0) {
-            const pctStr = ((c / d) * 100) + "%";
+            const pctStr = (c / d) * 100 + "%";
             const fill = document.getElementById("trackFill");
             if (fill) fill.style.width = pctStr;
             const pwFill = document.getElementById("ytPwFill");
@@ -2594,32 +3296,32 @@
     function formatSeconds(sec) {
       const m = Math.floor(sec / 60);
       const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
     }
 
     function openPhantomDB() {
-      return new Promise(function(resolve, reject) {
+      return new Promise(function (resolve, reject) {
         if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
         var req = indexedDB.open("phantom_portal_downloads", 1);
-        req.onupgradeneeded = function(e) {
+        req.onupgradeneeded = function (e) {
           var db = e.target.result;
           if (!db.objectStoreNames.contains("lectures")) {
             db.createObjectStore("lectures", { keyPath: "id" });
           }
         };
-        req.onsuccess = function(e) { resolve(e.target.result); };
-        req.onerror = function() { reject(new Error("IndexedDB open error")); };
+        req.onsuccess = function (e) { resolve(e.target.result); };
+        req.onerror = function () { reject(new Error("IndexedDB open error")); };
       });
     }
 
     async function saveToPortalIndexedDB(item) {
       try {
         var db = await openPhantomDB();
-        await new Promise(function(resolve, reject) {
+        await new Promise(function (resolve, reject) {
           var tx = db.transaction("lectures", "readwrite");
           tx.objectStore("lectures").put(item);
-          tx.oncomplete = function() { resolve(); };
-          tx.onerror = function() { reject(new Error("IndexedDB write error")); };
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(new Error("IndexedDB write error")); };
         });
       } catch (e) {}
     }
@@ -2627,14 +3329,14 @@
     async function getDownloadedLectureById(id) {
       try {
         var db = await openPhantomDB();
-        return await new Promise(function(resolve) {
+        return await new Promise(function (resolve) {
           var tx = db.transaction("lectures", "readonly");
           var getReq = tx.objectStore("lectures").get(String(id));
-          getReq.onsuccess = function() {
+          getReq.onsuccess = function () {
             var rec = getReq.result;
             resolve(rec && rec.blob && rec.blob.size > 0 ? rec : null);
           };
-          getReq.onerror = function() { resolve(null); };
+          getReq.onerror = function () { resolve(null); };
         });
       } catch (e) {
         return null;
@@ -2644,11 +3346,11 @@
     async function deleteDownloadedLectureById(id) {
       try {
         var db = await openPhantomDB();
-        await new Promise(function(resolve) {
+        await new Promise(function (resolve) {
           var tx = db.transaction("lectures", "readwrite");
           tx.objectStore("lectures").delete(String(id));
-          tx.oncomplete = function() { resolve(); };
-          tx.onerror = function() { resolve(); };
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { resolve(); };
         });
       } catch (e) {}
     }
@@ -2657,7 +3359,7 @@
       var dlBtn = document.getElementById("portalDownloadBtn");
       var delBtn = document.getElementById("deleteDownloadedBtn");
       if (!dlBtn) return;
-      var canDownload = (isDirectArchiveVideo || isGDriveEmbed);
+      var canDownload = isDirectArchiveVideo || isGDriveEmbed;
       if (!canDownload) {
         isCurrentLectureDownloaded = false;
         dlBtn.disabled = true;
@@ -2710,17 +3412,6 @@
         return;
       }
       await startPortalDownload();
-    }
-
-    function loadOfflineBlobIntoVideo(id, videoEl) {
-      if (!window.indexedDB || !videoEl) return;
-      getDownloadedLectureById(id).then(function(rec) {
-        if (rec && rec.blob) {
-          videoEl.src = URL.createObjectURL(rec.blob);
-          isWatchingDownloadedLecture = true;
-          syncDownloadedLectureLabels();
-        }
-      });
     }
 
     async function startPortalDownload() {
@@ -2834,47 +3525,13 @@
       }
     }
 
-    (function() {
-      const FOCUS_TIMER_KEY = "phantom_daily_seconds";
-      const todayStr = new Date().toDateString();
-      const lastDate = localStorage.getItem("phantom_study_date");
-      if (lastDate !== todayStr) {
-        localStorage.setItem("phantom_study_date", todayStr);
-        localStorage.setItem("phantom_daily_seconds", "0");
-      }
-      let totalSeconds = parseInt(localStorage.getItem(FOCUS_TIMER_KEY) || "0");
-      let sessionSeconds = 0;
-      setInterval(() => {
-        if (!document.hidden) {
-          totalSeconds++;
-          sessionSeconds++;
-          localStorage.setItem(FOCUS_TIMER_KEY, totalSeconds.toString());
-        }
-        const hrs = Math.floor(totalSeconds / 3600);
-        const mins = Math.floor((totalSeconds % 3600) / 60);
-        const secs = totalSeconds % 60;
-        const displayStr = `${hrs.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`;
-        const displayEl = document.getElementById("phantomTimerDisplay");
-        if (displayEl) displayEl.innerText = displayStr;
-
-        const pHrs = Math.floor(sessionSeconds / 3600);
-        const pMins = Math.floor((sessionSeconds % 3600) / 60);
-        const pSecs = sessionSeconds % 60;
-        const pDisplayStr = pHrs > 0
-          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
-          : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
-        const autoPomoEl = document.getElementById("autoPomoDisplay");
-        if (autoPomoEl) autoPomoEl.innerText = pDisplayStr;
-      }, 1000);
-    })();
-
     (() => {
-      const wm = document.getElementById('securityWatermark');
-      const timeStampEl = document.getElementById('wmTimestamp');
+      const wm = document.getElementById("securityWatermark");
+      const timeStampEl = document.getElementById("wmTimestamp");
       setInterval(() => {
         const now = new Date();
         if (timeStampEl) {
-          const timeStamp_text = 'REC-ID: ' + now.toISOString().replace(/T/, ' ').replace(/\..+/, '') + ' UTC';
+          const timeStamp_text = "REC-ID: " + now.toISOString().replace(/T/, " ").replace(/\..+/, "") + " UTC";
           timeStampEl.innerText = timeStamp_text;
         }
       }, 1000);
@@ -2882,26 +3539,42 @@
         if (wm) {
           const top = Math.floor(Math.random() * 65) + 10;
           const left = Math.floor(Math.random() * 55) + 10;
-          wm.style.top = top + '%';
-          wm.style.left = left + '%';
+          wm.style.top = top + "%";
+          wm.style.left = left + "%";
         }
       }, 3000);
     })();
+  </script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      let urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
+      const urlTitle = urlParams.get("title");
+      const storedVideo = sessionStorage.getItem("phantom_current_video");
+      const storedTitle = sessionStorage.getItem("phantom_current_title");
+      const finalVideo = urlVideo || storedVideo || "";
+      const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
-    window.addEventListener('load', () => {
-      if (isNonGDriveMode()) {
-        attemptAutoFullscreen();
+      if (finalVideo) {
+        initPlayerWithSource(finalVideo, finalTitle);
       }
-      const audio = document.getElementById("ambientAudio");
-      if (audio) {
-        audio.volume = 0.4;
-        audio.play().catch(() => {
-          document.addEventListener('click', () => {
-            audio.play().catch(() => {});
-          }, { once: true });
-        });
+
+      const isOfflineMode = urlParams.get("offline") === "1";
+      if (isOfflineMode && isDirectArchiveVideo) {
+        const archVid = document.getElementById("archiveVideo");
+        if (archVid) {
+          getDownloadedLectureById(PLAYER.lecture.id).then(function(rec) {
+            if (rec && rec.blob) {
+              archVid.src = URL.createObjectURL(rec.blob);
+              isWatchingDownloadedLecture = true;
+              syncDownloadedLectureLabels();
+              archVid.play().catch(function() {});
+            }
+          });
+        }
       }
     });
+
   </script>
 </body>
 </html>
