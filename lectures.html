@@ -497,16 +497,6 @@
       user-select: none;
     }
 
-    #starBubbleCanvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 1;
-    }
-
     .font-stencil {
       font-family: "Black Ops One", cursive;
     }
@@ -1979,8 +1969,6 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
-  <canvas id="starBubbleCanvas"></canvas>
-
   <!-- CENTER IN-PAGE DOWNLOAD STATUS BOX (SINGLE ACTIVE DOWNLOAD AT A TIME) -->
   <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
     <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
@@ -2268,64 +2256,6 @@
       &copy; 2026 TEAM PHANTOM. MILITARY PRECISION PROTOCOL.
     </p>
   </footer>
-
-  <script>
-    (() => {
-      const canvas = document.getElementById("starBubbleCanvas");
-      const ctx = canvas.getContext("2d");
-
-      function resizeCanvas() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      }
-
-      window.addEventListener("resize", resizeCanvas);
-      resizeCanvas();
-
-      const particles = Array.from({ length: 100 }, () => ({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        radius: Math.random() * 2 + 1,
-        starRadius: Math.random() * 2.5 + 1.2,
-        speedY: Math.random() * 0.7 + 0.2,
-        speedX: (Math.random() - 0.5) * 0.3,
-        opacity: Math.random() * 0.8 + 0.3,
-        isBubble: Math.random() > 0.45
-      }));
-
-      function animateParticles() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        particles.forEach((p) => {
-          p.y += p.speedY;
-          p.x += p.speedX;
-
-          if (p.y > canvas.height) {
-            p.y = -10;
-            p.x = Math.random() * canvas.width;
-          }
-
-          ctx.beginPath();
-          if (p.isBubble) {
-            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(56, 189, 248, ${p.opacity * 0.7})`;
-            ctx.lineWidth = 1.0;
-            ctx.stroke();
-          } else {
-            ctx.arc(p.x, p.y, p.starRadius, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255, 223, 0, ${p.opacity})`;
-            ctx.shadowBlur = 12;
-            ctx.shadowColor = "#ffd700";
-            ctx.fill();
-          }
-        });
-
-        requestAnimationFrame(animateParticles);
-      }
-
-      animateParticles();
-    })();
-  </script>
 
   <script>
     (() => {
