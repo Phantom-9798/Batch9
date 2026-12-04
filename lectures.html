@@ -1911,54 +1911,11 @@
       max-width: calc(100vw - 72px) !important;
       height: 96px !important;
     }
-    .nexashield-top-right-controls {
+    .nexashield-fs-icon {
       position: absolute;
       top: 12px;
       right: 12px;
       z-index: 2147483647;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .nexashield-speed-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      height: 40px;
-      padding: 0 10px 0 9px;
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      border-radius: 999px;
-      background: rgba(2, 6, 23, 0.78);
-      color: #fbbf24;
-      gap: 4px;
-      cursor: pointer;
-      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .nexashield-speed-wrap:hover {
-      background: rgba(15, 23, 42, 0.95);
-      border-color: #fbbf24;
-      transform: scale(1.04);
-    }
-    .nexashield-speed-select {
-      appearance: none;
-      -webkit-appearance: none;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: #fbbf24;
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 900;
-      cursor: pointer;
-      padding-right: 2px;
-    }
-    .nexashield-speed-select option {
-      background: #0f172a;
-      color: #ffffff;
-    }
-    .nexashield-fs-icon {
-      position: relative;
       width: 40px;
       height: 40px;
       display: inline-flex;
@@ -2531,7 +2488,6 @@
     let downloadPopupHideTimer = null;
     let gdriveVirtualSeekSec = 0;
     let gdriveSpeedRate = 1;
-    let nexashieldSpeedRate = 1;
     let ytFullscreenUnlocked = true;
     let hasEnteredFullscreenOnce = false;
     let isPlayerStageOpen = false;
@@ -3479,42 +3435,26 @@
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
-            <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
-            <div class="nexashield-top-right-controls" id="nexashieldTopRightControls">
-              <div class="nexashield-speed-wrap" id="nexashieldSpeedWrap" title="Playback Speed">
-                <span style="font-size:11px;line-height:1;">⏩</span>
-                <select id="nexashieldSpeedSelect" class="nexashield-speed-select" aria-label="Playback Speed" onchange="window.setNexaShieldSpeed(this.value)">
-                  <option value="1" ${nexashieldSpeedRate === 1 ? "selected" : ""}>1x</option>
-                  <option value="1.25" ${nexashieldSpeedRate === 1.25 ? "selected" : ""}>1.25x</option>
-                  <option value="1.5" ${nexashieldSpeedRate === 1.5 ? "selected" : ""}>1.5x</option>
-                  <option value="1.75" ${nexashieldSpeedRate === 1.75 ? "selected" : ""}>1.75x</option>
-                  <option value="2" ${nexashieldSpeedRate === 2 ? "selected" : ""}>2x</option>
-                </select>
-              </div>
-              <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
-                <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
-                </svg>
-                <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
-                  <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
-                </svg>
-              </button>
-            </div>
+            <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
+              <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
+              </svg>
+              <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+                <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
+              </svg>
+            </button>
           </div>
         `;
 
         var nxFrameEl = document.getElementById("archiveIframe");
         if (nxFrameEl) {
           nxFrameEl.addEventListener("load", () => {
-            window.setNexaShieldSpeed(nexashieldSpeedRate);
             setTimeout(() => {
               markVideoStarted();
             }, 900);
           });
         }
-
-        attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
 
         const nxTitleLock = document.getElementById("nexashieldTitleLock");
         if (nxTitleLock) {
@@ -3529,15 +3469,6 @@
               },
               { passive: false, capture: true }
             );
-          });
-        }
-
-        const nxTopRight = document.getElementById("nexashieldTopRightControls");
-        if (nxTopRight) {
-          ["pointerdown", "mousedown", "click", "touchstart", "touchend"].forEach((ev) => {
-            nxTopRight.addEventListener(ev, (e) => {
-              e.stopPropagation();
-            }, { passive: true });
           });
         }
 
@@ -3761,30 +3692,6 @@
 
     window.openInPageTacticalPlayer = function (videoId, title, explicitIdOrBlobUrl) {
       initPlayerWithSource(videoId, title, explicitIdOrBlobUrl);
-    };
-
-    window.setNexaShieldSpeed = function (rate) {
-      var parsed = parseFloat(rate);
-      if (!isFinite(parsed) || parsed <= 0) parsed = 1;
-      nexashieldSpeedRate = parsed;
-
-      var sel = document.getElementById("nexashieldSpeedSelect");
-      if (sel && String(sel.value) !== String(parsed)) {
-        sel.value = String(parsed);
-      }
-
-      var nxFrame = document.getElementById("archiveIframe");
-      if (nxFrame && nxFrame.contentWindow) {
-        try {
-          nxFrame.contentWindow.postMessage(JSON.stringify({ event: "speed", rate: parsed, playbackRate: parsed }), "*");
-        } catch (e) {}
-        try {
-          var innerVideos = nxFrame.contentDocument && nxFrame.contentDocument.querySelectorAll("video");
-          if (innerVideos && innerVideos.length) {
-            innerVideos.forEach(function (v) { v.playbackRate = parsed; });
-          }
-        } catch (e) {}
-      }
     };
 
     document.addEventListener("DOMContentLoaded", () => {
