@@ -2446,11 +2446,16 @@
       return null;
     }
 
+    function isArchiveSourceUrl(input) {
+      if (!input) return false;
+      return /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(input).trim());
+    }
+
     function isSupportedPortalDownloadSource(rawSource) {
       var s = String(rawSource || "").trim();
       if (!s || s === "#") return false;
       if (extractPlayerYouTubeId(s)) return false;
-      if (/archive\.org/i.test(s)) return true;
+      if (isArchiveSourceUrl(s)) return true;
       if (extractGoogleDriveId(s)) return true;
       return false;
     }
@@ -4302,10 +4307,19 @@
       }
 
       var isDriveSrc = !!extractGoogleDriveId(rawSource);
+      var isArchiveSrc = isArchiveSourceUrl(rawSource);
       var gdriveId = isDriveSrc ? extractGoogleDriveId(rawSource) : null;
-      var fetchTargetUrl = isDriveSrc
-        ? (PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent("https://drive.google.com/file/d/" + encodeURIComponent(gdriveId) + "/view"))
-        : normalizeArchiveDirectUrl(rawSource);
+      var safeFileParam = encodeURIComponent((lecTitle || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
+      var fetchTargetUrl;
+
+      if (isDriveSrc && gdriveId) {
+        var canonicalDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(gdriveId) + "/view";
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(canonicalDriveUrl) + "&filename=" + safeFileParam;
+      } else if (isArchiveSrc) {
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawSource) + "&filename=" + safeFileParam;
+      } else {
+        fetchTargetUrl = normalizeArchiveDirectUrl(rawSource);
+      }
 
       var inpageBox = document.getElementById("inpageDownloadBox");
       var statusEl = document.getElementById("dlStatusLabel");
