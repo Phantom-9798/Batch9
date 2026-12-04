@@ -82,6 +82,9 @@
       );
 
       window.addEventListener("beforeunload", function (e) {
+        if (typeof window.__phantomOnPageExit === "function") {
+          try { window.__phantomOnPageExit(); } catch (err) {}
+        }
         if (!window.__phantomAllowNavigation) {
           e.preventDefault();
           e.returnValue = "";
@@ -170,6 +173,8 @@
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
+    let currentMode = "live";
+    let latestRenderedLectures = [];
     let unsubscribeCurriculum = null;
 
     const badgeStyles = [
@@ -219,11 +224,34 @@
       return urlOrId;
     }
 
+    function normalizeSquadronKey(sq) {
+      return String(sq || "capf").toLowerCase().trim();
+    }
+
+    function computeLectureRowId(batch, title, rawUrl) {
+      const sq = normalizeSquadronKey(batch);
+      try {
+        return btoa(unescape(encodeURIComponent(sq + "::" + (title || "") + "::" + (rawUrl || "")))).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 28);
+      } catch (e) {
+        return sq + "_" + encodeURIComponent(String(title || "")).slice(0, 20);
+      }
+    }
+
+    function escapeAttrText(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
     function renderLecturesList() {
       const urlParams = new URLSearchParams(window.location.search);
-      currentBatch = urlParams.get("batch") || urlParams.get("squadron") || "capf";
+      currentBatch = normalizeSquadronKey(urlParams.get("batch") || urlParams.get("squadron") || "capf");
       currentSubject = urlParams.get("subject") || "General Awareness";
       const mode = urlParams.get("mode") || "live";
+      currentMode = mode;
 
       const modeBadge = mode === "recorded" ? "RECORDED VAULT" : "LIVE SQUADRON";
       document.getElementById("badgeIndicator").innerText = `${currentBatch.toUpperCase()} • ${modeBadge}`;
@@ -237,7 +265,7 @@
 
       const curriculumQuery = query(
         collection(db, "tactical_curriculum"),
-        where("squadron", "==", currentBatch.toLowerCase().trim()),
+        where("squadron", "==", currentBatch),
         where("mode", "==", mode),
         where("subject", "==", currentSubject.trim())
       );
@@ -291,6 +319,7 @@
     }
 
     function displayLectures(lectures, subjectName, mode) {
+      latestRenderedLectures = Array.isArray(lectures) ? lectures : [];
       const container = document.getElementById("lecturesContainer");
       container.innerHTML = "";
       document.getElementById("lectureCountBadge").innerText = `${lectures.length} SESSIONS READY`;
@@ -319,58 +348,101 @@
 
       const rowsHtml = lectures
         .map((lec, idx) => {
-          const embedSrc = extractYouTubeId(lec.videoId);
+          const rawSource = String(lec.videoId || "").trim();
+          const embedSrc = extractYouTubeId(rawSource);
           const currentBadge = badgeStyles[idx % badgeStyles.length];
           const classNumStr = String(idx + 1).padStart(2, "0");
           const durationText = lec.duration ? `• ⏱ ${lec.duration}` : "";
           const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
+          const lecKey = computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource);
 
           return `
-            <div class="lecture-rect-row page-transition">
-              <div class="flex items-center gap-4 overflow-hidden">
-                <div
-                  class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 font-orbitron font-extrabold text-white text-sm shadow-md"
-                  style="background: ${currentBadge.bg}; box-shadow: 0 0 15px ${currentBadge.shadow};"
-                >
-                  ${classNumStr}
+            <div class="lecture-rect-row page-transition" data-lec-key="${escapeAttrText(lecKey)}">
+              <div class="lecture-rect-main-top">
+                <div class="flex items-center gap-4 overflow-hidden">
+                  <div
+                    class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 font-orbitron font-extrabold text-white text-sm shadow-md"
+                    style="background: ${currentBadge.bg}; box-shadow: 0 0 15px ${currentBadge.shadow};"
+                  >
+                    ${classNumStr}
+                  </div>
+                  <div class="overflow-hidden">
+                    <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
+                    <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${lec.title}</h4>
+                    <p class="text-xs text-neutral-300 font-body truncate mt-0.5">Tactical lecture session ${durationText}</p>
+                  </div>
                 </div>
-                <div class="overflow-hidden">
-                  <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
-                  <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${lec.title}</h4>
-                  <p class="text-xs text-neutral-300 font-body truncate mt-0.5">Tactical lecture session ${durationText}</p>
+                <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onclick="window.playLectureVideo('${embedSrc}', '${safeTitle}', '${lecKey}')"
+                    class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
+                  >
+                    ▶ Watch
+                  </button>
+                  <button
+                    type="button"
+                    data-row-dl-btn="${escapeAttrText(lecKey)}"
+                    onclick="window.handleRowDownloadClick('${lecKey}')"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 hover:bg-emerald-500/20 text-emerald-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
+                  >
+                    ⬇ Download
+                  </button>
+                  <button
+                    type="button"
+                    onclick="window.openClassNotes('${lec.pdfUrl}')"
+                    class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
+                  >
+                    📄 Notes
+                  </button>
                 </div>
               </div>
-              <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
-                <button
-                  onclick="window.playLectureVideo('${embedSrc}', '${safeTitle}')"
-                  class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
-                >
-                  ▶ Watch
-                </button>
-                <button
-                  onclick="window.openClassNotes('${lec.pdfUrl}')"
-                  class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
-                >
-                  📄 Notes
-                </button>
-              </div>
+              <div class="row-unavailable-notice" data-row-unavail="${escapeAttrText(lecKey)}"></div>
             </div>
           `;
         })
         .join("");
 
       container.innerHTML = rowsHtml;
+
+      if (typeof window.syncAllLectureRowDownloadStates === "function") {
+        window.syncAllLectureRowDownloadStates();
+      }
     }
 
-    window.playLectureVideo = function (videoId, title) {
+    window.getCurrentSquadronKey = function () {
+      return currentBatch;
+    };
+
+    window.getLectureByRowKey = function (lecKey) {
+      return latestRenderedLectures.find((lec, idx) => {
+        const rawSource = String(lec.videoId || "").trim();
+        const key = computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource);
+        return key === lecKey || String(idx) === String(lecKey);
+      }) || null;
+    };
+
+    window.playLectureVideo = async function (videoId, title, lecKey) {
       if (!videoId || videoId === "#") {
         alert("It will be uploaded very soon.");
         return;
       }
+
+      const activeSq = normalizeSquadronKey(currentBatch);
+      const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
+      const cleanTitle = (lecObj && lecObj.title) || title || "TACTICAL SESSION";
+
+      if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
+        const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
+        if (navigated) {
+          return;
+        }
+      }
+
       sessionStorage.setItem("phantom_current_video", videoId);
-      sessionStorage.setItem("phantom_current_title", title || "TACTICAL SESSION");
+      sessionStorage.setItem("phantom_current_title", cleanTitle);
       if (typeof window.openInPageTacticalPlayer === "function") {
-        window.openInPageTacticalPlayer(videoId, title || "TACTICAL SESSION");
+        window.openInPageTacticalPlayer(videoId, cleanTitle, lecKey || null);
       } else {
         window.phantomNavigate("player.html");
       }
@@ -467,15 +539,24 @@
 
     .lecture-rect-row {
       display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
       background: rgba(8, 16, 36, 0.96);
       border: 1px solid rgba(255, 215, 0, 0.35);
       border-radius: 14px;
       padding: 14px 24px;
-      gap: 16px;
+      gap: 8px;
       transition: all 0.25s ease;
+      width: 100%;
+    }
+
+    .lecture-rect-main-top {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       width: 100%;
     }
 
@@ -484,22 +565,208 @@
       box-shadow: 0 0 25px rgba(14, 165, 233, 0.25);
     }
 
+    .row-unavailable-notice {
+      display: none;
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: rgba(69, 39, 5, 0.55);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fcd34d;
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .row-unavailable-notice.active {
+      display: block;
+    }
+
+    .row-dl-btn-downloaded {
+      background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+      color: #ffffff !important;
+      border-color: #38bdf8 !important;
+    }
+
+    /* CENTER IN-PAGE DOWNLOAD MODAL BOX */
+    .phantom-center-dl-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2147483647;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(5px);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .phantom-center-dl-backdrop.active {
+      display: flex;
+    }
+
+    .phantom-center-dl-box {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(6, 12, 30, 0.98);
+      border: 2px solid rgba(251, 191, 36, 0.8);
+      box-shadow: 0 0 45px rgba(0, 0, 0, 0.95), 0 0 24px rgba(16, 185, 129, 0.25);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .phantom-center-dl-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .phantom-center-dl-top-msg {
+      font-family: "Orbitron", sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fbbf24;
+      line-height: 1.45;
+      letter-spacing: 0.4px;
+    }
+
+    .phantom-center-dl-cut-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      background: rgba(127, 29, 29, 0.45);
+      color: #fca5a5;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: 0.2s ease;
+    }
+
+    .phantom-center-dl-cut-btn:hover {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .phantom-center-dl-title {
+      font-family: "Orbitron", sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .phantom-center-dl-progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .phantom-center-dl-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      transition: width 0.2s ease;
+    }
+
+    .phantom-center-dl-pct-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .phantom-center-dl-pct-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "Orbitron", sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      color: #6ee7b7;
+    }
+
+    .phantom-center-dl-mb-info {
+      font-family: monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .phantom-center-dl-cancel-btn {
+      background: rgba(153, 27, 27, 0.85);
+      color: #fecaca;
+      border: 1px solid rgba(248, 113, 113, 0.7);
+      border-radius: 9px;
+      padding: 6px 12px;
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .phantom-center-dl-cancel-btn:hover {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .phantom-center-dl-bottom-warn {
+      font-family: "Inter", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fca5a5;
+      background: rgba(69, 10, 10, 0.45);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: center;
+      line-height: 1.4;
+    }
+
     @media (max-width: 640px) {
       .lecture-rect-row {
+        padding: 12px;
+        gap: 10px;
+      }
+
+      .lecture-rect-main-top {
         flex-direction: column;
         align-items: flex-start;
-        padding: 12px;
         gap: 12px;
       }
 
       .lecture-rect-actions {
         width: 100%;
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
       }
 
       .lecture-rect-actions button {
         flex: 1;
+        min-width: 90px;
       }
     }
 
@@ -1713,6 +1980,42 @@
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
   <canvas id="starBubbleCanvas"></canvas>
 
+  <!-- CENTER IN-PAGE DOWNLOAD STATUS BOX (SINGLE ACTIVE DOWNLOAD AT A TIME) -->
+  <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
+    <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
+      <div class="phantom-center-dl-header">
+        <div class="phantom-center-dl-top-msg">
+          Download in progress. Kindly wait till full download.
+        </div>
+        <button type="button" id="centerDlCutBtn" onclick="window.cancelActivePortalDownloadBox()" class="phantom-center-dl-cut-btn" title="Close & Cancel Download">
+          ✕
+        </button>
+      </div>
+
+      <div id="centerDlLectureTitle" class="phantom-center-dl-title">
+        Tactical Lecture Session
+      </div>
+
+      <div class="phantom-center-dl-progress-wrap">
+        <div id="centerDlProgressBar" class="phantom-center-dl-progress-fill"></div>
+      </div>
+
+      <div class="phantom-center-dl-pct-row">
+        <div class="phantom-center-dl-pct-info">
+          <span id="centerDlPctText">0%</span>
+          <span id="centerDlMbText" class="phantom-center-dl-mb-info">0 MB / 0 MB</span>
+        </div>
+        <button type="button" id="centerDlCancelBtn" onclick="window.cancelActivePortalDownloadBox()" class="phantom-center-dl-cancel-btn">
+          ✕ Cancel Download
+        </button>
+      </div>
+
+      <div class="phantom-center-dl-bottom-warn">
+        Do not exit the page. Going back will cancel the download.
+      </div>
+    </div>
+  </div>
+
   <!-- IN-PAGE TACTICAL PLAYER OVERLAY (INSIDE LECTURES.HTML) -->
   <div id="phantomInPagePlayerStage">
     <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
@@ -2084,7 +2387,7 @@
     })();
   </script>
 
-  <!-- INTEGRATED PLAYER LOGIC -->
+  <!-- INTEGRATED PLAYER & SINGLE-DOWNLOAD CENTER BOX LOGIC -->
   <script>
     const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
     const SQUADRON_DISPLAY_NAMES = {
@@ -2102,6 +2405,10 @@
     }
 
     function getCurrentPlayerSquadron() {
+      if (typeof window.getCurrentSquadronKey === "function") {
+        var sq = window.getCurrentSquadronKey();
+        if (sq) return String(sq).toLowerCase().trim();
+      }
       var fromUrl = new URLSearchParams(window.location.search).get("batch") || new URLSearchParams(window.location.search).get("squadron");
       if (fromUrl) {
         var cleanUrlBatch = String(fromUrl).toLowerCase().trim();
@@ -2139,6 +2446,15 @@
       return null;
     }
 
+    function isSupportedPortalDownloadSource(rawSource) {
+      var s = String(rawSource || "").trim();
+      if (!s || s === "#") return false;
+      if (extractPlayerYouTubeId(s)) return false;
+      if (/archive\.org/i.test(s)) return true;
+      if (extractGoogleDriveId(s)) return true;
+      return false;
+    }
+
     function normalizeArchiveDirectUrl(url) {
       if (!url) return url;
       var u = String(url).trim();
@@ -2161,6 +2477,7 @@
     let isCurrentLectureDownloaded = false;
     let isWatchingDownloadedLecture = false;
     let activeDownloadController = null;
+    let activeDownloadingLectureId = null;
     let downloadPopupInterval = null;
     let downloadPopupHideTimer = null;
     let gdriveVirtualSeekSec = 0;
@@ -2175,6 +2492,7 @@
     let seekReloadTimer = null;
     let seekReloadPctTimer = null;
     let seekReloadPct = 15;
+    let customOfflineObjectUrl = null;
 
     var PLAYER = {
       mode: "youtube",
@@ -2193,6 +2511,13 @@
     let isSeekOrBufferWaiting = false;
     let lastCheckedMediaTime = -1;
     let stallCheckCount = 0;
+
+    function revokeCustomOfflineBlobUrl() {
+      if (customOfflineObjectUrl) {
+        try { URL.revokeObjectURL(customOfflineObjectUrl); } catch (e) {}
+        customOfflineObjectUrl = null;
+      }
+    }
 
     function hideSeekReloadOverlay() {
       isSeekOrBufferWaiting = false;
@@ -2235,7 +2560,6 @@
           hideSeekReloadOverlay();
           return;
         }
-        // Check if video is actually advancing now
         if (isDirectArchiveVideo) {
           var v = document.getElementById("archiveVideo");
           if (v && !v.paused && v.readyState >= 3 && !v.seeking) {
@@ -2444,7 +2768,6 @@
         clearInterval(timerSync);
         timerSync = null;
       }
-      cancelActiveDownload();
       unlockOrientationDefault();
 
       try {
@@ -2457,6 +2780,8 @@
       if (archVid) {
         try { archVid.pause(); } catch (e) {}
       }
+
+      revokeCustomOfflineBlobUrl();
 
       var playerRoot = document.getElementById("playerRoot");
       if (playerRoot) playerRoot.innerHTML = "";
@@ -2471,6 +2796,10 @@
 
       if (isAnyFullscreen()) {
         exitFullscreenOnly();
+      }
+
+      if (typeof window.syncAllLectureRowDownloadStates === "function") {
+        window.syncAllLectureRowDownloadStates();
       }
 
       setTimeout(function () {
@@ -2547,6 +2876,7 @@
         try { activeDownloadController.abort(); } catch (e) {}
         activeDownloadController = null;
       }
+      activeDownloadingLectureId = null;
       stopDownloadStayPopupLoop();
       setCancelDownloadButtonVisible(false);
     }
@@ -2836,7 +3166,7 @@
       }
     }
 
-    function initPlayerWithSource(rawVideo, rawTitle) {
+    function initPlayerWithSource(rawVideo, rawTitle, explicitIdOrBlobUrl) {
       var stage = document.getElementById("phantomInPagePlayerStage");
       if (stage) stage.classList.add("active");
 
@@ -2880,8 +3210,10 @@
         }
       }
 
+      var computedId = explicitIdOrBlobUrl || btoa(unescape(encodeURIComponent(activeSquadron + "::" + decodedTitle + "::" + (finalVideo || "yt")))).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 28);
+
       PLAYER.lecture = {
-        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (finalVideo || "yt")))).slice(0, 24),
+        id: computedId,
         title: decodedTitle,
         source: finalVideo || "",
         squadron: activeSquadron
@@ -2944,7 +3276,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS + CIRCULAR % LOADER
+      // 1. INTERNET ARCHIVE / DIRECT MP4 / OFFLINE BLOB PLAYER WITH PW CONTROLS + CIRCULAR % LOADER
       else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:"))) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2952,7 +3284,7 @@
         PLAYER.mode = "archive";
         applyScreenLockForMode("archive");
         applySourceButtonPermissions("archive");
-        var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
+        var directArchiveSrc = finalVideo.startsWith("blob:") ? finalVideo : normalizeArchiveDirectUrl(finalVideo);
         PLAYER.lecture.source = directArchiveSrc;
         playerRoot.innerHTML = `
           <div class="archive-box yt-custom-container" id="arcPwContainer">
@@ -3355,8 +3687,8 @@
       refreshCurrentDownloadButtonState();
     }
 
-    window.openInPageTacticalPlayer = function (videoId, title) {
-      initPlayerWithSource(videoId, title);
+    window.openInPageTacticalPlayer = function (videoId, title, explicitIdOrBlobUrl) {
+      initPlayerWithSource(videoId, title, explicitIdOrBlobUrl);
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -3775,7 +4107,7 @@
       } catch (e) {}
     }
 
-    async function getDownloadedLectureById(id) {
+    async function getDownloadedLectureById(id, expectedSquadron) {
       try {
         var db = await openPhantomDB();
         return await new Promise(function (resolve) {
@@ -3783,7 +4115,19 @@
           var getReq = tx.objectStore("lectures").get(String(id));
           getReq.onsuccess = function () {
             var rec = getReq.result;
-            resolve(rec && rec.blob && rec.blob.size > 0 ? rec : null);
+            if (!rec || !rec.blob || rec.blob.size <= 0) {
+              resolve(null);
+              return;
+            }
+            if (expectedSquadron) {
+              var recSq = String(rec.squadron || "").toLowerCase().trim();
+              var expSq = String(expectedSquadron || "").toLowerCase().trim();
+              if (!recSq || recSq !== expSq) {
+                resolve(null);
+                return;
+              }
+            }
+            resolve(rec);
           };
           getReq.onerror = function () { resolve(null); };
         });
@@ -3804,6 +4148,328 @@
       } catch (e) {}
     }
 
+    function openCenterDownloadBox(title, pct, mbText) {
+      var backdrop = document.getElementById("phantomCenterDownloadBackdrop");
+      var titleEl = document.getElementById("centerDlLectureTitle");
+      var pctEl = document.getElementById("centerDlPctText");
+      var mbEl = document.getElementById("centerDlMbText");
+      var barEl = document.getElementById("centerDlProgressBar");
+
+      if (titleEl && title) titleEl.innerText = title;
+      if (pctEl) pctEl.innerText = (typeof pct === "number" ? pct : 0) + "%";
+      if (mbEl) mbEl.innerText = mbText || "0 MB / -- MB";
+      if (barEl) barEl.style.width = (typeof pct === "number" ? Math.max(0, Math.min(100, pct)) : 0) + "%";
+      if (backdrop) backdrop.classList.add("active");
+    }
+
+    function updateCenterDownloadBox(pct, mbText) {
+      var pctEl = document.getElementById("centerDlPctText");
+      var mbEl = document.getElementById("centerDlMbText");
+      var barEl = document.getElementById("centerDlProgressBar");
+
+      if (pctEl && typeof pct === "number") pctEl.innerText = pct + "%";
+      if (mbEl && mbText) mbEl.innerText = mbText;
+      if (barEl && typeof pct === "number") barEl.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    }
+
+    function closeCenterDownloadBox() {
+      var backdrop = document.getElementById("phantomCenterDownloadBackdrop");
+      if (backdrop) backdrop.classList.remove("active");
+    }
+
+    window.cancelActivePortalDownloadBox = function () {
+      cancelActiveDownload();
+      closeCenterDownloadBox();
+      var inpageBox = document.getElementById("inpageDownloadBox");
+      if (inpageBox) inpageBox.classList.remove("active");
+      refreshCurrentDownloadButtonState();
+      if (typeof window.syncAllLectureRowDownloadStates === "function") {
+        window.syncAllLectureRowDownloadStates();
+      }
+    };
+
+    window.__phantomOnPageExit = function () {
+      if (activeDownloadController) {
+        cancelActiveDownload();
+        closeCenterDownloadBox();
+      }
+    };
+
+    function showRowUnavailableNotice(lecKey, message) {
+      var noticeEl = document.querySelector('[data-row-unavail="' + lecKey + '"]');
+      if (!noticeEl) return;
+      noticeEl.innerText = message || "Download facility is not available for this lecture";
+      noticeEl.classList.add("active");
+    }
+
+    function clearRowUnavailableNotice(lecKey) {
+      var noticeEl = document.querySelector('[data-row-unavail="' + lecKey + '"]');
+      if (!noticeEl) return;
+      noticeEl.innerText = "";
+      noticeEl.classList.remove("active");
+    }
+
+    function markRowAsDownloaded(lecKey) {
+      clearRowUnavailableNotice(lecKey);
+      var btn = document.querySelector('[data-row-dl-btn="' + lecKey + '"]');
+      if (btn) {
+        btn.classList.add("row-dl-btn-downloaded");
+        btn.innerText = "Downloaded";
+      }
+    }
+
+    function resetRowDownloadButton(lecKey) {
+      var btn = document.querySelector('[data-row-dl-btn="' + lecKey + '"]');
+      if (btn) {
+        btn.classList.remove("row-dl-btn-downloaded");
+        btn.innerText = "⬇ Download";
+      }
+    }
+
+    window.syncAllLectureRowDownloadStates = async function () {
+      var activeSq = getCurrentPlayerSquadron();
+      var rows = document.querySelectorAll(".lecture-rect-row[data-lec-key]");
+      for (var i = 0; i < rows.length; i++) {
+        var lecKey = rows[i].getAttribute("data-lec-key");
+        if (!lecKey) continue;
+        var rec = await getDownloadedLectureById(lecKey, activeSq);
+        if (rec && rec.blob && rec.blob.size > 0) {
+          markRowAsDownloaded(lecKey);
+        } else {
+          resetRowDownloadButton(lecKey);
+        }
+      }
+    };
+
+    window.navigateToDownloadedPlayer = async function (lecKey, title, squadron) {
+      var activeSq = String(squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
+      var rec = await getDownloadedLectureById(lecKey, activeSq);
+      if (!rec || !rec.blob || rec.blob.size <= 0) {
+        return false;
+      }
+
+      var finalTitle = title || rec.name || "Downloaded Lecture";
+      try {
+        sessionStorage.setItem("phantom_downloaded_lecture_id", String(rec.id));
+        sessionStorage.setItem("phantom_downloaded_lecture_squadron", activeSq);
+        sessionStorage.setItem("phantom_downloaded_lecture_title", finalTitle);
+        sessionStorage.setItem("phantom_current_title", finalTitle);
+      } catch (e) {}
+
+      var targetUrl =
+        "downloadedplayer.html?id=" +
+        encodeURIComponent(String(rec.id)) +
+        "&squadron=" +
+        encodeURIComponent(activeSq) +
+        "&title=" +
+        encodeURIComponent(finalTitle);
+
+      if (typeof window.phantomNavigate === "function") {
+        window.phantomNavigate(targetUrl);
+      } else {
+        window.__phantomAllowNavigation = true;
+        window.location.href = targetUrl;
+      }
+      return true;
+    };
+
+    async function executeSinglePortalDownload(config) {
+      var lecKey = config.id;
+      var lecTitle = config.title || "TACTICAL SESSION";
+      var rawSource = String(config.rawSource || "").trim();
+      var squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
+
+      if (activeDownloadController) {
+        openCenterDownloadBox(
+          lecTitle,
+          null,
+          "Another download is already active"
+        );
+        return;
+      }
+
+      if (!isSupportedPortalDownloadSource(rawSource)) {
+        showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture");
+        return;
+      }
+
+      clearRowUnavailableNotice(lecKey);
+
+      var existing = await getDownloadedLectureById(lecKey, squadron);
+      if (existing && existing.blob && existing.blob.size > 0) {
+        markRowAsDownloaded(lecKey);
+        return;
+      }
+
+      var isDriveSrc = !!extractGoogleDriveId(rawSource);
+      var gdriveId = isDriveSrc ? extractGoogleDriveId(rawSource) : null;
+      var fetchTargetUrl = isDriveSrc
+        ? (PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent("https://drive.google.com/file/d/" + encodeURIComponent(gdriveId) + "/view"))
+        : normalizeArchiveDirectUrl(rawSource);
+
+      var inpageBox = document.getElementById("inpageDownloadBox");
+      var statusEl = document.getElementById("dlStatusLabel");
+      var sizeEl = document.getElementById("dlSizeLabel");
+      var barEl = document.getElementById("dlProgressBar");
+      var btnEl = document.getElementById("portalDownloadBtn");
+
+      activeDownloadController = new AbortController();
+      activeDownloadingLectureId = lecKey;
+      setCancelDownloadButtonVisible(true);
+      startDownloadStayPopupLoop();
+
+      openCenterDownloadBox(lecTitle, 2, "0 MB / -- MB");
+
+      if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && inpageBox && statusEl && sizeEl && barEl) {
+        inpageBox.classList.add("active");
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.innerText = "⬇ Downloading...";
+        }
+        barEl.style.width = "2%";
+        sizeEl.innerText = "0 MB / -- MB";
+        statusEl.style.color = "#6ee7b7";
+        statusEl.innerText = "Download in progress. Kindly wait till full download.";
+      }
+
+      try {
+        var res = await fetch(fetchTargetUrl, { signal: activeDownloadController.signal });
+        if (!res.ok) throw new Error("Fetch failed (" + res.status + ")");
+
+        var contentLength = parseInt(res.headers.get("content-length") || "0", 10);
+        var reader = res.body && res.body.getReader ? res.body.getReader() : null;
+        var chunks = [];
+        var received = 0;
+        var currentPct = 2;
+
+        if (reader) {
+          while (true) {
+            var step = await reader.read();
+            if (step.done) break;
+            chunks.push(step.value);
+            received += step.value.length;
+            var recMB = (received / (1024 * 1024)).toFixed(1);
+
+            if (contentLength > 0) {
+              var totMB = (contentLength / (1024 * 1024)).toFixed(1);
+              currentPct = Math.min(99, Math.round((received / contentLength) * 100));
+              var mbSummary = recMB + " MB / " + totMB + " MB";
+              updateCenterDownloadBox(currentPct, mbSummary);
+              if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && barEl && sizeEl && statusEl) {
+                barEl.style.width = currentPct + "%";
+                sizeEl.innerText = mbSummary;
+                statusEl.innerText = "Download in progress (" + currentPct + "%). Kindly wait till full download.";
+              }
+            } else {
+              currentPct = Math.min(92, currentPct + 6);
+              var mbNoLen = recMB + " MB";
+              updateCenterDownloadBox(currentPct, mbNoLen);
+              if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && barEl && sizeEl && statusEl) {
+                barEl.style.width = currentPct + "%";
+                sizeEl.innerText = mbNoLen;
+                statusEl.innerText = "Download in progress (" + currentPct + "%). Kindly wait till full download.";
+              }
+            }
+          }
+        } else {
+          var singleBlob = await res.blob();
+          chunks.push(singleBlob);
+          received = singleBlob.size;
+        }
+
+        var finalBlob = new Blob(chunks, { type: "video/mp4" });
+        if (!finalBlob || finalBlob.size === 0) {
+          throw new Error("Empty video data");
+        }
+        var finalMB = Math.max(0.1, Number((finalBlob.size / (1024 * 1024)).toFixed(1)));
+
+        await saveToPortalIndexedDB({
+          id: lecKey,
+          name: lecTitle,
+          url: fetchTargetUrl,
+          squadron: squadron,
+          blob: finalBlob,
+          sizeMB: finalMB,
+          savedAt: Date.now()
+        });
+
+        updateCenterDownloadBox(100, finalMB + " MB / " + finalMB + " MB");
+        markRowAsDownloaded(lecKey);
+
+        if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && barEl && sizeEl && statusEl) {
+          barEl.style.width = "100%";
+          sizeEl.innerText = finalMB + " MB / " + finalMB + " MB";
+          statusEl.style.color = "#6ee7b7";
+          statusEl.innerText = "Downloaded & Saved Offline in Portal";
+          isWatchingDownloadedLecture = true;
+        }
+
+        setTimeout(function () {
+          if (!activeDownloadController) {
+            closeCenterDownloadBox();
+          }
+        }, 550);
+      } catch (err) {
+        closeCenterDownloadBox();
+        if (err && err.name === "AbortError") {
+          if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && barEl && sizeEl && statusEl) {
+            barEl.style.width = "0%";
+            sizeEl.innerText = "Cancelled";
+            statusEl.style.color = "#fbbf24";
+            statusEl.innerText = "Download cancelled.";
+          }
+        } else {
+          showRowUnavailableNotice(lecKey, "Download failed. Please check link or try again.");
+          if (isPlayerStageOpen && PLAYER.lecture.id === lecKey && barEl && sizeEl && statusEl) {
+            barEl.style.width = "0%";
+            sizeEl.innerText = "Failed";
+            statusEl.style.color = "#f87171";
+            statusEl.innerText = "Download failed: check source link or stream server.";
+          }
+        }
+      } finally {
+        activeDownloadController = null;
+        activeDownloadingLectureId = null;
+        stopDownloadStayPopupLoop();
+        setCancelDownloadButtonVisible(false);
+        if (isPlayerStageOpen) {
+          await refreshCurrentDownloadButtonState();
+        }
+      }
+    }
+
+    window.handleRowDownloadClick = async function (lecKey) {
+      if (activeDownloadController) {
+        var activeTitle = document.getElementById("centerDlLectureTitle")?.innerText || "Active Lecture";
+        openCenterDownloadBox(activeTitle, null, "One download allowed at a time");
+        return;
+      }
+
+      var lec = window.getLectureByRowKey ? window.getLectureByRowKey(lecKey) : null;
+      if (!lec) return;
+      var rawSource = String(lec.videoId || "").trim();
+      var title = lec.title || "TACTICAL SESSION";
+      var squadron = getCurrentPlayerSquadron();
+
+      var existing = await getDownloadedLectureById(lecKey, squadron);
+      if (existing && existing.blob && existing.blob.size > 0) {
+        markRowAsDownloaded(lecKey);
+        return;
+      }
+
+      if (!isSupportedPortalDownloadSource(rawSource)) {
+        showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture");
+        return;
+      }
+
+      await executeSinglePortalDownload({
+        id: lecKey,
+        title: title,
+        rawSource: rawSource,
+        squadron: squadron
+      });
+    };
+
     async function refreshCurrentDownloadButtonState() {
       var dlBtn = document.getElementById("portalDownloadBtn");
       var delBtn = document.getElementById("deleteDownloadedBtn");
@@ -3818,7 +4484,8 @@
         if (delBtn) delBtn.style.display = "none";
         return;
       }
-      var existing = await getDownloadedLectureById(PLAYER.lecture.id);
+      var activeSq = getCurrentPlayerSquadron();
+      var existing = await getDownloadedLectureById(PLAYER.lecture.id, activeSq);
       isCurrentLectureDownloaded = !!existing;
       if (isCurrentLectureDownloaded) {
         isWatchingDownloadedLecture = true;
@@ -3828,7 +4495,7 @@
       dlBtn.classList.remove("is-disabled");
       if (isCurrentLectureDownloaded) {
         dlBtn.classList.add("is-downloaded");
-        dlBtn.innerText = "✓ Downloaded";
+        dlBtn.innerText = "Downloaded";
         if (delBtn) delBtn.style.display = "inline-block";
       } else {
         dlBtn.classList.remove("is-downloaded");
@@ -3844,20 +4511,15 @@
       var box = document.getElementById("inpageDownloadBox");
       if (box) box.classList.remove("active");
       await refreshCurrentDownloadButtonState();
+      if (typeof window.syncAllLectureRowDownloadStates === "function") {
+        await window.syncAllLectureRowDownloadStates();
+      }
     }
 
     async function handleDownloadAction() {
+      var activeSq = getCurrentPlayerSquadron();
       if (isCurrentLectureDownloaded) {
-        var rec = await getDownloadedLectureById(PLAYER.lecture.id);
-        if (rec && rec.blob && isDirectArchiveVideo) {
-          var vid = document.getElementById("archiveVideo");
-          if (vid) {
-            vid.src = URL.createObjectURL(rec.blob);
-            isWatchingDownloadedLecture = true;
-            syncDownloadedLectureLabels();
-            vid.play().catch(() => {});
-          }
-        }
+        await window.navigateToDownloadedPlayer(PLAYER.lecture.id, PLAYER.lecture.title, activeSq);
         return;
       }
       await startPortalDownload();
@@ -3868,110 +4530,12 @@
       if (activeDownloadController) return;
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
 
-      var box = document.getElementById("inpageDownloadBox");
-      var statusEl = document.getElementById("dlStatusLabel");
-      var sizeEl = document.getElementById("dlSizeLabel");
-      var barEl = document.getElementById("dlProgressBar");
-      var btnEl = document.getElementById("portalDownloadBtn");
-      if (!box || !statusEl || !sizeEl || !barEl) return;
-
-      activeDownloadController = new AbortController();
-      box.classList.add("active");
-      setCancelDownloadButtonVisible(true);
-      startDownloadStayPopupLoop();
-
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.innerText = "⬇ Downloading...";
-      }
-      barEl.style.width = "12%";
-      sizeEl.innerText = "0 MB / -- MB";
-      statusEl.style.color = "#6ee7b7";
-      statusEl.innerText = "Download started — connecting to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ stream...";
-
-      var fetchTargetUrl = PLAYER.lecture.source;
-      var currentSquadron = getCurrentPlayerSquadron();
-      if (isGDriveEmbed && PLAYER.gdriveId) {
-        var rawDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(PLAYER.gdriveId) + "/view";
-        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl);
-      }
-
-      try {
-        var res = await fetch(fetchTargetUrl, { signal: activeDownloadController.signal });
-        if (!res.ok) throw new Error("Proxy fetch failed (" + res.status + ")");
-        var contentLength = parseInt(res.headers.get("content-length") || "0", 10);
-        var reader = res.body && res.body.getReader ? res.body.getReader() : null;
-        var chunks = [];
-        var received = 0;
-        statusEl.innerText = "Downloading to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ Portal...";
-
-        if (reader) {
-          while (true) {
-            var step = await reader.read();
-            if (step.done) break;
-            chunks.push(step.value);
-            received += step.value.length;
-            var recMB = (received / (1024 * 1024)).toFixed(1);
-            if (contentLength > 0) {
-              var totMB = (contentLength / (1024 * 1024)).toFixed(1);
-              var pct = Math.min(99, Math.round((received / contentLength) * 100));
-              barEl.style.width = pct + "%";
-              sizeEl.innerText = recMB + " MB / " + totMB + " MB";
-            } else {
-              barEl.style.width = "65%";
-              sizeEl.innerText = recMB + " MB";
-            }
-          }
-        } else {
-          var singleBlob = await res.blob();
-          chunks.push(singleBlob);
-          received = singleBlob.size;
-        }
-
-        var finalBlob = new Blob(chunks, { type: "video/mp4" });
-        if (!finalBlob || finalBlob.size === 0) {
-          throw new Error("Empty video data");
-        }
-        var finalMB = Math.max(1, Math.round(finalBlob.size / (1024 * 1024)));
-        await saveToPortalIndexedDB({
-          id: PLAYER.lecture.id,
-          name: PLAYER.lecture.title,
-          url: fetchTargetUrl,
-          squadron: currentSquadron,
-          blob: finalBlob,
-          sizeMB: finalMB,
-          savedAt: Date.now()
-        });
-
-        barEl.style.width = "100%";
-        sizeEl.innerText = finalMB + " MB / " + finalMB + " MB";
-        statusEl.style.color = "#6ee7b7";
-        statusEl.innerText = "Downloaded & Saved Offline in Portal";
-        isWatchingDownloadedLecture = true;
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          barEl.style.width = "0%";
-          sizeEl.innerText = "Cancelled";
-          statusEl.style.color = "#fbbf24";
-          statusEl.innerText = "Download cancelled.";
-        } else {
-          barEl.style.width = "100%";
-          if (isGDriveEmbed && window.location.protocol === "https:" && fetchTargetUrl.startsWith("http://")) {
-            sizeEl.innerText = "Blocked (Mixed Content)";
-            statusEl.style.color = "#fbbf24";
-            statusEl.innerText = "Download blocked: HTTPS portal cannot fetch HTTP proxy directly.";
-          } else {
-            sizeEl.innerText = "Failed";
-            statusEl.style.color = "#f87171";
-            statusEl.innerText = "Download failed: check bot.py status or Drive public sharing.";
-          }
-        }
-      } finally {
-        activeDownloadController = null;
-        stopDownloadStayPopupLoop();
-        setCancelDownloadButtonVisible(false);
-        await refreshCurrentDownloadButtonState();
-      }
+      await executeSinglePortalDownload({
+        id: PLAYER.lecture.id,
+        title: PLAYER.lecture.title,
+        rawSource: PLAYER.lecture.source,
+        squadron: getCurrentPlayerSquadron()
+      });
     }
 
     (() => {
