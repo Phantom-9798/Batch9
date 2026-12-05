@@ -2,6 +2,28 @@
 (() => {
   'use strict';
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  function isPlayerPageWithoutStars() {
+    try {
+      const path = String(window.location.pathname || '').toLowerCase();
+      const href = String(window.location.href || '').toLowerCase();
+      const fileName = path.split('/').pop() || '';
+      return (
+        fileName === 'player.html' ||
+        fileName === 'downloaded-player.html' ||
+        fileName === 'downloaded_player.html' ||
+        fileName === 'downloadedplayer.html' ||
+        path.includes('/player.html') ||
+        path.includes('/downloadedplayer') ||
+        path.includes('/downloaded_player') ||
+        href.includes('downloaded-player') ||
+        href.includes('downloaded_player')
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function loadPhantomUIConfig() {
     try {
       const response = await fetch('data/phantom-ui-config.json', { cache: 'no-cache' });
@@ -16,6 +38,10 @@
     }
   }
   function mountGoldStars() {
+    if (isPlayerPageWithoutStars()) {
+      document.getElementById('tpStarfield')?.remove();
+      return;
+    }
     if (reduced || document.getElementById('tpStarfield')) return;
     const canvas = document.createElement('canvas');
     canvas.id = 'tpStarfield'; canvas.setAttribute('aria-hidden', 'true');
@@ -57,4 +83,3 @@
     document.addEventListener('keydown',e=>{if(e.key==='Tab')document.body.classList.add('tp-keyboard-nav')},{passive:true});
   },{once:true});
 })();
-
