@@ -3718,7 +3718,29 @@
         }
       }
     });
+<script>
+  (function () {
+    function clearPlayerPageStarsOnly() {
+      var selectors = [
+        "canvas#starBubbleCanvas",
+        "canvas[id*='star' i]",
+        "canvas[id*='bubble' i]",
+        "[class*='starfield' i]",
+        "[id*='starfield' i]"
+      ];
+      document.querySelectorAll(selectors.join(",")).forEach(function (el) {
+        el.style.display = "none";
+        el.remove();
+      });
+    }
 
-  </script>
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", clearPlayerPageStarsOnly);
+    } else {
+      clearPlayerPageStarsOnly();
+    }
+    window.addEventListener("load", clearPlayerPageStarsOnly);
+  })();
+</script>
 </body>
 </html>
