@@ -1702,8 +1702,10 @@
       const pendingState = getPendingConflictState(uid, activeToken);
 
       if (justClaimedSessionToken) {
-        if (data.activeSession === justClaimedSessionToken) {
+        if (!data.activeSession || data.activeSession === justClaimedSessionToken || data.activeSession === activeToken) {
           justClaimedSessionToken = "";
+          clearPendingConflictStorage();
+          hideClassroomConflictModal();
         } else {
           return true;
         }
@@ -1918,12 +1920,22 @@
       window.location.href = "batch-mode.html?batch=" + encodeURIComponent(batchId);
     }
 
-    window.logoutCadet = function() {
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+    window.logoutCadet = async function() {
+      const uidToClear = localStorage.getItem("phantom_uid") || localUid;
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+      }
       clearPendingConflictStorage();
-      localStorage.removeItem("phantom_session_token");
-      localStorage.removeItem("phantom_uid");
-      sessionStorage.clear();
+      try {
+        localStorage.removeItem("phantom_session_token");
+        localStorage.removeItem("phantom_uid");
+        sessionStorage.clear();
+      } catch (e) {}
+      if (uidToClear) {
+        try {
+          await updateDoc(doc(db, "cadets", uidToClear), { activeSession: "" });
+        } catch (e) {}
+      }
       window.location.href = "intro.html";
     };
   </script>
