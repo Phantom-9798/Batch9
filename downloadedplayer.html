@@ -842,6 +842,61 @@
     </p>
   </footer>
 
+  <!-- PERSISTENT SESSION & OTHER-DEVICE TAKEOVER LOGOUT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
+      authDomain: "team-phantom-enrollment.firebaseapp.com",
+      projectId: "team-phantom-enrollment",
+      storageBucket: "team-phantom-enrollment.firebasestorage.app",
+      messagingSenderId: "658049687096",
+      appId: "1:658049687096:web:8464788a43126a6bced0cd"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const localUid = localStorage.getItem("phantom_uid");
+    const localToken = localStorage.getItem("phantom_session_token");
+    let unsubscribeDlSession = null;
+    let isTakeoverLogoutTriggered = false;
+
+    function triggerOtherDeviceLogout() {
+      if (isTakeoverLogoutTriggered) return;
+      isTakeoverLogoutTriggered = true;
+      if (unsubscribeDlSession) {
+        try { unsubscribeDlSession(); } catch (e) {}
+      }
+      try {
+        localStorage.removeItem("phantom_session_token");
+        localStorage.removeItem("phantom_uid");
+        sessionStorage.clear();
+      } catch (e) {}
+      alert("Your device has been logged in into another device logging out");
+      window.location.href = "intro.html";
+    }
+
+    if (localUid && localToken) {
+      unsubscribeDlSession = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
+        if (!docSnap.exists()) {
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            window.location.href = "intro.html";
+          }
+          return;
+        }
+        const data = docSnap.data();
+        if (data && data.activeSession && localToken && data.activeSession !== localToken) {
+          triggerOtherDeviceLogout();
+        }
+      }, (err) => {
+        console.warn("Downloaded player session listener fallback:", err);
+      });
+    }
+  </script>
+
   <script>
     let isPlaying = false;
     let timerSync = null;
