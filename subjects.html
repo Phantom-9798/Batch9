@@ -4,7 +4,7 @@
   <!-- Removed unreliable client-side DevTools auto-logout trap. -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>☠️𝕋𝔼𝔸𝕄 ℙℍ𝔸ℕ𝕋𝕆𝕄☠️ | Tactical Curriculum & Modules</title>
+  <title>☠️𝕿𝔼𝔸𝕄 ℙℍ𝔸ℕ𝕋𝕆𝕄☠️ | Tactical Curriculum & Modules</title>
   <script src="https://cdn.tailwindcss.com"></script>
   
   <!-- Military & Serif Bold Fonts -->
@@ -493,25 +493,37 @@
     let unsubscribeSnapshot = null;
     let currentBatchParam = "cds-kilo";
     let currentModeParam = "live";
+    let isTakeoverLogoutTriggered = false;
+
+    function triggerOtherDeviceLogout() {
+      if (isTakeoverLogoutTriggered) return;
+      isTakeoverLogoutTriggered = true;
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      try {
+        localStorage.removeItem("phantom_session_token");
+        localStorage.removeItem("phantom_uid");
+        sessionStorage.clear();
+      } catch (e) {}
+      alert("Your device has been logged in into another device logging out");
+      window.location.href = "intro.html";
+    }
 
     function evaluateCadetAccess(data, localToken) {
       if (!data) {
-        window.location.href = "intro.html";
+        if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+          window.location.href = "intro.html";
+        }
+        return false;
+      }
+
+      if (data.activeSession && localToken && data.activeSession !== localToken) {
+        triggerOtherDeviceLogout();
         return false;
       }
 
       if (data.status !== "active") {
         if (unsubscribeSnapshot) unsubscribeSnapshot();
         alert("Notice: Cadet account is currently not active or pending verification.");
-        localStorage.removeItem("phantom_session_token");
-        localStorage.removeItem("phantom_uid");
-        window.location.href = "intro.html";
-        return false;
-      }
-
-      if (data.activeSession && localToken && data.activeSession !== localToken) {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
-        alert("SECURITY PROTOCOL: Active session detected on another terminal. Logging out.");
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
         window.location.href = "intro.html";
@@ -545,7 +557,9 @@
     } else {
       unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (!docSnap.exists()) {
-          window.location.href = "intro.html";
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            window.location.href = "intro.html";
+          }
           return;
         }
 
@@ -638,6 +652,7 @@
       if (unsubscribeSnapshot) unsubscribeSnapshot();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      sessionStorage.clear();
       window.location.href = "intro.html";
     };
   </script>
