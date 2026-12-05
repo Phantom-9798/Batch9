@@ -1,615 +1,441 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <!-- Removed unreliable client-side DevTools auto-logout trap. -->
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>☠️𝕿𝔼𝔸𝕄 ℙℍ𝔸ℕ𝕋𝕆𝕄☠️ | Cadet Access Gateway</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Chakra+Petch:wght@700;800&family=Orbitron:wght@700;800;900&family=Rajdhani:wght@700;800&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+  (() => {
+    // 1. Right Click Disable
+    document.addEventListener('contextmenu', e => e.preventDefault());
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import {  
-      getAuth,  
-      signInWithEmailAndPassword,  
-      createUserWithEmailAndPassword,  
-      signOut,
-      sendPasswordResetEmail  
-    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import {  
-      getFirestore,  
-      doc,  
-      setDoc,  
-      getDoc,  
-      updateDoc,
-      collection,
-      query,
-      where,
-      getDocs
-    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
-      authDomain: "team-phantom-enrollment.firebaseapp.com",
-      projectId: "team-phantom-enrollment",
-      storageBucket: "team-phantom-enrollment.firebasestorage.app",
-      messagingSenderId: "658049687096",
-      appId: "1:658049687096:web:8464788a43126a6bced0cd"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-
-    const MAX_LOGINS_PER_24H = 4;
-    const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
-
-    function getRecent24hTimestamps(rawList) {
-      const cutoff = Date.now() - WINDOW_24H_MS;
-      if (!Array.isArray(rawList)) return [];
-      return rawList
-        .map(t => Number(t))
-        .filter(t => Number.isFinite(t) && t > cutoff);
-    }
-
-    function showLoginLimitExceededNotice(statusAlert, submitBtn) {
-      const msg = "You have exceeded your 24-hour login limit of 4 logins for this account. Please try again after 24 hours.";
-      if (statusAlert) {
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-red-300">LOGIN LIMIT EXCEEDED:</span> ${msg}`;
-        statusAlert.classList.remove('hidden');
+    // 2. Keyboard Shortcuts Block (F12, Inspect, View Source)
+    document.addEventListener('keydown', e => {
+      if (
+        e.key === 'F12' ||
+        (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
+        (e.ctrlKey && ['U', 'S', 'P'].includes(e.key.toUpperCase()))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
       }
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerText = window.isRegisterMode ? "INITIALIZE SIGNUP" : "AUTHORIZE & LOGIN";
-      }
-    }
-
-    // Keep active session across page refresh until explicitly logged out or superseded by another device
-    (async function checkPersistentSession() {
-      try {
-        const savedUid = localStorage.getItem("phantom_uid");
-        const savedToken = localStorage.getItem("phantom_session_token");
-        if (!savedUid || !savedToken) return;
-
-        const snap = await getDoc(doc(db, "cadets", savedUid));
-        if (!snap.exists()) return;
-        const cadetData = snap.data();
-        if (cadetData.status === "active" && cadetData.activeSession && cadetData.activeSession === savedToken) {
-          window.location.replace("classroom.html");
-        }
-      } catch (e) {}
-    })();
-
-    window.authAction = async function(event) {
-      event.preventDefault();
-      if (!window.rulesAgreed) {
-        openRulesPosterModal();
-        return;
-      }
-
-      const email = document.getElementById('cadetEmail').value.trim();
-      const password = document.getElementById('cadetPassword').value.trim();
-      const statusAlert = document.getElementById('statusAlert');
-      const submitBtn = document.getElementById('submitBtn');
-
-      statusAlert.classList.add('hidden');
-      submitBtn.disabled = true;
-
-      try {
-        if (window.isRegisterMode) {
-          const name = document.getElementById('cadetName').value.trim();
-
-          if (!name) throw new Error("Please provide your full cadet name.");
-          if (!password || password.length < 6) throw new Error("Password must be at least 6 characters long.");
-
-          const q = query(collection(db, "cadets"), where("email", "==", email));
-          const querySnapshot = await getDocs(q);
-          if (!querySnapshot.empty) {
-            throw new Error("This email is already registered. Please proceed to login.");
-          }
-
-          const finalAllowed = ["free-batch"];
-          const accountStatus = "active";
-
-          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-          const cadetUid = userCredential.user.uid;
-
-          await setDoc(doc(db, "cadets", cadetUid), {
-            uid: cadetUid,
-            name: name,
-            email: email,
-            targetBatch: "Free Batch",
-            status: accountStatus,
-            allowedBatches: finalAllowed,
-            loginHistory24h: [],
-            createdAt: new Date().toISOString()
-          });
-
-          await establishSessionAndEnter(cadetUid, null, false);
-
-        } else {
-          const userCredential = await signInWithEmailAndPassword(auth, email, password);
-          const user = userCredential.user;
-
-          const cadetRef = doc(db, "cadets", user.uid);
-          const cadetDoc = await getDoc(cadetRef);
-
-          if (!cadetDoc.exists()) {
-            throw new Error("Cadet record not found in tactical database.");
-          }
-
-          const cadetData = cadetDoc.data();
-          if (cadetData.status !== "active") {
-            throw new Error("Your account is currently pending administrative activation.");
-          }
-
-          const recentLogins = getRecent24hTimestamps(cadetData.loginHistory24h);
-          if (recentLogins.length >= MAX_LOGINS_PER_24H) {
-            try { await signOut(auth); } catch (e) {}
-            showLoginLimitExceededNotice(statusAlert, submitBtn);
-            return;
-          }
-
-          const updatedLogins = [...recentLogins, Date.now()];
-          const savedUid = localStorage.getItem("phantom_uid");
-          const savedToken = localStorage.getItem("phantom_session_token");
-          const hasOtherDeviceActive = Boolean(
-            cadetData.activeSession && !(savedUid === user.uid && savedToken && cadetData.activeSession === savedToken)
-          );
-
-          await establishSessionAndEnter(user.uid, updatedLogins, hasOtherDeviceActive);
-        }
-      } catch (error) {
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-red-300">ACCESS DENIED:</span> ${error.message}`;
-        statusAlert.classList.remove('hidden');
-        submitBtn.disabled = false;
-        submitBtn.innerText = window.isRegisterMode ? "INITIALIZE SIGNUP" : "AUTHORIZE & LOGIN";
-      }
-    };
-
-    async function establishSessionAndEnter(uid, updatedLogins = null, hasOtherDeviceActive = false) {
-      const statusAlert = document.getElementById('statusAlert');
-      const submitBtn = document.getElementById('submitBtn');
-      try {
-        const cadetRef = doc(db, "cadets", uid);
-        const newSessionToken = "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
-
-        localStorage.setItem("phantom_session_token", newSessionToken);
-        localStorage.setItem("phantom_uid", uid);
-
-        if (hasOtherDeviceActive) {
-          // Do NOT overwrite activeSession yet; classroom.html will show the conflict popup first
-          sessionStorage.setItem("phantom_pending_conflict_uid", uid);
-          sessionStorage.setItem("phantom_pending_conflict_token", newSessionToken);
-          if (Array.isArray(updatedLogins)) {
-            sessionStorage.setItem("phantom_pending_conflict_logins", JSON.stringify(updatedLogins));
-          } else {
-            sessionStorage.removeItem("phantom_pending_conflict_logins");
-          }
-        } else {
-          sessionStorage.removeItem("phantom_pending_conflict_uid");
-          sessionStorage.removeItem("phantom_pending_conflict_token");
-          sessionStorage.removeItem("phantom_pending_conflict_logins");
-
-          const payload = {
-            activeSession: newSessionToken,
-            lastLoginAt: new Date().toISOString()
-          };
-          if (Array.isArray(updatedLogins)) {
-            payload.loginHistory24h = updatedLogins;
-          }
-          await updateDoc(cadetRef, payload);
-        }
-
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 block text-center font-orbitron font-black tracking-wider shadow-lg";
-        statusAlert.innerText = "ACCESS GRANTED. INITIALIZING DASHBOARD...";
-        statusAlert.classList.remove('hidden');
-
-        setTimeout(() => {
-          window.location.href = "classroom.html";
-        }, 700);
-
-      } catch (err) {
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-red-300">ERROR:</span> ${err.message}`;
-        statusAlert.classList.remove('hidden');
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerText = window.isRegisterMode ? "INITIALIZE SIGNUP" : "AUTHORIZE & LOGIN";
-        }
-      }
-    }
-
-    window.forgotPasswordAction = async function() {
-      const email = document.getElementById('cadetEmail').value.trim();
-      const statusAlert = document.getElementById('statusAlert');
-      
-      if (!email) {
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-amber-950/90 border border-amber-500/80 text-amber-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-amber-300">NOTICE:</span> Please enter your registered Email Address above first, then click Forgot Password.`;
-        statusAlert.classList.remove('hidden');
-        return;
-      }
-
-      try {
-        await sendPasswordResetEmail(auth, email);
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<b>Password Reset Dispatched:</b> A reset link has been sent to <b>${email}</b>. Check your inbox.`;
-        statusAlert.classList.remove('hidden');
-      } catch (error) {
-        statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-red-300">ERROR:</span> ${error.message}`;
-        statusAlert.classList.remove('hidden');
-      }
-    };
-  </script>
-
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Rajdhani', sans-serif;
-      font-weight: 700;
-    }
-
-    html, body {
-      background-color: #020617 !important;
-      background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
-      color: #ffffff !important;
-      height: 100vh;
-      max-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      overflow: hidden;
-      position: relative;
-      -webkit-user-select: none;
-      user-select: none;
-      width: 100%;
-    }
-
-    #starBubbleCanvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    .font-stencil { font-family: 'Black Ops One', cursive; }
-    .font-orbitron { font-family: 'Orbitron', sans-serif; font-weight: 900; }
-    .font-chakra { font-family: 'Chakra Petch', sans-serif; font-weight: 800; }
-    .font-body { font-family: 'Inter', sans-serif; font-weight: 700; }
-    .font-serif-bold { font-family: Georgia, Cambria, "Times New Roman", Times, serif; font-weight: 700; }
-
-    .hud-grid {
-      background-image: 
-        linear-gradient(rgba(255, 215, 0, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 215, 0, 0.05) 1px, transparent 1px);
-      background-size: 40px 40px;
-    }
-
-    .armor-card {
-      background: rgba(6, 12, 30, 0.96);
-      border: 2px solid rgba(255, 215, 0, 0.7);
-      box-shadow: 0 0 50px rgba(255, 215, 0, 0.2), inset 0 0 20px rgba(255, 215, 0, 0.1);
-      position: relative;
-      z-index: 10;
-      width: 100%;
-    }
-
-    .phantom-btn {
-      transition: all 0.3s ease-in-out;
-      position: relative;
-    }
-    .phantom-btn:hover {
-      background-color: #0ea5e9 !important;
-      color: #ffffff !important;
-      border-color: #38bdf8 !important;
-      box-shadow: 0 0 25px #0ea5e9, 0 0 50px #38bdf8, inset 0 0 15px rgba(255, 255, 255, 0.5);
-      transform: translateY(-2px);
-    }
-    .phantom-btn:active {
-      transform: scale(0.96);
-    }
-
-    #rulesPosterOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 999999;
-      background: rgba(2, 6, 23, 0.94);
-      backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    #rulesPosterOverlay.hidden {
-      display: none !important;
-    }
-    .rules-poster-card {
-      width: 100%;
-      max-width: 680px;
-      max-height: 90vh;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: linear-gradient(160deg, #071126 0%, #030712 100%);
-      border: 2.5px solid rgba(255, 215, 0, 0.9);
-      box-shadow: 0 0 65px rgba(255, 215, 0, 0.32), inset 0 0 28px rgba(14, 165, 233, 0.14);
-      border-radius: 20px;
-      padding: 24px 26px;
-      position: relative;
-      margin: auto;
-    }
-    .rules-list-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1.5px solid rgba(255, 215, 0, 0.32);
-      border-radius: 13px;
-      padding: 13px 15px;
-      font-size: 16.5px;
-      line-height: 1.5;
-      color: #f8fafc;
-    }
-    .rules-num-badge {
-      flex-shrink: 0;
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #f59e0b, #eab308);
-      color: #020617;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
-      font-weight: 900;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 2px;
-    }
-    @media (max-width: 640px) {
-      .rules-poster-card {
-        padding: 20px 16px;
-        max-height: 88vh;
-        border-radius: 16px;
-      }
-      .rules-list-item {
-        font-size: 15.5px;
-        padding: 12px 13px;
-        gap: 11px;
-      }
-      .rules-num-badge {
-        width: 26px;
-        height: 26px;
-        font-size: 12px;
-      }
-    }
-
-    header, main, footer {
-      position: relative;
-      z-index: 10;
-      width: 100%;
-    }
-  </style>
-<link rel="stylesheet" href="assets/css/phantom-pro.css">
-</head>
-
-<body class="hud-grid text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden">
-
-  <!-- RULES POSTER POPUP -->
-  <div id="rulesPosterOverlay" role="dialog" aria-modal="true" aria-labelledby="rulesPosterHeading">
-    <div class="rules-poster-card">
-      <div class="text-center mb-4">
-        <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 font-orbitron text-xs sm:text-sm tracking-widest uppercase mb-2">
-          TEAM PHANTOM DIRECTIVE
-        </div>
-        <h2 id="rulesPosterHeading" class="font-stencil text-3xl sm:text-4xl md:text-5xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-300 to-cyan-300 uppercase">
-          RULES
-        </h2>
-        <p class="text-sm sm:text-base text-neutral-200 font-body mt-1.5">
-          Read all 5 operational rules carefully before entering Website.
-        </p>
-      </div>
-
-      <div class="space-y-3 mb-5 font-body">
-        <div class="rules-list-item">
-          <span class="rules-num-badge">1</span>
-          <span>A maximum of <b>4 logins</b> is allowed per account within a <b>24-hour</b> window.</span>
-        </div>
-        <div class="rules-list-item">
-          <span class="rules-num-badge">2</span>
-          <span>Sharing your account or login credentials with others can result in your <b>ID being blocked</b>.</span>
-        </div>
-        <div class="rules-list-item">
-          <span class="rules-num-badge">3</span>
-          <span>Screen recording, unauthorized downloading, or bypassing portal security is strictly prohibited.</span>
-        </div>
-        <div class="rules-list-item">
-          <span class="rules-num-badge">4</span>
-          <span>All lecture videos, notes, and test materials are exclusively for enrolled Team Phantom cadets.</span>
-        </div>
-        <div class="rules-list-item">
-          <span class="rules-num-badge">5</span>
-          <span>Any suspicious activity or policy violation may lead to immediate session termination and account suspension.</span>
-        </div>
-      </div>
-
-      <button type="button" id="agreeRulesBtn" onclick="acceptRulesPoster()" class="w-full py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-black tracking-wider uppercase text-sm sm:text-base shadow-[0_0_25px_rgba(255,215,0,0.45)] transition cursor-pointer phantom-btn">
-        I AGREE
-      </button>
-    </div>
-  </div>
-
-  <!-- TOP MILITARY BRANDING HEADER -->
-  <header class="w-full pt-4 pb-3 px-4 shrink-0">
-    <div class="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-4 md:gap-6">
-      <div class="relative w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-black/90 border-2 border-amber-400 p-1 shadow-[0_0_30px_rgba(255,215,0,0.4)] shrink-0 flex items-center justify-center">
-        <img src="logo.jpeg" alt="Team Phantom Logo" class="w-full h-full object-cover rounded-xl" onerror="this.src='https://via.placeholder.com/150/020617/ffd700?text=PHANTOM';">
-        <div class="absolute -bottom-2 bg-amber-400 text-black font-orbitron font-black text-[8px] px-1.5 py-0.2 rounded tracking-widest uppercase shadow">
-          ARMED FORCES
-        </div>
-      </div>
-
-      <div class="text-center md:text-left">
-        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/70 text-amber-300 text-[10px] font-orbitron font-extrabold tracking-widest uppercase mb-1 shadow">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          ARMY &bull; NAVY &bull; AIR FORCE
-        </div>
-        <h1 class="font-stencil text-3xl sm:text-4xl md:text-5xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 drop-shadow-[0_2px_20px_rgba(56,189,248,0.5)] tp-brand-wordmark">
-          TEAM PHANTOM
-        </h1>
-        <div class="tp-service-markers" aria-label="Army Air Force Navy"><span><b>✦</b> LAND</span><span><b>✈</b> AIR</span><span><b>⚓</b> SEA</span></div>
-        <p class="font-serif-bold text-xs sm:text-sm uppercase tracking-widest text-amber-300 mt-0.5 flex items-center justify-center md:justify-start gap-1.5 drop-shadow">
-          <span class="text-amber-400">&#9733;</span> OFFICIAL CADET HEADQUARTERS <span class="text-amber-400">&#9733;</span>
-        </p>
-      </div>
-    </div>
-  </header>
-
-  <!-- AUTHENTICATION CONSOLE -->
-  <main class="flex-grow flex items-center justify-center px-4 py-2 w-full overflow-hidden">
-    <div class="w-full max-w-md">
-      <div class="armor-card rounded-2xl p-5 sm:p-6 backdrop-blur-xl relative overflow-hidden">
-        <div class="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-amber-400"></div>
-        <div class="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-amber-400"></div>
-        <div class="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-amber-400"></div>
-        <div class="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-amber-400"></div>
-
-        <div class="grid grid-cols-2 gap-2 p-1 bg-black/90 rounded-xl border border-amber-500/40 mb-4 font-orbitron text-xs">
-          <button type="button" id="tabLogin" onclick="switchMode('login')" class="py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-black tracking-wider transition shadow-lg cursor-pointer phantom-btn">
-            CADET LOGIN
-          </button>
-          <button type="button" id="tabRegister" onclick="switchMode('register')" class="py-2.5 rounded-lg text-neutral-300 hover:text-white font-extrabold tracking-wider transition cursor-pointer phantom-btn">
-            NEW SIGNUP
-          </button>
-        </div>
-
-        <form id="authForm" onsubmit="window.authAction(event)" class="space-y-3 font-body">
-          <div id="nameField" class="hidden">
-            <label class="block text-[11px] uppercase tracking-wider text-amber-200 font-black mb-1 font-serif-bold">
-              Cadet Full Name
-            </label>
-            <input type="text" id="cadetName" placeholder="e.g. Vikram Sharma" class="w-full bg-neutral-900/95 border-2 border-amber-500/50 rounded-lg px-3 py-2 text-sm font-bold text-white placeholder-neutral-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/60 transition shadow-inner">
-          </div>
-
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-amber-200 font-black mb-1 font-serif-bold">
-              Registered Email Address
-            </label>
-            <input type="email" id="cadetEmail" required placeholder="cadet@example.com" class="w-full bg-neutral-900/95 border-2 border-amber-500/50 rounded-lg px-3 py-2 text-sm font-bold text-white placeholder-neutral-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/60 transition shadow-inner">
-          </div>
-
-          <div id="passwordSection">
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-[11px] uppercase tracking-wider text-amber-200 font-black font-serif-bold">
-                Password
-              </label>
-              <button type="button" id="forgotBtn" onclick="window.forgotPasswordAction()" class="text-[10px] font-orbitron font-black text-amber-400 hover:text-amber-300 tracking-wider uppercase focus:outline-none cursor-pointer transition">
-                FORGOT?
-              </button>
-            </div>
-            
-            <div class="relative">
-              <input type="password" id="cadetPassword" required placeholder="••••••••" class="w-full bg-neutral-900/95 border-2 border-amber-500/50 rounded-lg px-3 py-2 pr-10 text-sm font-bold text-white placeholder-neutral-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/60 transition shadow-inner">
-              <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3 flex items-center text-lg focus:outline-none cursor-pointer select-none" id="togglePasswordIcon" title="Show/Hide Password">
-                👁️
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" id="submitBtn" class="w-full py-3 mt-2 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-black tracking-wider uppercase text-xs shadow-[0_0_25px_rgba(255,215,0,0.4)] transition transform active:scale-[0.98] cursor-pointer phantom-btn">
-            AUTHORIZE & LOGIN
-          </button>
-        </form>
-
-        <div id="statusAlert" class="mt-3 p-2.5 rounded-lg text-xs hidden border font-bold"></div>
-      </div>
-    </div>
-  </main>
-
-  <footer class="bg-black/95 border-t border-amber-900/60 py-2.5 text-center text-[10px] font-rajdhani font-bold tracking-widest text-amber-300 shrink-0">
-    TEAM PHANTOM &bull; SECURE SINGLE-DEVICE PROTOCOL &bull; &copy; 2026
-  </footer>
-
-  <script>
-    window.rulesAgreed = false;
-
-    function openRulesPosterModal() {
-      window.rulesAgreed = false;
-      const overlay = document.getElementById("rulesPosterOverlay");
-      if (overlay) overlay.classList.remove("hidden");
-    }
-
-    function acceptRulesPoster() {
-      window.rulesAgreed = true;
-      const overlay = document.getElementById("rulesPosterOverlay");
-      if (overlay) overlay.classList.add("hidden");
-    }
-
-    openRulesPosterModal();
-    window.addEventListener("pageshow", () => {
-      openRulesPosterModal();
     });
 
-    window.isRegisterMode = false;
-
-    function switchMode(mode) {
-      const nameField = document.getElementById('nameField');
-      const forgotBtn = document.getElementById('forgotBtn');
-      const submitBtn = document.getElementById('submitBtn');
-      const tabLogin = document.getElementById('tabLogin');
-      const tabRegister = document.getElementById('tabRegister');
-      const statusAlert = document.getElementById('statusAlert');
-      
-      statusAlert.classList.add('hidden');
-
-      if (mode === 'register') {
-        window.isRegisterMode = true;
-        nameField.classList.remove('hidden');
-        if (forgotBtn) forgotBtn.classList.add('hidden');
-        submitBtn.innerText = "INITIALIZE SIGNUP";
-        
-        tabRegister.className = "py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-black tracking-wider transition shadow-lg cursor-pointer phantom-btn";
-        tabLogin.className = "py-2.5 rounded-lg text-neutral-300 hover:text-white font-extrabold tracking-wider transition cursor-pointer phantom-btn";
-      } else {
-        window.isRegisterMode = false;
-        nameField.classList.add('hidden');
-        if (forgotBtn) forgotBtn.classList.remove('hidden');
-        submitBtn.innerText = "AUTHORIZE & LOGIN";
-
-        tabLogin.className = "py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-black tracking-wider transition shadow-lg cursor-pointer phantom-btn";
-        tabRegister.className = "py-2.5 rounded-lg text-neutral-300 hover:text-white font-extrabold tracking-wider transition cursor-pointer phantom-btn";
+    // 3. DevTools Freezing Trap
+    setInterval(() => {
+      const start = performance.now();
+      debugger;
+      const end = performance.now();
+      if (end - start > 100) {
+        document.body.innerHTML = '<h2 style="color:red;text-align:center;margin-top:20%;">Security Alert: Developer Tools Detected. Access Denied.</h2>';
       }
-    }
+    }, 1000);
 
-    function togglePasswordVisibility() {
-      const passwordInput = document.getElementById('cadetPassword');
-      const iconBtn = document.getElementById('togglePasswordIcon');
-      
-      if (passwordInput.type === 'password') {
-        passwordInput.type = 'text';
-        iconBtn.innerText = '🙈';
-      } else {
-        passwordInput.type = 'password';
-        iconBtn.innerText = '👁️';
-      }
-    }
+    // 4. Console Auto Clear
+    setInterval(() => {
+      console.clear();
+    }, 1500);
+  })();
   </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TEAM PHANTOM | Royal Cinematic Intro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet">
 
-<script src="assets/js/phantom-ui.js" defer></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Rajdhani', sans-serif;
+        }
+
+        body {
+            background-color: #04070b;
+            background-image: radial-gradient(circle at center, #0a1628 0%, #04070b 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            -webkit-user-select: none;
+            user-select: none;
+            transition: opacity 0.8s ease-in-out;
+        }
+
+        /* Mixed Golden Stars & Bubbles Canvas Background */
+        #starBubbleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Real Theatre Stage Split Golden Curtains */
+        .curtain-left, .curtain-right {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, #996515 0%, #d4af37 20%, #ffd700 50%, #d4af37 80%, #996515 100%);
+            background-size: 80px 100%;
+            z-index: 100;
+            transition: transform 2.8s cubic-bezier(0.77, 0, 0.175, 1);
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 0, 0, 0.9);
+            border-bottom: 8px solid #5c4033;
+        }
+        .curtain-left { 
+            left: 0; 
+            transform-origin: left; 
+            border-right: 4px solid #4a3319; 
+        }
+        .curtain-right { 
+            right: 0; 
+            transform-origin: right; 
+            border-left: 4px solid #4a3319; 
+        }
+        
+        body.open-curtains .curtain-left { transform: translateX(-100%); }
+        body.open-curtains .curtain-right { transform: translateX(100%); }
+
+        .intro-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Rocket & Logo Animation Wrapper */
+        .rocket-logo-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 25px;
+            height: 90px;
+            width: 100%;
+        }
+
+        .logo-box-container {
+            position: absolute;
+            opacity: 0;
+            transform: scale(0.2);
+            animation: dropLogoCenter 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            animation-delay: 3.2s;
+        }
+
+        .intro-logo {
+            width: 70px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 14px;
+            border: 2px solid #ffd700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.7);
+        }
+
+        /* Slow & Smooth Rocket Flight */
+        .rocket-ship {
+            position: absolute;
+            font-size: 34px;
+            transform: rotate(45deg);
+            z-index: 20;
+            animation: flyRocketVerySlow 5.0s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            animation-delay: 0.8s;
+        }
+
+        @keyframes flyRocketVerySlow {
+            0% {
+                left: -180px;
+                top: 25px;
+                opacity: 0;
+                transform: scale(0.6) rotate(55deg);
+            }
+            20% {
+                opacity: 1;
+                transform: scale(1.1) rotate(45deg);
+            }
+            50% {
+                left: calc(50% - 15px);
+                top: -5px;
+                transform: scale(1.2) rotate(40deg);
+            }
+            80% {
+                opacity: 1;
+            }
+            100% {
+                left: 110vw;
+                top: -60px;
+                opacity: 0;
+                transform: scale(0.8) rotate(30deg);
+            }
+        }
+
+        @keyframes dropLogoCenter {
+            0% { opacity: 0; transform: scale(0.3) translateY(-30px); }
+            70% { opacity: 1; transform: scale(1.1) translateY(5px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Falling Multi-colored Letters */
+        .title-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .word-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .letter-box {
+            width: 46px;
+            height: 56px;
+            background: rgba(10, 18, 30, 0.95);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Black Ops One', cursive;
+            font-size: 26px;
+            opacity: 0;
+            transform: translateY(-350px) rotate(-20deg);
+            animation: dropBounce 0.8s cubic-bezier(0.25, 1, 0.5, 1.25) forwards;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
+        }
+
+        .letter-box:nth-child(1)  { animation-delay: 4.2s; color: #ff3366; border: 2px solid #ff3366; text-shadow: 0 0 12px #ff3366; }
+        .letter-box:nth-child(2)  { animation-delay: 4.3s; color: #33ccff; border: 2px solid #33ccff; text-shadow: 0 0 12px #33ccff; }
+        .letter-box:nth-child(3)  { animation-delay: 4.4s; color: #ffd700; border: 2px solid #ffd700; text-shadow: 0 0 12px #ffd700; }
+        .letter-box:nth-child(4)  { animation-delay: 4.5s; color: #33ff99; border: 2px solid #33ff99; text-shadow: 0 0 12px #33ff99; }
+        .letter-box:nth-child(5)  { animation-delay: 4.65s; color: #ff66ff; border: 2px solid #ff66ff; text-shadow: 0 0 12px #ff66ff; }
+        .letter-box:nth-child(6)  { animation-delay: 4.75s; color: #00ffff; border: 2px solid #00ffff; text-shadow: 0 0 12px #00ffff; }
+        .letter-box:nth-child(7)  { animation-delay: 4.85s; color: #ff9933; border: 2px solid #ff9933; text-shadow: 0 0 12px #ff9933; }
+        .letter-box:nth-child(8)  { animation-delay: 4.95s; color: #9933ff; border: 2px solid #9933ff; text-shadow: 0 0 12px #9933ff; }
+        .letter-box:nth-child(9)  { animation-delay: 5.05s; color: #ffff33; border: 2px solid #ffff33; text-shadow: 0 0 12px #ffff33; }
+        .letter-box:nth-child(10) { animation-delay: 5.15s; color: #33ff33; border: 2px solid #33ff33; text-shadow: 0 0 12px #33ff33; }
+        .letter-box:nth-child(11) { animation-delay: 5.25s; color: #ff3333; border: 2px solid #ff3333; text-shadow: 0 0 12px #ff3333; }
+
+        @keyframes dropBounce {
+            0% { transform: translateY(-350px) rotate(-25deg); opacity: 0; }
+            60% { transform: translateY(15px) rotate(6deg); opacity: 1; }
+            80% { transform: translateY(-8px) rotate(-3deg); }
+            100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+        }
+
+        .subtitle {
+            font-family: 'Black Ops One', cursive;
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: #ffd700;
+            text-shadow: 0 0 18px rgba(255, 215, 0, 0.8), 0 0 5px rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            transform: translateX(-150px);
+            animation: swipeInRight 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            animation-delay: 6.0s;
+            margin-bottom: 15px;
+        }
+
+        @keyframes swipeInRight {
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .secure-loader-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            animation: fadeInSecure 0.6s ease forwards;
+            animation-delay: 6.6s;
+            width: 280px;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 7px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(0, 242, 254, 0.5);
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: 0 0 12px rgba(0, 242, 254, 0.3);
+            margin-bottom: 8px;
+        }
+
+        .progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #00f2fe, #4facfe);
+            box-shadow: 0 0 15px #00f2fe;
+            animation: fillProgress 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            animation-delay: 6.8s;
+        }
+
+        @keyframes fillProgress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+
+        .secure-status-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            color: #00f2fe;
+            text-shadow: 0 0 12px rgba(0, 242, 254, 0.7);
+        }
+
+        @keyframes fadeInSecure {
+            to { opacity: 1; }
+        }
+
+        .footer-tag {
+            position: absolute;
+            bottom: 25px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            color: #4b5563;
+            letter-spacing: 2px;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body id="introBody">
+
+    <!-- Background Canvas for Mixed Golden Stars & Bubbles Animation -->
+    <canvas id="starBubbleCanvas"></canvas>
+
+    <div class="curtain-left" id="curtainLeft"></div>
+    <div class="curtain-right" id="curtainRight"></div>
+
+    <div class="intro-container">
+        <div class="rocket-logo-wrapper">
+            <div class="rocket-ship">🚀</div>
+            <div class="logo-box-container">
+                <img src="logo.jpeg" alt="Logo" class="intro-logo">
+            </div>
+        </div>
+
+        <div class="title-wrapper">
+            <div class="word-group">
+                <div class="letter-box">T</div>
+                <div class="letter-box">E</div>
+                <div class="letter-box">A</div>
+                <div class="letter-box">M</div>
+            </div>
+            <div style="width: 14px;"></div>
+            <div class="word-group">
+                <div class="letter-box">P</div>
+                <div class="letter-box">H</div>
+                <div class="letter-box">A</div>
+                <div class="letter-box">N</div>
+                <div class="letter-box">T</div>
+                <div class="letter-box">O</div>
+                <div class="letter-box">M</div>
+            </div>
+        </div>
+
+        <div class="subtitle">⚡ ALWAYS WITH YOU WITH FULL SUPPORT ⚡</div>
+
+        <div class="secure-loader-wrapper">
+            <div class="progress-bar-container">
+                <div class="progress-bar-fill"></div>
+            </div>
+            <div class="secure-status-text">INITIALIZING SECURE ACCESS</div>
+        </div>
+    </div>
+
+    <div class="footer-tag">
+        &copy; 2026 TEAM PHANTOM &bull; SECURE TERMINAL
+    </div>
+
+    <script>
+        // Mixed Falling Golden Stars & Transparent Bubbles Canvas Particle Engine
+        const canvas = document.getElementById("starBubbleCanvas");
+        const ctx = canvas.getContext("2d");
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        const particles = [];
+        for (let i = 0; i < 90; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 3 + 1,
+                speedY: Math.random() * 0.5 + 0.25,
+                speedX: (Math.random() - 0.5) * 0.25,
+                opacity: Math.random() * 0.8 + 0.2,
+                isBubble: Math.random() > 0.5
+            });
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                if (p.y > canvas.height) {
+                    p.y = -10;
+                    p.x = Math.random() * canvas.width;
+                }
+                ctx.beginPath();
+                if (p.isBubble) {
+                    ctx.arc(p.x, p.y, p.radius * 1.3, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(14, 165, 233, ${p.opacity * 0.5})`;
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+                } else {
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 215, 0, ${p.opacity})`;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = '#ffd700';
+                    ctx.fill();
+                }
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.body.classList.add('open-curtains');
+            }, 500);
+        });
+
+        // Intro complete hone ke baad check karega ki user logged-in hai ya nahi
+        setTimeout(() => {
+            document.getElementById('introBody').style.opacity = '0';
+            setTimeout(() => {
+                const sessionToken = localStorage.getItem("phantom_session_token");
+                const cadetUid = localStorage.getItem("phantom_uid");
+
+                if (sessionToken && cadetUid) {
+                    // Agar pehle se logged in hai -> Seedha classroom.html par jao
+                    window.location.href = 'classroom.html';
+                } else {
+                    // Agar logged in nahi hai -> login.html par jao (apne login page ka naam login.html rakh lena)
+                    window.location.href = 'login.html';
+                }
+            }, 800);
+        }, 10200);
+    </script>
 </body>
 </html>
