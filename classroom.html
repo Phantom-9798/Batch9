@@ -28,7 +28,6 @@
       font-weight: 700;
     }
 
-    /* Force Full Solid Deep Navy Blue Background */
     html, body {
       background-color: #020617 !important;
       background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
@@ -89,7 +88,6 @@
     }
     .phantom-btn:active { transform: scale(0.96); }
 
-    /* Compact Square Subject Tiles */
     .subject-square-tile {
       aspect-ratio: 1 / 1;
       display: flex;
@@ -112,7 +110,6 @@
       transform: translateY(-3px);
     }
 
-    /* Long Rectangular Lecture Rows */
     .lecture-rect-row {
       display: flex;
       flex-direction: row;
@@ -224,7 +221,8 @@
     }
 
     function triggerLogoutWithWarning(errorMessage) {
-      localStorage.clear();
+      localStorage.removeItem("phantom_session_token");
+      localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
       document.body.innerHTML = `
         <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; color: #ef4444; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 999999; font-family: Arial, sans-serif; text-align: center; padding: 20px;">
@@ -236,7 +234,7 @@
         </div>
       `;
       setTimeout(function() {
-          window.location.href = "login.html";
+          window.location.href = "intro.html";
       }, 2500);
     }
 
@@ -248,6 +246,29 @@
 </head>
 
 <body class="text-neutral-100 min-h-screen flex flex-col justify-between w-full">
+
+  <!-- ACTIVE SESSION DETECTED POPUP (CANCEL / CONTINUE HERE) -->
+  <div id="classroomSessionConflictModal" class="fixed inset-0 bg-black/85 z-[9999999] hidden backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="classroomSessionConflictTitle">
+    <div class="armor-panel rounded-2xl max-w-md w-full p-6 text-center space-y-4 border-2 border-amber-400">
+      <div class="w-12 h-12 mx-auto rounded-full bg-amber-400/15 border border-amber-400 flex items-center justify-center text-2xl">
+        ⚠️
+      </div>
+      <h2 id="classroomSessionConflictTitle" class="font-orbitron text-base sm:text-lg text-amber-300 uppercase tracking-wider">
+        Active Session Detected in Another Device
+      </h2>
+      <p class="text-xs sm:text-sm text-neutral-300 font-body leading-relaxed">
+        An active session is detected on another device. Tap <b>Continue Here</b> to switch this device and log out the other device, or <b>Cancel</b> to keep the other device active.
+      </p>
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button type="button" onclick="window.handleSessionConflictCancel()" class="py-3 px-3 rounded-xl bg-neutral-900 border border-neutral-600 text-neutral-200 font-orbitron font-extrabold text-xs uppercase tracking-wider cursor-pointer phantom-btn">
+          Cancel
+        </button>
+        <button type="button" onclick="window.handleSessionConflictContinueHere()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-black text-xs uppercase tracking-wider cursor-pointer phantom-btn">
+          Continue Here
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- SIDEBAR NAVIGATION DRAWER -->
   <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden backdrop-blur-sm transition-opacity"></div>
@@ -405,7 +426,8 @@
       <div id="authStatusAlert" class="mt-4 hidden p-3 rounded-xl text-xs font-orbitron text-center font-bold"></div>
     </div>
   </div>
-<!-- TOP HEADER (Full Width Layout) -->
+
+  <!-- TOP HEADER -->
   <header class="w-full pt-6 pb-4 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-30">
     <div class="w-full flex items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -431,15 +453,10 @@
 
   <div id="telegramNotificationContainer" class="w-full px-6 mt-6 hidden"></div>
 
-  <!-- MAIN CONTAINER (100% Full Width Screen Fit) -->
+  <!-- MAIN CONTAINER -->
   <main class="w-full px-6 py-8 flex-grow page-transition">
-    
     <div id="batchModeMainView">
-
-      <!-- FREE TACTICAL VAULT SECTION -->
       <div class="w-full mb-12">
-        
-        <!-- View 1: Exam Tabs & Tiles -->
         <div id="freeExamDashboardView">
           <div class="flex flex-wrap items-center justify-center sm:justify-start gap-4 mb-8">
             <button onclick="window.switchFreeExamTab('CDS')" id="free-tab-CDS" class="px-8 py-4 sm:px-12 sm:py-4 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white font-orbitron font-extrabold text-sm sm:text-base uppercase tracking-wider transition cursor-pointer phantom-btn">
@@ -459,7 +476,6 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full" id="freeExamTilesContainer"></div>
         </div>
 
-        <!-- View 2: Live Mode Only -->
         <div id="freeModeSelectionView" class="hidden">
           <button onclick="window.backToFreeDashboard()" class="mb-6 px-4 py-2 rounded-lg bg-neutral-900 border border-neutral-700 hover:border-amber-400 text-amber-400 font-orbitron text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-2 phantom-btn">
             &larr; BACK TO FREE VAULT
@@ -485,7 +501,6 @@
           </div>
         </div>
 
-        <!-- View 3: Subjects Grid (Compact Square Tiles) -->
         <div id="freeSubjectsGridView" class="hidden">
           <button onclick="window.backToFreeModeSelection()" class="mb-6 px-4 py-2 rounded-lg bg-neutral-900 border border-neutral-700 hover:border-amber-400 text-amber-400 font-orbitron text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-2 phantom-btn">
             &larr; BACK TO MODE SELECTION
@@ -502,11 +517,9 @@
             </div>
           </div>
 
-          <!-- Compact Square Subject Grid (Expanded Columns for Full Width) -->
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4 w-full" id="freeSubjectsContainer"></div>
         </div>
 
-        <!-- View 4: Free Lectures View (Long Rectangular Row Layout) -->
         <div id="freeLecturesView" class="hidden">
           <button onclick="window.backToFreeSubjectsGrid()" class="mb-6 px-4 py-2 rounded-lg bg-neutral-900 border border-neutral-700 hover:border-amber-400 text-amber-400 font-orbitron text-xs uppercase tracking-wider transition cursor-pointer flex items-center gap-2 phantom-btn">
             &larr; BACK TO SUBJECTS
@@ -523,10 +536,8 @@
             </div>
           </div>
 
-          <!-- Long Rectangular Rows Container (Full Width) -->
           <div class="space-y-3.5 w-full" id="freeLecturesListContainer"></div>
         </div>
-
       </div>
 
       <!-- PAID AUTHORIZED SQUADRONS SECTION -->
@@ -624,7 +635,6 @@
           </div>
         </div>
       </div>
-
     </div>
 
     <!-- TEST SERIES VIEW -->
@@ -739,7 +749,6 @@
         <div id="mockItemsContainer" class="space-y-4 w-full"></div>
       </div>
     </div>
-
   </main>
 
   <footer class="w-full bg-black/95 border-t border-amber-500/20 py-3.5 px-4 text-center">
@@ -783,7 +792,54 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    let unsubscribeSnapshot = null;
+    const localUid = localStorage.getItem("phantom_uid");
+    let localToken = localStorage.getItem("phantom_session_token");
+    let conflictPromptVisible = false;
+    let ignoredRemoteSessionToken = null;
 
+    function showClassroomConflictModal() {
+      if (conflictPromptVisible) return;
+      conflictPromptVisible = true;
+      const modal = document.getElementById("classroomSessionConflictModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function hideClassroomConflictModal() {
+      conflictPromptVisible = false;
+      const modal = document.getElementById("classroomSessionConflictModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    window.handleSessionConflictCancel = function() {
+      hideClassroomConflictModal();
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      localStorage.removeItem("phantom_session_token");
+      localStorage.removeItem("phantom_uid");
+      sessionStorage.clear();
+      window.location.href = "intro.html";
+    };
+
+    window.handleSessionConflictContinueHere = async function() {
+      if (!localUid) {
+        window.handleSessionConflictCancel();
+        return;
+      }
+      const nextToken = "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
+      localStorage.setItem("phantom_session_token", nextToken);
+      localToken = nextToken;
+      ignoredRemoteSessionToken = null;
+      hideClassroomConflictModal();
+
+      try {
+        await updateDoc(doc(db, "cadets", localUid), {
+          activeSession: nextToken,
+          lastLoginAt: new Date().toISOString()
+        });
+      } catch (e) {
+        console.error("Failed to take over session:", e);
+      }
+    };
 
     const FOCUS_TIMER_KEY = "phantom_daily_seconds";
     let phantomSessionSeconds = 0;
@@ -822,9 +878,6 @@
     let selectedFreeBatch = "";
     let selectedFreeMode = "live";
 
-    // Legacy canvas particle loop removed; shared CSS tactical background is used instead.
-
-    // Dedicated NDA subjects list (completely separate from CDS)
     const ndaSubjectsList = [
       { name: "English breakfast", desc: "Daily quick vocabulary & grammar boost.", image: "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=400&q=80" },
       { name: "English vocabulary", desc: "Synonyms, Antonyms & Idioms.", image: "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&w=400&q=80" },
@@ -908,7 +961,6 @@
       ]
     };
 
-    // Separate Free Vault tabs: CDS, AFCAT, CAPF, and NDA
     const freeVaultData = {
       "CDS": [
         { title: "CDS MATHEMATICS", desc: "Specialist Arithmetic & Advanced Foundation Modules.", image: "math-ima.jpeg", batchId: "cds-math" },
@@ -1203,22 +1255,13 @@
         return;
       }
 
-      const msg = `🛡️ *PAID AUTHORIZATION PROOF* 🛡️
-
-` +
-                  `• *Cadet Name:* ${name}
-` +
-                  `• *Payment Name:* ${paymentName}
-` +
-                  `• *Email:* ${email}
-` +
-                  `• *Selected Batches:* ${chosenBatches.join(", ")}
-` +
-                  `• *Payment Date:* ${paymentDate}
-` +
-                  `• *UTR Number:* ${utr}
-
-` +
+      const msg = `🛡️ *PAID AUTHORIZATION PROOF* 🛡️\n\n` +
+                  `• *Cadet Name:* ${name}\n` +
+                  `• *Payment Name:* ${paymentName}\n` +
+                  `• *Email:* ${email}\n` +
+                  `• *Selected Batches:* ${chosenBatches.join(", ")}\n` +
+                  `• *Payment Date:* ${paymentDate}\n` +
+                  `• *UTR Number:* ${utr}\n\n` +
                   `_Attached: Payment Screenshot_`;
 
       const tgUrl = `https://t.me/Teamphantom97_bot?text=${encodeURIComponent(msg)}`;
@@ -1416,19 +1459,21 @@
       }
     }
 
-    function applyDashboardCadetState(data, localUid, localToken) {
+    function applyDashboardCadetState(data, uid, token) {
       if (!data) {
         window.location.href = "intro.html";
         return false;
       }
-      if (data.activeSession && localToken && data.activeSession !== localToken) {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
-        alert("SECURITY PROTOCOL: Active session detected on another terminal. Logging out.");
-        localStorage.removeItem("phantom_session_token");
-        localStorage.removeItem("phantom_uid");
-        window.location.href = "intro.html";
+
+      if (data.activeSession && token && data.activeSession !== token) {
+        if (ignoredRemoteSessionToken !== data.activeSession) {
+          showClassroomConflictModal();
+        }
         return false;
       }
+
+      ignoredRemoteSessionToken = null;
+      hideClassroomConflictModal();
 
       cachedCadetData = data;
       const modal = document.getElementById("paidAuthModal");
@@ -1443,7 +1488,6 @@
       const allowed = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      // Strict combo check: only true when "combo" is explicitly present in allowedBatches
       const isCombo = allowed.includes("combo");
       const batchesList = ["cds-math", "cds-kilo", "nda", "afcat", "capf"];
       let hasPaidAccessAny = isCombo || batchesList.some(b => allowed.includes(b));
@@ -1470,13 +1514,9 @@
       }
 
       const clickedGroups = Array.isArray(data.clickedGroups) ? data.clickedGroups : [];
-      renderTelegramNotification(allowed, isCombo, localUid, clickedGroups);
+      renderTelegramNotification(allowed, isCombo, uid, clickedGroups);
       return true;
     }
-
-    let unsubscribeSnapshot = null;
-    const localUid = localStorage.getItem("phantom_uid");
-    const localToken = localStorage.getItem("phantom_session_token");
 
     if (!localUid || !localToken) {
       window.location.href = "intro.html";
