@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
-  <script>
+ <script>
     (() => {
       let securityTriggered = false;
       window.__phantomAllowNavigation = false;
@@ -98,14 +98,6 @@
         },
         true
       );
-
-      window.addEventListener("beforeunload", function (e) {
-        if (!window.__phantomAllowNavigation) {
-          e.preventDefault();
-          e.returnValue = "";
-          return "";
-        }
-      });
 
       document.addEventListener("contextmenu", (event) => event.preventDefault());
 
