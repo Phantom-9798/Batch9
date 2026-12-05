@@ -1227,7 +1227,11 @@
     }
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
 
-    .nexashield-box { position: relative; }
+    .nexashield-box { position: relative; overflow: hidden; }
+    .nexashield-box > #archiveIframe {
+      transform: scale(1.06);
+      transform-origin: center center;
+    }
     .nexashield-title-lock {
       position: absolute;
       top: 0;
@@ -1249,31 +1253,6 @@
       width: 82% !important;
       max-width: calc(100vw - 72px) !important;
       height: 96px !important;
-    }
-    .nexashield-native-fs-lock {
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 54px;
-      height: 54px;
-      z-index: 2147483647;
-      background: transparent;
-      pointer-events: auto !important;
-      cursor: not-allowed;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      touch-action: none;
-    }
-    .nexashield-box:fullscreen .nexashield-native-fs-lock,
-    .nexashield-box:-webkit-full-screen .nexashield-native-fs-lock,
-    .nexashield-box:-ms-fullscreen .nexashield-native-fs-lock {
-      position: fixed !important;
-      bottom: 0 !important;
-      right: 0 !important;
-      width: 64px !important;
-      height: 64px !important;
-      z-index: 2147483647 !important;
     }
     .nexashield-fs-icon {
       position: absolute;
@@ -1557,6 +1536,26 @@
 
   <!-- INTEGRATED PLAYER LOGIC -->
   <script>
+    (function () {
+      window.open = function () { return null; };
+      document.addEventListener("click", function (e) {
+        var anchor = e.target && e.target.closest ? e.target.closest("a[href], area[href]") : null;
+        if (!anchor) return;
+        var href = (anchor.getAttribute("href") || "").trim();
+        if (!href || href === "#" || href.toLowerCase().startsWith("javascript:")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        return false;
+      }, true);
+      window.addEventListener("beforeunload", function (e) {
+        if (typeof isPlayerStageOpen !== "undefined" && isPlayerStageOpen && typeof isClosingPlayerStage !== "undefined" && !isClosingPlayerStage) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+    })();
+
     const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
     const SQUADRON_DISPLAY_NAMES = {
       "nda": "NDA (NATIONAL DEFENCE ACADEMY)",
@@ -2600,7 +2599,6 @@
             </iframe>
             <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
-            <div class="nexashield-native-fs-lock" id="nexashieldNativeFsLock" oncontextmenu="return false;"></div>
             <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
               <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
@@ -2622,7 +2620,6 @@
         }
 
         attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
-        attachGDrivePopoutShield(document.getElementById("nexashieldNativeFsLock"));
 
         const nxTitleLock = document.getElementById("nexashieldTitleLock");
         if (nxTitleLock) {
