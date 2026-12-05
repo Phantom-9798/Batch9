@@ -1389,12 +1389,21 @@
         font-size: 18px !important;
       }
     }
+  
+    #tpDossierRow {
+      display: flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      position: relative;
+      z-index: 25;
+    }
+
   </style>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden" oncontextmenu="return false;">
   <!-- IN-PAGE TACTICAL PLAYER OVERLAY (INSIDE LECTURES.HTML) -->
   <div id="phantomInPagePlayerStage">
-    <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
+    <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="this.classList.remove('active')">
       <div class="phantom-spinner"></div>
       <div class="phantom-loading-text">LOADING...</div>
       <div class="phantom-loading-sub" id="phantomLoadingHint">ENTERING FULLSCREEN...</div>
@@ -1613,7 +1622,7 @@
 
     window.addEventListener('load', () => {
       if (typeof isNonGDriveMode === "function" && isNonGDriveMode() && typeof attemptAutoFullscreen === "function") {
-        attemptAutoFullscreen();
+  
       }
       const audio = document.getElementById("ambientAudio");
       if (audio) {
@@ -1824,7 +1833,7 @@
       archiveCurrentPct = 0;
       updateArchiveLoadingPercent(1);
       var loader = document.getElementById("archiveSpecialLoader");
-      if (loader) loader.classList.remove("active");
+      if (loader) loader.classList.add("active");
 
       archivePctInterval = setInterval(function () {
         if (!isDirectArchiveVideo || videoHasStarted || !isPlayerStageOpen) {
@@ -1891,7 +1900,7 @@
         loader.classList.remove("active");
         return;
       }
-      loader.classList.remove("active");
+      loader.classList.add("active");
       if (hint) {
         hint.innerText = isAnyFullscreen() ? "STARTING LECTURE..." : "ENTERING FULLSCREEN...";
       }
@@ -2631,7 +2640,7 @@
         }
         startTimerSync();
       }
-            // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
+      // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
       else if (!ytId && ((finalVideo && finalVideo.startsWith("http://") && !finalVideo.includes("zoom")) || (finalVideo && finalVideo.startsWith("https://") && !finalVideo.includes("zoom") && !finalVideo.includes("youtube") && !finalVideo.includes("youtu.be")))) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2719,19 +2728,19 @@
             event.stopPropagation();
             try {
               if (isBoxFullscreen()) {
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
-                unlockOrientationDefault();
-                return;
+                returnToLecturesPage();
+              } else if (box.requestFullscreen) {
+                await box.requestFullscreen();
+                unlockOrientationLandscape();
+              } else if (box.webkitRequestFullscreen) {
+                box.webkitRequestFullscreen();
+                unlockOrientationLandscape();
+              } else if (box.msRequestFullscreen) {
+                box.msRequestFullscreen();
+                unlockOrientationLandscape();
               }
-              const request = box.requestFullscreen || box.webkitRequestFullscreen || box.msRequestFullscreen;
-              if (!request) throw new Error("Fullscreen API is not available in this browser");
-              const result = request.call(box);
-              if (result && typeof result.then === "function") await result;
-              unlockOrientationLandscape();
             } catch (error) {
-              console.warn("NexaShield fullscreen could not be changed:", error);
+              console.warn("Nexashield fullscreen could not be changed:", error);
             }
           });
           ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach((type) => {
@@ -2896,7 +2905,7 @@
         }
       }
 
-      attemptAutoFullscreen();
+
       prestartFallbackTimer = setTimeout(function () {
         if (!videoHasStarted && isPlayerStageOpen) {
           markVideoStarted();
@@ -2936,11 +2945,7 @@
         });
       }
 
-      document.addEventListener("pointerdown", function () {
-        if (isPlayerStageOpen && !isAnyFullscreen() && !isClosingPlayerStage) {
-          attemptAutoFullscreen();
-        }
-      });
+
 
       document.addEventListener("keydown", function (e) {
         if (!isPlayerStageOpen) return;
@@ -3035,9 +3040,7 @@
     }
 
     function activateStream() {
-      if (!isAnyFullscreen()) {
-        attemptAutoFullscreen();
-      }
+
       triggerAutoPlayNow();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
@@ -3104,7 +3107,7 @@
         syncFullscreenButtons(false);
         syncYouTubeFullscreenGateUI();
         if (isPlayerStageOpen && hasEnteredFullscreenOnce && !isClosingPlayerStage) {
-          hasEnteredFullscreenOnce = false;
+          returnToLecturesPage();
         }
       }
     }
