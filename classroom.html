@@ -254,17 +254,17 @@
         ⚠️
       </div>
       <h2 id="classroomSessionConflictTitle" class="font-orbitron text-base sm:text-lg text-amber-300 uppercase tracking-wider">
-        Active Session Detected in Another Device
+        ACTIVE SESSION DETECTED
       </h2>
       <p class="text-xs sm:text-sm text-neutral-300 font-body leading-relaxed">
-        An active session is detected on another device. Tap <b>Continue Here</b> to switch this device and log out the other device, or <b>Cancel</b> to keep the other device active.
+        This account has already working in another device. So do you want to continue?
       </p>
       <div class="grid grid-cols-2 gap-3 pt-2">
         <button type="button" onclick="window.handleSessionConflictCancel()" class="py-3 px-3 rounded-xl bg-neutral-900 border border-neutral-600 text-neutral-200 font-orbitron font-extrabold text-xs uppercase tracking-wider cursor-pointer phantom-btn">
           Cancel
         </button>
         <button type="button" onclick="window.handleSessionConflictContinueHere()" class="py-3 px-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-black text-xs uppercase tracking-wider cursor-pointer phantom-btn">
-          Continue Here
+          Continue here
         </button>
       </div>
     </div>
@@ -796,7 +796,17 @@
     const localUid = localStorage.getItem("phantom_uid");
     let localToken = localStorage.getItem("phantom_session_token");
     let conflictPromptVisible = false;
-    let ignoredRemoteSessionToken = null;
+    let isSupersededByOtherDevice = false;
+
+    const pendingConflictUid = sessionStorage.getItem("phantom_pending_conflict_uid");
+    const pendingConflictToken = sessionStorage.getItem("phantom_pending_conflict_token");
+    const pendingConflictLoginsRaw = sessionStorage.getItem("phantom_pending_conflict_logins");
+    const hasPendingConflictOnThisDevice = Boolean(
+      pendingConflictUid &&
+      pendingConflictToken &&
+      pendingConflictUid === localUid &&
+      pendingConflictToken === localToken
+    );
 
     function showClassroomConflictModal() {
       if (conflictPromptVisible) return;
@@ -811,8 +821,17 @@
       if (modal) modal.classList.add("hidden");
     }
 
+    function clearPendingConflictStorage() {
+      try {
+        sessionStorage.removeItem("phantom_pending_conflict_uid");
+        sessionStorage.removeItem("phantom_pending_conflict_token");
+        sessionStorage.removeItem("phantom_pending_conflict_logins");
+      } catch (e) {}
+    }
+
     window.handleSessionConflictCancel = function() {
       hideClassroomConflictModal();
+      clearPendingConflictStorage();
       if (unsubscribeSnapshot) unsubscribeSnapshot();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
@@ -821,25 +840,53 @@
     };
 
     window.handleSessionConflictContinueHere = async function() {
-      if (!localUid) {
+      const targetUid = pendingConflictUid || localUid;
+      const nextToken = pendingConflictToken || ("sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9));
+      let parsedLogins = null;
+      if (pendingConflictLoginsRaw) {
+        try {
+          const arr = JSON.parse(pendingConflictLoginsRaw);
+          if (Array.isArray(arr)) parsedLogins = arr;
+        } catch (e) {}
+      }
+
+      if (!targetUid) {
         window.handleSessionConflictCancel();
         return;
       }
-      const nextToken = "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
+
       localStorage.setItem("phantom_session_token", nextToken);
+      localStorage.setItem("phantom_uid", targetUid);
       localToken = nextToken;
-      ignoredRemoteSessionToken = null;
+      clearPendingConflictStorage();
       hideClassroomConflictModal();
 
       try {
-        await updateDoc(doc(db, "cadets", localUid), {
+        const payload = {
           activeSession: nextToken,
           lastLoginAt: new Date().toISOString()
-        });
+        };
+        if (parsedLogins) {
+          payload.loginHistory24h = parsedLogins;
+        }
+        await updateDoc(doc(db, "cadets", targetUid), payload);
       } catch (e) {
         console.error("Failed to take over session:", e);
       }
     };
+
+    function handleOtherDeviceTakeoverLogout() {
+      if (isSupersededByOtherDevice) return;
+      isSupersededByOtherDevice = true;
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      hideClassroomConflictModal();
+      clearPendingConflictStorage();
+      localStorage.removeItem("phantom_session_token");
+      localStorage.removeItem("phantom_uid");
+      sessionStorage.clear();
+      alert("Your device has been logged in into another device logging out");
+      window.location.href = "intro.html";
+    }
 
     const FOCUS_TIMER_KEY = "phantom_daily_seconds";
     let phantomSessionSeconds = 0;
@@ -1461,20 +1508,23 @@
 
     function applyDashboardCadetState(data, uid, token) {
       if (!data) {
-        window.location.href = "intro.html";
-        return false;
-      }
-
-      if (data.activeSession && token && data.activeSession !== token) {
-        if (ignoredRemoteSessionToken !== data.activeSession) {
-          showClassroomConflictModal();
+        if (!localUid || !localToken) {
+          window.location.href = "intro.html";
         }
         return false;
       }
 
-      ignoredRemoteSessionToken = null;
-      hideClassroomConflictModal();
+      if (hasPendingConflictOnThisDevice) {
+        showClassroomConflictModal();
+        return false;
+      }
 
+      if (data.activeSession && token && data.activeSession !== token) {
+        handleOtherDeviceTakeoverLogout();
+        return false;
+      }
+
+      hideClassroomConflictModal();
       cachedCadetData = data;
       const modal = document.getElementById("paidAuthModal");
       if (authStatusShouldShow && modal && !modal.classList.contains("hidden") && typeof updatePaidAuthRequestNotice === "function") {
@@ -1523,7 +1573,9 @@
     } else {
       unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (!docSnap.exists()) {
-          window.location.href = "intro.html";
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            window.location.href = "intro.html";
+          }
           return;
         }
         const data = docSnap.data();
@@ -1666,6 +1718,7 @@
 
     window.logoutCadet = function() {
       if (unsubscribeSnapshot) unsubscribeSnapshot();
+      clearPendingConflictStorage();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
