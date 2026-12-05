@@ -3718,29 +3718,39 @@
         }
       }
     });
-<script>
-  (function () {
-    function clearPlayerPageStarsOnly() {
-      var selectors = [
-        "canvas#starBubbleCanvas",
-        "canvas[id*='star' i]",
-        "canvas[id*='bubble' i]",
-        "[class*='starfield' i]",
-        "[id*='starfield' i]"
-      ];
-      document.querySelectorAll(selectors.join(",")).forEach(function (el) {
-        el.style.display = "none";
-        el.remove();
-      });
-    }
+  </script>
+  <script>
+    (function () {
+      function clearPlayerPageStarsOnly() {
+        var selectors = [
+          "canvas#starBubbleCanvas",
+          "canvas[id*='star' i]",
+          "canvas[id*='bubble' i]",
+          "[class*='starfield' i]",
+          "[id*='starfield' i]"
+        ];
+        document.querySelectorAll(selectors.join(",")).forEach(function (el) {
+          el.style.display = "none";
+          el.remove();
+        });
+      }
 
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", clearPlayerPageStarsOnly);
-    } else {
-      clearPlayerPageStarsOnly();
-    }
-    window.addEventListener("load", clearPlayerPageStarsOnly);
-  })();
-</script>
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", clearPlayerPageStarsOnly);
+      } else {
+        clearPlayerPageStarsOnly();
+      }
+      window.addEventListener("load", clearPlayerPageStarsOnly);
+
+      try {
+        var observer = new MutationObserver(function () {
+          clearPlayerPageStarsOnly();
+        });
+        if (document.documentElement) {
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        }
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>
