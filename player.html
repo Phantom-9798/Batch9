@@ -1534,7 +1534,60 @@
     });
   </script>
 
-  <!-- INTEGRATED PLAYER LOGIC -->
+  <!-- INTEGRATED PLAYER LOGIC + PERSISTENT SESSION / TAKEOVER LOGOUT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
+      authDomain: "team-phantom-enrollment.firebaseapp.com",
+      projectId: "team-phantom-enrollment",
+      storageBucket: "team-phantom-enrollment.firebasestorage.app",
+      messagingSenderId: "658049687096",
+      appId: "1:658049687096:web:8464788a43126a6bced0cd"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const localUid = localStorage.getItem("phantom_uid");
+    const localToken = localStorage.getItem("phantom_session_token");
+    let unsubscribePlayerSession = null;
+    let isTakeoverLogoutTriggered = false;
+
+    function triggerOtherDeviceLogout() {
+      if (isTakeoverLogoutTriggered) return;
+      isTakeoverLogoutTriggered = true;
+      if (unsubscribePlayerSession) {
+        try { unsubscribePlayerSession(); } catch (e) {}
+      }
+      try {
+        localStorage.removeItem("phantom_session_token");
+        localStorage.removeItem("phantom_uid");
+        sessionStorage.clear();
+      } catch (e) {}
+      alert("Your device has been logged in into another device logging out");
+      window.location.href = "intro.html";
+    }
+
+    if (localUid && localToken) {
+      unsubscribePlayerSession = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
+        if (!docSnap.exists()) {
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            window.location.href = "intro.html";
+          }
+          return;
+        }
+        const data = docSnap.data();
+        if (data && data.activeSession && localToken && data.activeSession !== localToken) {
+          triggerOtherDeviceLogout();
+        }
+      }, (err) => {
+        console.warn("Player session listener fallback:", err);
+      });
+    }
+  </script>
   <script>
     (function () {
       window.open = function () { return null; };
