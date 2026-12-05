@@ -617,16 +617,23 @@
       transform: scale(0.96);
     }
 
-    /* SPLIT WORKSPACE LAYOUT (LEFT LECTURES LIST / RIGHT STAGE & PLAYER) */
+    /* SPLIT WORKSPACE LAYOUT (LEFT PLAYER & DETAILS / RIGHT LECTURES LIST) */
     .tactical-split-workspace {
       display: grid;
-      grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 420px);
       gap: 20px;
       align-items: start;
       width: 100%;
     }
 
-    .lectures-left-pane {
+    .player-left-pane {
+      position: sticky;
+      top: 96px;
+      width: 100%;
+      min-height: 390px;
+    }
+
+    .lectures-right-pane {
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -636,42 +643,35 @@
       scroll-behavior: smooth;
     }
 
-    .lectures-left-pane::-webkit-scrollbar {
+    .lectures-right-pane::-webkit-scrollbar {
       width: 6px;
     }
 
-    .lectures-left-pane::-webkit-scrollbar-track {
+    .lectures-right-pane::-webkit-scrollbar-track {
       background: rgba(15, 23, 42, 0.5);
       border-radius: 999px;
     }
 
-    .lectures-left-pane::-webkit-scrollbar-thumb {
+    .lectures-right-pane::-webkit-scrollbar-thumb {
       background: rgba(251, 191, 36, 0.45);
       border-radius: 999px;
-    }
-
-    .player-right-pane {
-      position: sticky;
-      top: 96px;
-      width: 100%;
-      min-height: 390px;
     }
 
     @media (max-width: 960px) {
       .tactical-split-workspace {
         display: flex;
-        flex-direction: column-reverse;
+        flex-direction: column;
         gap: 16px;
       }
 
-      .player-right-pane {
+      .player-left-pane {
         position: sticky;
         top: 84px;
         z-index: 30;
         min-height: 240px;
       }
 
-      .lectures-left-pane {
+      .lectures-right-pane {
         max-height: none;
         overflow-y: visible;
         padding-right: 0;
@@ -1020,7 +1020,7 @@
       width: 100%;
     }
 
-    /* RIGHT-PANE IN-PAGE TACTICAL PLAYER STAGE */
+    /* LEFT-PANE IN-PAGE TACTICAL PLAYER STAGE */
     #phantomInPagePlayerStage {
       display: flex;
       position: relative;
@@ -2133,7 +2133,7 @@
           LOADING SUBJECT...
         </h2>
         <p class="text-xs text-neutral-300 font-body mt-1">
-          Left list shows all lectures; right stage plays the selected lecture with completion tracking.
+          Left side displays the video player and lecture details; right side lists all lectures.
         </p>
       </div>
       <div class="flex items-center gap-2 bg-black/60 border border-emerald-500/40 px-3.5 py-2 rounded-xl text-xs font-mono text-emerald-400">
@@ -2142,11 +2142,9 @@
       </div>
     </div>
 
-    <!-- SPLIT SCREEN WORKSPACE: LEFT LECTURES LIST, RIGHT PLAYER & DETAILS -->
+    <!-- SPLIT SCREEN WORKSPACE: LEFT PLAYER & DETAILS, RIGHT LECTURES LIST -->
     <div class="tactical-split-workspace">
-      <div class="lectures-left-pane" id="lecturesContainer"></div>
-
-      <div class="player-right-pane" id="rightLectureStageColumn">
+      <div class="player-left-pane" id="leftLectureStageColumn">
         <div id="phantomInPagePlayerStage">
           <div class="phantom-prestart-loader" id="phantomPrestartLoader" onclick="attemptAutoFullscreen()">
             <div class="phantom-spinner"></div>
@@ -2183,7 +2181,7 @@
 
                 <div id="playerRoot" class="w-full h-full relative flex items-center justify-center bg-slate-950 text-center p-6">
                   <div class="text-neutral-400 font-orbitron text-xs tracking-wider uppercase">
-                    Select "▶ Watch" on any lecture from the left list to start playback
+                    Select "▶ Watch" on any lecture from the right list to play here
                   </div>
                 </div>
 
@@ -2270,7 +2268,7 @@
               </button>
             </div>
 
-            <!-- LECTURE TITLE & METADATA IN RIGHT STAGE -->
+            <!-- LECTURE TITLE & METADATA IN LEFT STAGE -->
             <div class="mt-1 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-2">
               <div class="overflow-hidden">
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -2289,6 +2287,8 @@
           </div>
         </div>
       </div>
+
+      <div class="lectures-right-pane" id="lecturesContainer"></div>
     </div>
   </main>
 
@@ -3285,7 +3285,7 @@
       const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
-      // 0. GOOGLE DRIVE EMBED PLAYER (RUNTIME SOURCE MOUNTED WITHOUT RAW LINK IN HTML ATTRIBUTE)
+      // 0. GOOGLE DRIVE EMBED PLAYER
       if (gdriveId) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = true;
