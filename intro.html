@@ -70,7 +70,7 @@
       }
     }
 
-    // Keep active session across page refresh until explicitly logged out
+    // Keep active session across page refresh until explicitly logged out or superseded by another device
     (async function checkPersistentSession() {
       try {
         const savedUid = localStorage.getItem("phantom_uid");
@@ -131,7 +131,7 @@
             createdAt: new Date().toISOString()
           });
 
-          await establishSessionAndEnter(cadetUid);
+          await establishSessionAndEnter(cadetUid, null, false);
 
         } else {
           const userCredential = await signInWithEmailAndPassword(auth, email, password);
@@ -157,7 +157,13 @@
           }
 
           const updatedLogins = [...recentLogins, Date.now()];
-          await establishSessionAndEnter(user.uid, updatedLogins);
+          const savedUid = localStorage.getItem("phantom_uid");
+          const savedToken = localStorage.getItem("phantom_session_token");
+          const hasOtherDeviceActive = Boolean(
+            cadetData.activeSession && !(savedUid === user.uid && savedToken && cadetData.activeSession === savedToken)
+          );
+
+          await establishSessionAndEnter(user.uid, updatedLogins, hasOtherDeviceActive);
         }
       } catch (error) {
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
@@ -168,24 +174,39 @@
       }
     };
 
-    async function establishSessionAndEnter(uid, updatedLogins = null) {
+    async function establishSessionAndEnter(uid, updatedLogins = null, hasOtherDeviceActive = false) {
       const statusAlert = document.getElementById('statusAlert');
+      const submitBtn = document.getElementById('submitBtn');
       try {
         const cadetRef = doc(db, "cadets", uid);
         const newSessionToken = "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
-        
+
         localStorage.setItem("phantom_session_token", newSessionToken);
         localStorage.setItem("phantom_uid", uid);
 
-        const payload = {
-          activeSession: newSessionToken,
-          lastLoginAt: new Date().toISOString()
-        };
-        if (Array.isArray(updatedLogins)) {
-          payload.loginHistory24h = updatedLogins;
-        }
+        if (hasOtherDeviceActive) {
+          // Do NOT overwrite activeSession yet; classroom.html will show the conflict popup first
+          sessionStorage.setItem("phantom_pending_conflict_uid", uid);
+          sessionStorage.setItem("phantom_pending_conflict_token", newSessionToken);
+          if (Array.isArray(updatedLogins)) {
+            sessionStorage.setItem("phantom_pending_conflict_logins", JSON.stringify(updatedLogins));
+          } else {
+            sessionStorage.removeItem("phantom_pending_conflict_logins");
+          }
+        } else {
+          sessionStorage.removeItem("phantom_pending_conflict_uid");
+          sessionStorage.removeItem("phantom_pending_conflict_token");
+          sessionStorage.removeItem("phantom_pending_conflict_logins");
 
-        await updateDoc(cadetRef, payload);
+          const payload = {
+            activeSession: newSessionToken,
+            lastLoginAt: new Date().toISOString()
+          };
+          if (Array.isArray(updatedLogins)) {
+            payload.loginHistory24h = updatedLogins;
+          }
+          await updateDoc(cadetRef, payload);
+        }
 
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 block text-center font-orbitron font-black tracking-wider shadow-lg";
         statusAlert.innerText = "ACCESS GRANTED. INITIALIZING DASHBOARD...";
@@ -199,6 +220,10 @@
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
         statusAlert.innerHTML = `<span class="font-black text-red-300">ERROR:</span> ${err.message}`;
         statusAlert.classList.remove('hidden');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = window.isRegisterMode ? "INITIALIZE SIGNUP" : "AUTHORIZE & LOGIN";
+        }
       }
     }
 
@@ -227,7 +252,7 @@
   </script>
 
   <style>
-- {
+    * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
