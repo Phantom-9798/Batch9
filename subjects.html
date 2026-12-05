@@ -77,6 +77,13 @@
         function (e) {
           const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
           if (!linkEl) return;
+          if (linkEl.id === "backToModesBtn") {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetHref = linkEl.getAttribute("href") || "classroom.html";
+            window.phantomNavigate(targetHref);
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -799,7 +806,7 @@
     }
 
     function openSubjectModule(batch, subjectName, mode) {
-      window.location.href = `lectures.html?batch=${encodeURIComponent(batch)}&subject=${encodeURIComponent(subjectName)}&mode=${encodeURIComponent(mode)}`;
+      window.phantomNavigate(`lectures.html?batch=${encodeURIComponent(batch)}&subject=${encodeURIComponent(subjectName)}&mode=${encodeURIComponent(mode)}`);
     }
 
     window.terminateCadetSession = function() {
@@ -807,7 +814,7 @@
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
-      window.location.href = "intro.html";
+      window.phantomNavigate("intro.html");
     };
   </script>
 
