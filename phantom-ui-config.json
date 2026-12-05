@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "TEAM PHANTOM",
+    "mode": "defence-command",
+    "navigation": "same-origin-shell"
+  },
+  "theme": {
+    "interactionGlow": "red",
+    "brandIntensity": "bright",
+    "starfield": "gold",
+    "background": "deep-navy"
+  },
+  "lecturePlayer": {
+    "layout": "inline-above-lecture-list",
+    "automaticFullscreen": false,
+    "manualFullscreen": true,
+    "completionControl": true
+  },
+  "features": {
+    "studyWidgets": false,
+    "sessionAudio": false
+  }
+}
