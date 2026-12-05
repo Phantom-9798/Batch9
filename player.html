@@ -1389,17 +1389,6 @@
         font-size: 18px !important;
       }
     }
-  
-    .nexashield-box {
-      overflow: hidden !important;
-    }
-    .nexashield-box > #archiveIframe {
-      width: 112% !important;
-      height: 112% !important;
-      top: -6% !important;
-      left: -6% !important;
-    }
-
   </style>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden" oncontextmenu="return false;">
@@ -1835,7 +1824,7 @@
       archiveCurrentPct = 0;
       updateArchiveLoadingPercent(1);
       var loader = document.getElementById("archiveSpecialLoader");
-      if (loader) loader.classList.add("active");
+      if (loader) loader.classList.remove("active");
 
       archivePctInterval = setInterval(function () {
         if (!isDirectArchiveVideo || videoHasStarted || !isPlayerStageOpen) {
@@ -1902,7 +1891,7 @@
         loader.classList.remove("active");
         return;
       }
-      loader.classList.add("active");
+      loader.classList.remove("active");
       if (hint) {
         hint.innerText = isAnyFullscreen() ? "STARTING LECTURE..." : "ENTERING FULLSCREEN...";
       }
@@ -2642,7 +2631,7 @@
         }
         startTimerSync();
       }
-      // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
+            // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
       else if (!ytId && ((finalVideo && finalVideo.startsWith("http://") && !finalVideo.includes("zoom")) || (finalVideo && finalVideo.startsWith("https://") && !finalVideo.includes("zoom") && !finalVideo.includes("youtube") && !finalVideo.includes("youtu.be")))) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2730,19 +2719,19 @@
             event.stopPropagation();
             try {
               if (isBoxFullscreen()) {
-                returnToLecturesPage();
-              } else if (box.requestFullscreen) {
-                await box.requestFullscreen();
-                unlockOrientationLandscape();
-              } else if (box.webkitRequestFullscreen) {
-                box.webkitRequestFullscreen();
-                unlockOrientationLandscape();
-              } else if (box.msRequestFullscreen) {
-                box.msRequestFullscreen();
-                unlockOrientationLandscape();
+                if (document.exitFullscreen) await document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                else if (document.msExitFullscreen) document.msExitFullscreen();
+                unlockOrientationDefault();
+                return;
               }
+              const request = box.requestFullscreen || box.webkitRequestFullscreen || box.msRequestFullscreen;
+              if (!request) throw new Error("Fullscreen API is not available in this browser");
+              const result = request.call(box);
+              if (result && typeof result.then === "function") await result;
+              unlockOrientationLandscape();
             } catch (error) {
-              console.warn("Nexashield fullscreen could not be changed:", error);
+              console.warn("NexaShield fullscreen could not be changed:", error);
             }
           });
           ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach((type) => {
@@ -3115,7 +3104,7 @@
         syncFullscreenButtons(false);
         syncYouTubeFullscreenGateUI();
         if (isPlayerStageOpen && hasEnteredFullscreenOnce && !isClosingPlayerStage) {
-          returnToLecturesPage();
+          hasEnteredFullscreenOnce = false;
         }
       }
     }
