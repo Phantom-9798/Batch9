@@ -206,15 +206,7 @@
     #phantomConsoleScreen { width: 100%; }
     .video-viewport-box { width: 100%; }
     #phantomInPagePlayerStage > footer { margin-top: auto; }
-    .tp-technical-logger { width:100%; margin-top:14px; padding:13px 15px; border:1px solid rgba(96,165,250,.28); border-radius:14px; background:linear-gradient(125deg,rgba(8,25,43,.96),rgba(4,13,25,.96)); box-shadow:0 12px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.04); }
-    .tp-logger-head { display:flex; justify-content:space-between; align-items:center; gap:10px; color:#93c5fd; font:800 11px 'Orbitron',sans-serif; letter-spacing:.12em; padding-bottom:9px; border-bottom:1px solid rgba(148,163,184,.16); }
-    #tpLoggerStatus { color:#86efac; font-size:9px; }
-    .tp-logger-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding-top:10px; }
-    .tp-logger-grid > div { min-width:0; padding:8px 10px; border-radius:9px; background:rgba(15,35,56,.7); border:1px solid rgba(148,163,184,.12); }
-    .tp-logger-grid small { display:block; color:#8299ad; font:700 8px 'Orbitron',sans-serif; letter-spacing:.1em; margin-bottom:4px; }
-    .tp-logger-grid strong { display:block; color:#e2e8f0; font:700 11px 'Rajdhani',sans-serif; overflow-wrap:anywhere; }
-    @media(max-width:700px) { .tp-logger-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } #phantomInPagePlayerStage > main { padding-left:10px; padding-right:10px; } }
-    @media(max-width:420px) { .tp-logger-grid { grid-template-columns:1fr 1fr; gap:7px; } .tp-logger-grid > div { padding:7px; } .tp-logger-grid strong { font-size:10px; } }
+    @media(max-width:700px) { #phantomInPagePlayerStage > main { padding-left:10px; padding-right:10px; } }
 
     .tp-mark-complete-btn {
       display: inline-flex;
@@ -494,6 +486,11 @@
       -webkit-touch-callout: none;
       touch-action: none;
       transform: translate3d(0, 0, 0);
+    }
+    #phantomConsoleScreen.nx-mode .top-half-block-shield,
+    .nexashield-box .top-half-block-shield {
+      display: none !important;
+      pointer-events: none !important;
     }
     #phantomConsoleScreen:fullscreen .top-half-block-shield,
     #phantomConsoleScreen:-webkit-full-screen .top-half-block-shield,
@@ -1360,6 +1357,64 @@
     }
   </style>
   <link rel="stylesheet" href="assets/css/phantom-pro.css">
+  <script>
+    (function () {
+      window.__phantomAllowInternalNav = false;
+
+      function isSameOriginUrl(urlStr) {
+        if (!urlStr) return false;
+        try {
+          const u = new URL(String(urlStr), window.location.origin);
+          return u.origin === window.location.origin;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // Block all new windows / new tabs / popups
+      window.open = function () {
+        return null;
+      };
+
+      // Block accidental or popup-triggered top-level navigation to external/unintended pages
+      const origAssign = window.location.assign.bind(window.location);
+      const origReplace = window.location.replace.bind(window.location);
+
+      window.__phantomNavigateSafe = function (targetUrl, useReplace) {
+        if (!isSameOriginUrl(targetUrl)) return;
+        window.__phantomAllowInternalNav = true;
+        if (useReplace) origReplace(targetUrl);
+        else origAssign(targetUrl);
+        setTimeout(function () {
+          window.__phantomAllowInternalNav = false;
+        }, 1200);
+      };
+
+      // Intercept clicks on anchors or elements trying to open new tabs/windows/popups
+      document.addEventListener("click", function (e) {
+        const anchor = e.target && e.target.closest ? e.target.closest("a") : null;
+        if (!anchor) return;
+        const href = anchor.getAttribute("href") || "";
+        const target = (anchor.getAttribute("target") || "").toLowerCase();
+        if (target === "_blank" || target === "_new" || target === "_top" || target === "_parent" || !isSameOriginUrl(href)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+          return false;
+        }
+      }, true);
+
+      // Block popup/new-window events
+      window.addEventListener("beforeunload", function (e) {
+        if (window.__phantomAllowInternalNav) return;
+        if (window.__phantomBlockUnload) {
+          e.preventDefault();
+          e.returnValue = "";
+          return "";
+        }
+      });
+    })();
+  </script>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden">
   <!-- IN-PAGE TACTICAL PLAYER OVERLAY (INSIDE LECTURES.HTML) -->
@@ -1524,15 +1579,6 @@
       </div>
     </main>
 
-        <section id="phantomTechnicalLogger" class="tp-technical-logger" aria-label="Technical session logger">
-          <div class="tp-logger-head"><span>▣ TECHNICAL LOGGER</span><span id="tpLoggerStatus">SESSION READY</span></div>
-          <div class="tp-logger-grid">
-            <div><small>LECTURE</small><strong id="tpLoggerLecture">Loading…</strong></div>
-            <div><small>PLAYER ENGINE</small><strong id="tpLoggerEngine">Detecting source</strong></div>
-            <div><small>DISPLAY MODE</small><strong id="tpLoggerDisplay">NORMAL VIEW</strong></div>
-            <div><small>ACCESS SESSION</small><strong>AUTHENTICATED PAGE</strong></div>
-          </div>
-        </section>
     <footer class="w-full bg-black/95 border-t border-amber-500/20 py-1.5 px-4 text-center shrink-0">
       <p class="text-[9px] font-mono text-amber-300 tracking-wider">
         &copy; 2026 ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ &bull; teamphantom.vercel.app &bull; SECURE TERMINAL
@@ -1696,16 +1742,33 @@
     const COMPLETED_MAP_KEY = "phantom_completed_lectures";
     const COMPLETED_KEYS_KEY = "phantom_completed_lecture_keys";
 
+    function stripBatchSuffix(rawTitle) {
+      return String(rawTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    }
+
     function getLectureCompletionKeys(lec) {
       var item = lec || PLAYER.lecture || {};
       var sq = String(item.squadron || getCurrentPlayerSquadron() || "cds").toLowerCase().trim();
-      var title = String(item.title || "").trim();
+      var fullTitle = String(item.title || "").trim();
+      var cleanTitle = stripBatchSuffix(fullTitle);
+      var subj = String(item.subject || new URLSearchParams(window.location.search).get("subject") || "").trim().toLowerCase();
       var src = String(item.source || "").trim();
       var keys = [];
       if (item.id) keys.push(String(item.id));
-      if (title) keys.push(sq + "::" + title.toLowerCase());
-      if (title && src) keys.push(sq + "::" + title.toLowerCase() + "::" + src);
-      return keys;
+      [fullTitle.toLowerCase(), cleanTitle.toLowerCase()].forEach(function (t) {
+        if (!t) return;
+        keys.push(t);
+        keys.push(sq + "::" + t);
+        if (subj) {
+          keys.push(sq + "::" + subj + "::" + t);
+          keys.push(subj + "::" + t);
+        }
+        if (src) {
+          keys.push(sq + "::" + t + "::" + src);
+          keys.push(t + "::" + src);
+        }
+      });
+      return Array.from(new Set(keys));
     }
 
     function readCompletedMap() {
@@ -1754,9 +1817,13 @@
 
     function broadcastLectureCompletion(lec, completed) {
       var keys = getLectureCompletionKeys(lec);
+      var cleanTitle = stripBatchSuffix(lec.title);
+      var subj = String(lec.subject || new URLSearchParams(window.location.search).get("subject") || "").trim();
       var payload = {
         id: lec.id,
         title: lec.title,
+        cleanTitle: cleanTitle,
+        subject: subj,
         source: lec.source,
         squadron: lec.squadron,
         completed: !!completed,
@@ -1765,6 +1832,13 @@
       };
       try {
         localStorage.setItem("phantom_last_completion_sync", JSON.stringify(payload));
+      } catch (e) {}
+      try {
+        if ("BroadcastChannel" in window) {
+          var bc = new BroadcastChannel("phantom_completion_channel");
+          bc.postMessage({ type: "PHANTOM_LECTURE_COMPLETED", payload: payload });
+          bc.close();
+        }
       } catch (e) {}
       try {
         window.dispatchEvent(new CustomEvent("phantom:lectureCompleted", { detail: payload }));
@@ -1793,6 +1867,7 @@
           map[k] = {
             id: lec.id,
             title: lec.title,
+            cleanTitle: stripBatchSuffix(lec.title),
             squadron: lec.squadron,
             completed: true,
             updatedAt: Date.now()
@@ -2077,6 +2152,7 @@
       if (isAnyFullscreen()) {
         exitFullscreenOnly();
       }
+      window.__phantomAllowInternalNav = true;
       try {
         if (window.history.length > 1) {
           window.history.back();
@@ -2088,6 +2164,7 @@
 
       setTimeout(function () {
         isClosingPlayerStage = false;
+        window.__phantomAllowInternalNav = false;
       }, 150);
     }
 
@@ -2221,6 +2298,12 @@
       var stage = document.getElementById("phantomInPagePlayerStage");
       var lockShield = document.getElementById("videoScreenLockShield");
       var popoutLock = document.getElementById("gdrivePopoutLock");
+      var topHalfShield = document.getElementById("topHalfBlockShield");
+      if (topHalfShield) {
+        var hideTopHalf = mode === "nexashield";
+        topHalfShield.style.display = hideTopHalf ? "none" : "";
+        topHalfShield.style.pointerEvents = hideTopHalf ? "none" : "";
+      }
       if (screen) {
         screen.classList.toggle("gdrive-mode", mode === "gdrive");
         screen.classList.toggle("yt-mode", mode === "youtube");
@@ -2352,6 +2435,7 @@
       if (!shieldEl) return;
       ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
         shieldEl.addEventListener(ev, function (e) {
+          if (PLAYER.mode === "nexashield") return;
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -2483,8 +2567,6 @@
         } catch (e) {}
         document.getElementById("playerTitle").innerText = decodedTitle;
         document.getElementById("lectureDetailTitle").innerText = decodedTitle;
-        const loggerTitle = document.getElementById("tpLoggerLecture");
-        if (loggerTitle) loggerTitle.textContent = decodedTitle;
         var fsTitleEl = document.getElementById("fsLectureTitle");
         if (fsTitleEl) fsTitleEl.innerText = decodedTitle;
         if (decodedTitle.includes("(")) {
@@ -2522,8 +2604,6 @@
         isGDriveEmbed = true;
         isYouTubeSource = false;
         PLAYER.mode = "gdrive";
-        const loggerEngine = document.getElementById("tpLoggerEngine");
-        if (loggerEngine) loggerEngine.textContent = "GOOGLE DRIVE EMBED";
         PLAYER.gdriveId = gdriveId;
         var gdrivePreviewUrl = "https://drive.google.com/file/d/" + gdriveId + "/preview";
         PLAYER.lecture.source = gdrivePreviewUrl;
@@ -2568,8 +2648,6 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "archive";
-      const loggerEngine = document.getElementById("tpLoggerEngine");
-      if (loggerEngine) loggerEngine.textContent = "HTML5 MEDIA STREAM";
         applyScreenLockForMode("archive");
         applySourceButtonPermissions("archive");
         var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
@@ -2700,14 +2778,12 @@
         }
         startTimerSync();
       }
-      // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER
+      // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER (NO HALF-SCREEN SHIELD)
       else if (!ytId && ((finalVideo && finalVideo.startsWith("http://") && !finalVideo.includes("zoom")) || (finalVideo && finalVideo.startsWith("https://") && !finalVideo.includes("zoom") && !finalVideo.includes("youtube") && !finalVideo.includes("youtu.be")))) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "nexashield";
-      const loggerEngine = document.getElementById("tpLoggerEngine");
-      if (loggerEngine) loggerEngine.textContent = "NEXASHIELD EMBED";
         applyScreenLockForMode("nexashield");
         applySourceButtonPermissions("nexashield");
         playerRoot.innerHTML = `
@@ -2719,7 +2795,6 @@
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
-            <div class="top-half-block-shield" id="nexashieldTopHalfShield" oncontextmenu="return false;"></div>
             <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
             <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
               <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2740,8 +2815,6 @@
             }, 900);
           });
         }
-
-        attachTopHalfShield(document.getElementById("nexashieldTopHalfShield"));
 
         const nxTitleLock = document.getElementById("nexashieldTitleLock");
         if (nxTitleLock) {
@@ -2820,8 +2893,6 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "zoom";
-      const loggerEngine = document.getElementById("tpLoggerEngine");
-      if (loggerEngine) loggerEngine.textContent = "ZOOM EMBED";
         applyScreenLockForMode("zoom");
         applySourceButtonPermissions("zoom");
         playerRoot.innerHTML = `
@@ -2844,8 +2915,6 @@
         isGDriveEmbed = false;
         isYouTubeSource = true;
         PLAYER.mode = "youtube";
-      const loggerEngine = document.getElementById("tpLoggerEngine");
-      if (loggerEngine) loggerEngine.textContent = "YOUTUBE IFRAME API";
         PLAYER.ytId = ytId || finalVideo;
         applyScreenLockForMode("youtube");
         applySourceButtonPermissions("youtube");
@@ -3160,10 +3229,6 @@
       var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
       const nowFs = isAnyFullscreen();
       PLAYER.isFullscreen = nowFs;
-      const loggerDisplay = document.getElementById("tpLoggerDisplay");
-      if (loggerDisplay) loggerDisplay.textContent = nowFs ? "FULLSCREEN" : "NORMAL VIEW";
-      const loggerStatus = document.getElementById("tpLoggerStatus");
-      if (loggerStatus) loggerStatus.textContent = nowFs ? "FULLSCREEN ACTIVE" : "SESSION ACTIVE";
       syncPrestartLoadingUI();
       if (screen) {
         screen.classList.toggle("gdrive-iframe-fs", !!(nowFs && fsEl && fsEl.id === "gdriveIframe"));
