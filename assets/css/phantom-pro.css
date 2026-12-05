@@ -54,14 +54,6 @@ body::after {
 @keyframes tp-orbit { to { transform: rotate(360deg); } }
 #starBubbleCanvas { display: none !important; }
 
-/* Hide #tpStarfield exclusively on player.html and downloaded-player pages */
-body:has(#phantomConsoleScreen) #tpStarfield,
-body:has(#downloadedVideo) #tpStarfield {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
 /* Type system */
 h1, h2, h3, h4, .font-orbitron, .font-stencil { font-family: 'Barlow Condensed', Rajdhani, sans-serif !important; letter-spacing: .055em; }
 .font-body, body, input, select, textarea, button { font-family: Inter, sans-serif !important; }
@@ -500,4 +492,114 @@ body:has(#subjectsContainer) header h1 {
 }
 /* Classroom sidebar: each action has its own restrained two-tone treatment. */
 body:has(#sidebarDrawer) #sidebarDrawer nav > button:nth-of-type(1) {
-  color:#a5d8ff !important; background:linear-gradient(105deg,rgba(14
+  color:#a5d8ff !important; background:linear-gradient(105deg,rgba(14,116,144,.28),rgba(30,64,175,.16)) !important; border:1px solid rgba(56,189,248,.36) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer nav > button:nth-of-type(2) {
+  color:#c4b5fd !important; background:linear-gradient(105deg,rgba(109,40,217,.24),rgba(67,56,202,.13)) !important; border:1px solid rgba(167,139,250,.32) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer nav > button:nth-of-type(3) {
+  color:#fcd34d !important; background:linear-gradient(105deg,rgba(180,83,9,.25),rgba(146,64,14,.14)) !important; border:1px solid rgba(251,191,36,.32) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer nav > button:nth-of-type(4) {
+  color:#86efac !important; background:linear-gradient(105deg,rgba(22,101,52,.25),rgba(6,95,70,.14)) !important; border:1px solid rgba(74,222,128,.32) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer nav > a:nth-of-type(1) {
+  color:#6ee7b7 !important; background:linear-gradient(105deg,rgba(5,150,105,.22),rgba(6,95,70,.12)) !important; border:1px solid rgba(52,211,153,.3) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer nav > a:nth-of-type(2) {
+  color:#fda4af !important; background:linear-gradient(105deg,rgba(190,24,93,.22),rgba(159,18,57,.12)) !important; border:1px solid rgba(251,113,133,.3) !important;
+}
+body:has(#sidebarDrawer) #sidebarDrawer > div:last-child > button {
+  color:#fecaca !important; background:linear-gradient(105deg,rgba(185,28,28,.32),rgba(127,29,29,.18)) !important; border:1px solid rgba(248,113,113,.4) !important;
+}
+/* Welcome popup actions are intentionally different: green channel, blue continue. */
+body:has(#phantomWhatsAppModal) #phantomWhatsAppModal a[href*="whatsapp"] {
+  background:linear-gradient(105deg,#047857,#0f766e) !important; color:#ecfdf5 !important; border:1px solid rgba(52,211,153,.65) !important;
+}
+body:has(#phantomWhatsAppModal) #phantomWhatsAppModal button[onclick*="closePhantomModal"] {
+  background:linear-gradient(105deg,#1d4ed8,#0369a1) !important; color:#eff6ff !important; border:1px solid rgba(96,165,250,.65) !important;
+}
+/* Batch-mode header actions: downloads / squadron switch / logout. */
+body:has(#myDownloadsTopBtn) #myDownloadsTopBtn {
+  color:#a7f3d0 !important; background:linear-gradient(105deg,rgba(5,150,105,.42),rgba(6,95,70,.22)) !important; border-color:rgba(52,211,153,.65) !important;
+}
+body:has(#myDownloadsTopBtn) header button[onclick*="classroom.html"] {
+  color:#bfdbfe !important; background:linear-gradient(105deg,rgba(37,99,235,.36),rgba(30,64,175,.2)) !important; border-color:rgba(96,165,250,.58) !important;
+}
+body:has(#myDownloadsTopBtn) header button[onclick*="terminateCadetSession"] {
+  color:#fecaca !important; background:linear-gradient(105deg,rgba(185,28,28,.38),rgba(127,29,29,.2)) !important; border-color:rgba(248,113,113,.58) !important;
+}
+/* Subject titles: rotating readable accent palette; cards and data remain untouched. */
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n+1) h4 { color:#7dd3fc !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n+2) h4 { color:#c4b5fd !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n+3) h4 { color:#86efac !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n+4) h4 { color:#fcd34d !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n+5) h4 { color:#f9a8d4 !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child(6n) h4 { color:#fdba74 !important; }
+body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile h4 { text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 12px currentColor !important; }
+
+
+/* TEAM PHANTOM header wordmark: preserve each page's original font and widen only the lettering. */
+.tp-brand-wordmark {
+  display: inline-block;
+  font-stretch: normal !important;
+  letter-spacing: .10em !important;
+  transform: scaleX(1.16);
+  transform-origin: left center;
+  line-height: 1.08 !important;
+  background: linear-gradient(92deg, #fff3b0 0%, #ffd18a 36%, #ffaaa0 68%, #ffb36b 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+  text-shadow: none !important;
+  filter: drop-shadow(0 0 7px rgba(255, 177, 111, .27)) drop-shadow(0 0 15px rgba(255, 125, 112, .13));
+  max-width: 100%;
+}
+.tp-brand-wordmark { white-space: nowrap; }
+
+/* Original player dossier alignment: label/title left, completion center, stream right. */
+.tp-dossier-row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; width:100%; }
+.tp-dossier-info { min-width:0; display:flex; flex-direction:column; align-items:flex-start; }
+.tp-dossier-info h3 { overflow-wrap:anywhere; }
+.tp-dossier-stream { display:flex; justify-content:flex-end; min-width:0; }
+.tp-player-completion-wrap { display:flex; justify-content:center; align-items:center; width:auto; margin:0; }
+@media(max-width:560px) {
+  .tp-dossier-row { grid-template-columns:minmax(0,1fr) auto; gap:9px; }
+  .tp-dossier-info { grid-column:1; grid-row:1; }
+  .tp-dossier-stream { grid-column:2; grid-row:1; }
+  .tp-player-completion-wrap { grid-column:1 / -1; grid-row:2; justify-content:center; }
+  .tp-player-completion { font-size:9px !important; }
+}
+
+/* Completion action sits in the center column of the dossier row. */
+.tp-player-completion-wrap { display:flex; justify-content:center; align-items:center; width:auto; margin:0; }
+.tp-player-completion {
+  min-height:34px; padding:7px 16px; border-radius:999px;
+  color:#dbeafe !important; background:linear-gradient(105deg,rgba(30,64,175,.32),rgba(14,116,144,.25)) !important;
+  border:1px solid rgba(96,165,250,.62) !important; box-shadow:0 5px 16px rgba(37,99,235,.13),inset 0 1px 0 rgba(255,255,255,.06);
+  font:800 10px 'Orbitron',sans-serif !important; letter-spacing:.09em; cursor:pointer; transition:all .18s ease;
+}
+.tp-player-completion:hover { filter:brightness(1.18); transform:translateY(-1px); }
+.tp-player-completion.is-completed { color:#dcfce7 !important; background:linear-gradient(105deg,rgba(22,163,74,.38),rgba(5,150,105,.28)) !important; border-color:rgba(74,222,128,.72) !important; box-shadow:0 0 18px rgba(34,197,94,.18); }
+.tp-player-completion:disabled { opacity:.55; cursor:not-allowed; }
+
+/* Distinct top navigation actions: back / logout are intentionally different. */
+body:has(#chapterHeading) header button[onclick*="navigateBackToSubjects"] {
+  color:#dbeafe !important; background:linear-gradient(105deg,rgba(29,78,216,.36),rgba(3,105,161,.2)) !important; border-color:rgba(96,165,250,.62) !important;
+}
+body:has(#chapterHeading) header button[onclick*="terminateCadetSession"] {
+  color:#fecaca !important; background:linear-gradient(105deg,rgba(190,24,93,.34),rgba(153,27,27,.2)) !important; border-color:rgba(251,113,133,.62) !important;
+}
+body:has(#subjectsContainer) header a#backToModesBtn {
+  color:#dbeafe !important; background:linear-gradient(105deg,rgba(29,78,216,.36),rgba(3,105,161,.2)) !important; border-color:rgba(96,165,250,.62) !important;
+}
+body:has(#subjectsContainer) header button[onclick*="terminateCadetSession"] {
+  color:#fecaca !important; background:linear-gradient(105deg,rgba(190,24,93,.34),rgba(153,27,27,.2)) !important; border-color:rgba(251,113,133,.62) !important;
+}
+#phantomInPagePlayerStage header button[onclick*="returnToLecturesPage"] {
+  color:#dbeafe !important; background:linear-gradient(105deg,rgba(29,78,216,.36),rgba(3,105,161,.2)) !important; border-color:rgba(96,165,250,.62) !important;
+}
+body:has(#phantomConsoleScreen) > header button[onclick*="history.back"] {
+  color:#dbeafe !important; background:linear-gradient(105deg,rgba(29,78,216,.36),rgba(3,105,161,.2)) !important; border-color:rgba(96,165,250,.62) !important;
+}
