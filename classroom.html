@@ -793,22 +793,40 @@
     const db = getFirestore(app);
 
     let unsubscribeSnapshot = null;
-    const localUid = localStorage.getItem("phantom_uid");
+    let localUid = localStorage.getItem("phantom_uid");
     let localToken = localStorage.getItem("phantom_session_token");
     let conflictPromptVisible = false;
     let isSupersededByOtherDevice = false;
+    let justClaimedSessionToken = "";
 
-    const pendingConflictUid = sessionStorage.getItem("phantom_pending_conflict_uid");
-    const pendingConflictToken = sessionStorage.getItem("phantom_pending_conflict_token");
-    const pendingConflictLoginsRaw = sessionStorage.getItem("phantom_pending_conflict_logins");
-    const hasPendingConflictOnThisDevice = Boolean(
-      pendingConflictUid &&
-      pendingConflictToken &&
-      pendingConflictUid === localUid &&
-      pendingConflictToken === localToken
-    );
+    function getPendingConflictState(uid, token) {
+      try {
+        const pendingUid = sessionStorage.getItem("phantom_pending_conflict_uid");
+        const pendingToken = sessionStorage.getItem("phantom_pending_conflict_token");
+        const pendingLoginsRaw = sessionStorage.getItem("phantom_pending_conflict_logins");
+        const activeUid = uid || localStorage.getItem("phantom_uid");
+        const activeToken = token || localStorage.getItem("phantom_session_token");
+        const hasConflict = Boolean(
+          pendingUid &&
+          pendingToken &&
+          activeUid &&
+          activeToken &&
+          pendingUid === activeUid &&
+          pendingToken === activeToken
+        );
+        return {
+          hasConflict,
+          pendingUid,
+          pendingToken,
+          pendingLoginsRaw
+        };
+      } catch (e) {
+        return { hasConflict: false, pendingUid: null, pendingToken: null, pendingLoginsRaw: null };
+      }
+    }
 
     function showClassroomConflictModal() {
+      if (isSupersededByOtherDevice) return;
       if (conflictPromptVisible) return;
       conflictPromptVisible = true;
       const modal = document.getElementById("classroomSessionConflictModal");
@@ -840,24 +858,34 @@
     };
 
     window.handleSessionConflictContinueHere = async function() {
-      const targetUid = pendingConflictUid || localUid;
-      const nextToken = pendingConflictToken || ("sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9));
-      let parsedLogins = null;
-      if (pendingConflictLoginsRaw) {
-        try {
-          const arr = JSON.parse(pendingConflictLoginsRaw);
-          if (Array.isArray(arr)) parsedLogins = arr;
-        } catch (e) {}
-      }
+      const currentUid = localStorage.getItem("phantom_uid") || localUid;
+      const pendingState = getPendingConflictState(currentUid, localStorage.getItem("phantom_session_token") || localToken);
+      const targetUid = pendingState.pendingUid || currentUid;
 
       if (!targetUid) {
         window.handleSessionConflictCancel();
         return;
       }
 
-      localStorage.setItem("phantom_session_token", nextToken);
-      localStorage.setItem("phantom_uid", targetUid);
+      const nextToken = "sess_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
+      let parsedLogins = null;
+      if (pendingState.pendingLoginsRaw) {
+        try {
+          const arr = JSON.parse(pendingState.pendingLoginsRaw);
+          if (Array.isArray(arr)) parsedLogins = arr;
+        } catch (e) {}
+      }
+
+      justClaimedSessionToken = nextToken;
+      isSupersededByOtherDevice = false;
       localToken = nextToken;
+      localUid = targetUid;
+
+      try {
+        localStorage.setItem("phantom_session_token", nextToken);
+        localStorage.setItem("phantom_uid", targetUid);
+      } catch (e) {}
+
       clearPendingConflictStorage();
       hideClassroomConflictModal();
 
@@ -1507,6 +1535,7 @@
     }
 
     function applyDashboardCadetState(data, uid, token) {
+      if (isSupersededByOtherDevice) return false;
       if (!data) {
         if (!localUid || !localToken) {
           window.location.href = "intro.html";
@@ -1514,12 +1543,28 @@
         return false;
       }
 
-      if (hasPendingConflictOnThisDevice) {
-        showClassroomConflictModal();
-        return false;
+      const activeToken = localStorage.getItem("phantom_session_token") || token;
+      const pendingState = getPendingConflictState(uid, activeToken);
+
+      if (justClaimedSessionToken) {
+        if (data.activeSession === justClaimedSessionToken) {
+          justClaimedSessionToken = "";
+        } else {
+          return true;
+        }
       }
 
-      if (data.activeSession && token && data.activeSession !== token) {
+      if (pendingState.hasConflict) {
+        if (!data.activeSession || data.activeSession === activeToken) {
+          clearPendingConflictStorage();
+          hideClassroomConflictModal();
+        } else {
+          showClassroomConflictModal();
+          return false;
+        }
+      }
+
+      if (data.activeSession && activeToken && data.activeSession !== activeToken) {
         handleOtherDeviceTakeoverLogout();
         return false;
       }
@@ -1572,6 +1617,7 @@
       window.location.href = "intro.html";
     } else {
       unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
+        if (isSupersededByOtherDevice) return;
         if (!docSnap.exists()) {
           if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
             window.location.href = "intro.html";
@@ -1579,7 +1625,8 @@
           return;
         }
         const data = docSnap.data();
-        applyDashboardCadetState(data, localUid, localToken);
+        const currentStoredToken = localStorage.getItem("phantom_session_token") || localToken;
+        applyDashboardCadetState(data, localUid, currentStoredToken);
       }, (err) => {
         console.warn("Cadet dashboard snapshot error:", err);
       });
