@@ -8,19 +8,19 @@
   <title>TEAM PHANTOM | Tactical Lecture Console</title>
 
   <script>
-      (() => {
-        window.__phantomAllowNavigation = false;
-        window.phantomNavigate = function (url) {
-          window.__phantomAllowNavigation = true;
-          window.location.href = url;
-        };
-        window.addEventListener("beforeunload", function () {
-          if (typeof window.__phantomOnPageExit === "function") {
-            try { window.__phantomOnPageExit(); } catch (err) {}
-          }
-        });
-      })();
-    </script>
+    (() => {
+      window.__phantomAllowNavigation = false;
+      window.phantomNavigate = function (url) {
+        window.__phantomAllowNavigation = true;
+        window.location.href = url;
+      };
+      window.addEventListener("beforeunload", function () {
+        if (typeof window.__phantomOnPageExit === "function") {
+          try { window.__phantomOnPageExit(); } catch (err) {}
+        }
+      });
+    })();
+  </script>
 
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -33,10 +33,12 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import {
       getFirestore,
       doc,
       collection,
+      getDocs,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -50,15 +52,26 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+
+    window.__phantomGetIdToken = async function (forceRefresh = false) {
+      try {
+        if (auth && auth.currentUser) {
+          return await auth.currentUser.getIdToken(forceRefresh);
+        }
+      } catch (e) {}
+      return "";
+    };
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
     let currentMode = "live";
     let latestRenderedLectures = [];
+    let unsubscribeCadetDoc = null;
     let unsubscribeCurriculum = null;
     let isTakeoverLogoutTriggered = false;
-    let lecturesLoadedOnce = false;
+    let curriculumStarted = false;
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -68,49 +81,56 @@
       { bg: "linear-gradient(135deg, #f59e0b, #d97706)", shadow: "rgba(245,158,11,0.4)" }
     ];
 
-    const localUid = localStorage.getItem("phantom_uid");
-    const localToken = localStorage.getItem("phantom_session_token");
-
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
       if (unsubscribeCurriculum) {
         try { unsubscribeCurriculum(); } catch (err) {}
       }
+      if (unsubscribeCadetDoc) {
+        try { unsubscribeCadetDoc(); } catch (err) {}
+      }
       try {
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
+        localStorage.removeItem("phantom_user_email");
         sessionStorage.clear();
       } catch (e) {}
       alert("Your device has been logged in into another device logging out");
       window.phantomNavigate("intro.html");
     }
 
-    if (!localUid || !localToken) {
+    function startCadetSessionWatch(targetUid) {
+      if (!targetUid || unsubscribeCadetDoc) return;
+      const activeToken = localStorage.getItem("phantom_session_token") || "";
+
+      unsubscribeCadetDoc = onSnapshot(doc(db, "cadets", targetUid), (docSnap) => {
+        if (isTakeoverLogoutTriggered || !docSnap.exists()) return;
+        const data = docSnap.data() || {};
+        const latestToken = localStorage.getItem("phantom_session_token") || activeToken;
+        if (data.activeSession && latestToken && data.activeSession !== latestToken) {
+          triggerOtherDeviceLogout();
+        }
+      }, () => {});
+    }
+
+    const initialUid = localStorage.getItem("phantom_uid");
+    const initialToken = localStorage.getItem("phantom_session_token");
+
+    if (!initialUid && !initialToken) {
       window.phantomNavigate("intro.html");
     } else {
-      onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
-        if (isTakeoverLogoutTriggered) return;
-        if (!docSnap.exists()) {
-          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
-            window.phantomNavigate("intro.html");
-          }
-          return;
-        }
-
-        const data = docSnap.data() || {};
-
-        if (data.activeSession && localToken && data.activeSession !== localToken) {
-          triggerOtherDeviceLogout();
-          return;
-        }
-
-        if (!lecturesLoadedOnce) {
-          lecturesLoadedOnce = true;
-          renderLecturesList();
-        }
-      });
+      if (initialUid) startCadetSessionWatch(initialUid);
+      renderLecturesList();
     }
+
+    onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && firebaseUser.uid) {
+        try { localStorage.setItem("phantom_uid", firebaseUser.uid); } catch (e) {}
+        startCadetSessionWatch(firebaseUser.uid);
+        if (!curriculumStarted) renderLecturesList();
+      }
+    });
 
     function extractYouTubeId(urlOrId) {
       if (!urlOrId) return "";
@@ -453,16 +473,84 @@
       return a === b;
     }
 
+    function processSnapshotDocs(docsArray) {
+      const exactLectures = [];
+      const squadronLectures = [];
+      const allLectures = [];
+      const seenExact = new Set();
+      const seenSq = new Set();
+      const seenAll = new Set();
+
+      docsArray.forEach((entry, idx) => {
+        const docId = entry.id;
+        const d = entry.data || {};
+        const vUrl = String(d.url || d.videoUrl || d.lectureId || docId || "").trim();
+        const cleanTitle = String(d.title || "TACTICAL SESSION").trim();
+        const docSq = String(d.squadron || "").toLowerCase().trim();
+        const docSubj = String(d.subject || "").trim();
+        const docMode = String(d.mode || "").trim();
+        const uniqueKey = (vUrl || cleanTitle || docId).toLowerCase();
+
+        const itemObj = {
+          lectureNo: String(d.order || idx + 1).padStart(2, "0"),
+          lectureId: docId,
+          rowKey: computeLectureRowId(docSq || currentBatch, cleanTitle, vUrl, docId),
+          title: cleanTitle,
+          rawTitle: cleanTitle,
+          duration: d.duration || "",
+          videoId: vUrl,
+          pdfUrl: d.pdfUrl || "#",
+          order: Number(d.order) || 999
+        };
+
+        const labeledObj = {
+          ...itemObj,
+          title: `${cleanTitle} [${docSq || "?"} • ${docSubj || "?"} • ${docMode || "?"}]`
+        };
+
+        if (!seenAll.has(uniqueKey)) {
+          seenAll.add(uniqueKey);
+          allLectures.push(labeledObj);
+        }
+
+        if (docSq === currentBatch && !seenSq.has(uniqueKey)) {
+          seenSq.add(uniqueKey);
+          squadronLectures.push(labeledObj);
+        }
+
+        if (docSq === currentBatch && subjectMatches(docSubj, currentSubject) && modeMatches(docMode, currentMode)) {
+          if (!seenExact.has(uniqueKey)) {
+            seenExact.add(uniqueKey);
+            exactLectures.push(itemObj);
+          }
+        }
+      });
+
+      exactLectures.sort((a, b) => a.order - b.order);
+      squadronLectures.sort((a, b) => a.order - b.order);
+      allLectures.sort((a, b) => a.order - b.order);
+
+      if (exactLectures.length > 0) {
+        displayLectures(exactLectures, currentSubject, currentMode);
+      } else if (squadronLectures.length > 0) {
+        displayLectures(squadronLectures, currentSubject, currentMode);
+      } else {
+        displayLectures(allLectures, currentSubject, currentMode);
+      }
+    }
+
     async function renderLecturesList() {
+      curriculumStarted = true;
       const urlParams = new URLSearchParams(window.location.search);
       currentBatch = normalizeSquadronKey(urlParams.get("batch") || urlParams.get("squadron") || "capf");
       currentSubject = (urlParams.get("subject") || "General Awareness").trim();
-      const mode = String(urlParams.get("mode") || "live").toLowerCase().trim();
-      currentMode = mode;
+      currentMode = String(urlParams.get("mode") || "live").toLowerCase().trim();
 
-      const modeBadge = mode === "recorded" ? "RECORDED VAULT" : "LIVE SQUADRON";
-      document.getElementById("badgeIndicator").innerText = `${currentBatch.toUpperCase()} • ${modeBadge}`;
-      document.getElementById("chapterHeading").innerText = currentSubject;
+      const modeBadge = currentMode === "recorded" ? "RECORDED VAULT" : "LIVE SQUADRON";
+      const badgeEl = document.getElementById("badgeIndicator");
+      const headingEl = document.getElementById("chapterHeading");
+      if (badgeEl) badgeEl.innerText = `${currentBatch.toUpperCase()} • ${modeBadge}`;
+      if (headingEl) headingEl.innerText = currentSubject;
 
       if (unsubscribeCurriculum) {
         try { unsubscribeCurriculum(); } catch (e) {}
@@ -471,75 +559,23 @@
 
       const curriculumRef = collection(db, "tactical_curriculum");
 
+      getDocs(curriculumRef).then((snap) => {
+        const list = [];
+        snap.forEach((docSnap) => list.push({ id: docSnap.id, data: docSnap.data() }));
+        processSnapshotDocs(list);
+      }).catch((err) => {
+        console.warn("Curriculum getDocs error:", err);
+      });
+
       unsubscribeCurriculum = onSnapshot(
         curriculumRef,
         (snapshot) => {
-          const exactLectures = [];
-          const squadronLectures = [];
-          const allLectures = [];
-          const seenExact = new Set();
-          const seenSq = new Set();
-          const seenAll = new Set();
-
-          snapshot.forEach((docSnap, idx) => {
-            const d = docSnap.data() || {};
-            const vUrl = String(d.url || d.videoUrl || d.lectureId || docSnap.id || "").trim();
-            const cleanTitle = String(d.title || "TACTICAL SESSION").trim();
-            const docSq = String(d.squadron || "").toLowerCase().trim();
-            const docSubj = String(d.subject || "").trim();
-            const docMode = String(d.mode || "").trim();
-            const uniqueKey = (vUrl || cleanTitle || docSnap.id).toLowerCase();
-
-            const itemObj = {
-              lectureNo: String(d.order || idx + 1).padStart(2, "0"),
-              lectureId: docSnap.id,
-              rowKey: computeLectureRowId(docSq || currentBatch, cleanTitle, vUrl, docSnap.id),
-              title: cleanTitle,
-              rawTitle: cleanTitle,
-              duration: d.duration || "",
-              videoId: vUrl,
-              pdfUrl: d.pdfUrl || "#",
-              order: Number(d.order) || 999
-            };
-
-            const labeledObj = {
-              ...itemObj,
-              title: `${cleanTitle} [${docSq || "?"} • ${docSubj || "?"} • ${docMode || "?"}]`
-            };
-
-            if (!seenAll.has(uniqueKey)) {
-              seenAll.add(uniqueKey);
-              allLectures.push(labeledObj);
-            }
-
-            if (docSq === currentBatch && !seenSq.has(uniqueKey)) {
-              seenSq.add(uniqueKey);
-              squadronLectures.push(labeledObj);
-            }
-
-            if (docSq === currentBatch && subjectMatches(docSubj, currentSubject) && modeMatches(docMode, mode)) {
-              if (!seenExact.has(uniqueKey)) {
-                seenExact.add(uniqueKey);
-                exactLectures.push(itemObj);
-              }
-            }
-          });
-
-          exactLectures.sort((a, b) => a.order - b.order);
-          squadronLectures.sort((a, b) => a.order - b.order);
-          allLectures.sort((a, b) => a.order - b.order);
-
-          if (exactLectures.length > 0) {
-            displayLectures(exactLectures, currentSubject, mode);
-          } else if (squadronLectures.length > 0) {
-            displayLectures(squadronLectures, currentSubject, mode);
-          } else {
-            displayLectures(allLectures, currentSubject, mode);
-          }
+          const list = [];
+          snapshot.forEach((docSnap) => list.push({ id: docSnap.id, data: docSnap.data() }));
+          processSnapshotDocs(list);
         },
         (err) => {
-          console.warn("Curriculum sync error:", err);
-          displayLectures([], currentSubject, mode);
+          console.warn("Curriculum snapshot error:", err);
         }
       );
     }
@@ -547,8 +583,10 @@
     function displayLectures(lectures, subjectName, mode) {
       latestRenderedLectures = Array.isArray(lectures) ? lectures : [];
       const container = document.getElementById("lecturesContainer");
+      const countBadge = document.getElementById("lectureCountBadge");
+      if (countBadge) countBadge.innerText = `${lectures.length} SESSIONS READY`;
+      if (!container) return;
       container.innerHTML = "";
-      document.getElementById("lectureCountBadge").innerText = `${lectures.length} SESSIONS READY`;
 
       if (lectures.length === 0) {
         const emptyMessage =
@@ -679,6 +717,7 @@
     window.terminateCadetSession = function () {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       window.phantomNavigate("intro.html");
     };
@@ -793,69 +832,6 @@
         flex: 1;
         min-width: 90px;
       }
-    }
-
-    #phantomStudyTimerWidget {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 99999;
-      background: rgba(4, 7, 13, 0.95);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-family: "Orbitron", sans-serif;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      backdrop-filter: blur(8px);
-    }
-
-    #phantomStudyTimerWidget .pulse-dot {
-      width: 8px;
-      height: 8px;
-      background-color: #ffd700;
-      border-radius: 50%;
-      animation: phantomPulse 1.5s infinite;
-    }
-
-    @keyframes phantomPulse {
-      0% {
-        transform: scale(0.95);
-        opacity: 0.8;
-      }
-      50% {
-        transform: scale(1.3);
-        opacity: 1;
-        box-shadow: 0 0 10px #ffd700;
-      }
-      100% {
-        transform: scale(0.95);
-        opacity: 0.8;
-      }
-    }
-
-    #phantomFocusDock {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 99998;
-      background: rgba(6, 12, 30, 0.96);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
-      padding: 8px 18px;
-      border-radius: 9999px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-family: "Orbitron", sans-serif;
-      backdrop-filter: blur(10px);
-      font-size: 11px;
-      color: #ffd700;
-      font-weight: bold;
-      letter-spacing: 1px;
     }
 
     .armor-panel {
@@ -991,22 +967,6 @@
           autoPomoEl.innerText = formatDuration(sessionSeconds, false);
         }
       }, 1000);
-
-      window.addEventListener("load", () => {
-        const audio = document.getElementById("ambientAudio");
-        if (!audio) return;
-
-        audio.volume = 0.4;
-        audio.play().catch(() => {
-          document.addEventListener(
-            "click",
-            () => {
-              audio.play().catch(() => {});
-            },
-            { once: true }
-          );
-        });
-      });
     })();
   </script>
 <script src="assets/js/phantom-ui.js" defer></script>
