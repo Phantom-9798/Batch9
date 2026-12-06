@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const BACKEND_URL = "https://p53j8b.bot-keep.xyz"; // अपना बैकएंड URL यहाँ रखें
+  const BACKEND_URL = "https://p53j8b.bot-keep.xyz";
 
   function normalizeBatch(val) {
     return String(val || "")
@@ -13,6 +13,10 @@
 
   async function getIdToken(forceRefresh = false) {
     try {
+      if (typeof window.__phantomGetIdToken === "function") {
+        const t = await window.__phantomGetIdToken(forceRefresh);
+        if (t) return String(t);
+      }
       if (window.firebase && firebase.auth && firebase.auth().currentUser) {
         return await firebase.auth().currentUser.getIdToken(forceRefresh);
       }
@@ -34,7 +38,7 @@
       ? cadetData.allowedBatches.map(normalizeBatch)
       : [];
     const target = normalizeBatch(cadetData.targetBatch || "");
-    return allowed.includes("combo") || allowed.includes(req) || target === req;
+    return allowed.includes("combo") || allowed.includes("all") || allowed.includes(req) || target === req;
   }
 
   async function getLectures(squadron = "", subject = "") {
