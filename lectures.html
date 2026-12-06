@@ -38,8 +38,6 @@
       getFirestore,
       doc,
       collection,
-      query,
-      where,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -507,23 +505,23 @@
         unsubscribeCurriculum = null;
       }
 
-      const curriculumQuery = query(
-        collection(db, "tactical_curriculum"),
-        where("squadron", "==", currentBatch)
-      );
+      const curriculumRef = collection(db, "tactical_curriculum");
 
       unsubscribeCurriculum = onSnapshot(
-        curriculumQuery,
+        curriculumRef,
         (snapshot) => {
           const exactLectures = [];
-          const fallbackLectures = [];
+          const squadronLectures = [];
+          const allLectures = [];
           const seenExact = new Set();
-          const seenFallback = new Set();
+          const seenSq = new Set();
+          const seenAll = new Set();
 
           snapshot.forEach((docSnap, idx) => {
             const d = docSnap.data() || {};
             const vUrl = String(d.url || d.videoUrl || d.lectureId || docSnap.id || "").trim();
             const cleanTitle = String(d.title || "TACTICAL SESSION").trim();
+            const docSq = String(d.squadron || "").toLowerCase().trim();
             const docSubj = String(d.subject || "").trim();
             const docMode = String(d.mode || "").trim();
             const uniqueKey = (vUrl || cleanTitle || docSnap.id).toLowerCase();
@@ -531,7 +529,7 @@
             const itemObj = {
               lectureNo: String(d.order || idx + 1).padStart(2, "0"),
               lectureId: docSnap.id,
-              rowKey: computeLectureRowId(currentBatch, cleanTitle, vUrl, docSnap.id),
+              rowKey: computeLectureRowId(docSq || currentBatch, cleanTitle, vUrl, docSnap.id),
               title: cleanTitle,
               rawTitle: cleanTitle,
               duration: d.duration || "",
@@ -540,15 +538,22 @@
               order: Number(d.order) || 999
             };
 
-            if (!seenFallback.has(uniqueKey)) {
-              seenFallback.add(uniqueKey);
-              fallbackLectures.push({
-                ...itemObj,
-                title: docSubj ? `${cleanTitle} [${docSubj}${docMode ? " • " + docMode : ""}]` : cleanTitle
-              });
+            const labeledObj = {
+              ...itemObj,
+              title: `${cleanTitle} [${docSq || "?"} • ${docSubj || "?"} • ${docMode || "?"}]`
+            };
+
+            if (!seenAll.has(uniqueKey)) {
+              seenAll.add(uniqueKey);
+              allLectures.push(labeledObj);
             }
 
-            if (subjectMatches(docSubj, currentSubject) && modeMatches(docMode, mode)) {
+            if (docSq === currentBatch && !seenSq.has(uniqueKey)) {
+              seenSq.add(uniqueKey);
+              squadronLectures.push(labeledObj);
+            }
+
+            if (docSq === currentBatch && subjectMatches(docSubj, currentSubject) && modeMatches(docMode, mode)) {
               if (!seenExact.has(uniqueKey)) {
                 seenExact.add(uniqueKey);
                 exactLectures.push(itemObj);
@@ -557,12 +562,15 @@
           });
 
           exactLectures.sort((a, b) => a.order - b.order);
-          fallbackLectures.sort((a, b) => a.order - b.order);
+          squadronLectures.sort((a, b) => a.order - b.order);
+          allLectures.sort((a, b) => a.order - b.order);
 
           if (exactLectures.length > 0) {
             displayLectures(exactLectures, currentSubject, mode);
+          } else if (squadronLectures.length > 0) {
+            displayLectures(squadronLectures, currentSubject, mode);
           } else {
-            displayLectures(fallbackLectures, currentSubject, mode);
+            displayLectures(allLectures, currentSubject, mode);
           }
         },
         (err) => {
