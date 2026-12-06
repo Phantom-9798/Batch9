@@ -507,63 +507,6 @@
         unsubscribeCurriculum = null;
       }
 
-      const exactMap = new Map();
-      const batchFallbackMap = new Map();
-
-      function normalizeItem(rawItem, fallbackIdx = 0) {
-        const lecId = String(rawItem.id || rawItem.lectureId || "").trim();
-        const rawUrl = String(rawItem.videoId || rawItem.url || rawItem.videoUrl || lecId || "").trim();
-        const cleanTitle = String(rawItem.title || "TACTICAL SESSION").trim();
-        const itemSubj = String(rawItem.subject || "").trim();
-        const itemMode = String(rawItem.mode || "").trim();
-        const rowKey = rawItem.rowKey || computeLectureRowId(currentBatch, cleanTitle, rawUrl, lecId);
-        return {
-          lectureNo: String(rawItem.order || fallbackIdx + 1).padStart(2, "0"),
-          lectureId: lecId,
-          rowKey,
-          title: itemSubj ? `${cleanTitle} [${itemSubj}${itemMode ? " • " + itemMode : ""}]` : cleanTitle,
-          rawTitle: cleanTitle,
-          duration: rawItem.duration || "",
-          videoId: rawUrl,
-          pdfUrl: rawItem.pdfUrl || "#",
-          order: Number(rawItem.order) || (fallbackIdx + 1)
-        };
-      }
-
-      function addToMap(targetMap, rawItem, fallbackIdx) {
-        if (!rawItem || typeof rawItem !== "object") return;
-        const norm = normalizeItem(rawItem, fallbackIdx);
-        const key = (norm.lectureId || norm.videoId || norm.rawTitle || norm.rowKey).toLowerCase();
-        if (key && !targetMap.has(key)) {
-          targetMap.set(key, norm);
-        }
-      }
-
-      function flushDisplay() {
-        const exactList = Array.from(exactMap.values()).sort((a, b) => (a.order || 999) - (b.order || 999));
-        if (exactList.length > 0) {
-          displayLectures(exactList, currentSubject, mode);
-          return;
-        }
-        const fallbackList = Array.from(batchFallbackMap.values()).sort((a, b) => (a.order || 999) - (b.order || 999));
-        displayLectures(fallbackList, currentSubject, mode);
-      }
-
-      if (window.PhantomRoot && typeof window.PhantomRoot.getLectures === "function") {
-        try {
-          const apiLectures = await window.PhantomRoot.getLectures(currentBatch, currentSubject);
-          (apiLectures || []).forEach((item, idx) => {
-            addToMap(batchFallbackMap, item, idx);
-            if (modeMatches(item.mode, mode) && subjectMatches(item.subject, currentSubject)) {
-              addToMap(exactMap, item, idx);
-            }
-          });
-          flushDisplay();
-        } catch (apiErr) {
-          console.warn("[PhantomRoot.getLectures] warning:", apiErr);
-        }
-      }
-
       const curriculumQuery = query(
         collection(db, "tactical_curriculum"),
         where("squadron", "==", currentBatch)
@@ -572,28 +515,59 @@
       unsubscribeCurriculum = onSnapshot(
         curriculumQuery,
         (snapshot) => {
+          const exactLectures = [];
+          const fallbackLectures = [];
+          const seenExact = new Set();
+          const seenFallback = new Set();
+
           snapshot.forEach((docSnap, idx) => {
             const d = docSnap.data() || {};
-            const payload = {
-              id: docSnap.id,
-              title: d.title,
-              subject: d.subject,
-              mode: d.mode,
-              duration: d.duration,
-              url: d.url || d.videoUrl,
-              pdfUrl: d.pdfUrl,
-              order: d.order
+            const vUrl = String(d.url || d.videoUrl || d.lectureId || docSnap.id || "").trim();
+            const cleanTitle = String(d.title || "TACTICAL SESSION").trim();
+            const docSubj = String(d.subject || "").trim();
+            const docMode = String(d.mode || "").trim();
+            const uniqueKey = (vUrl || cleanTitle || docSnap.id).toLowerCase();
+
+            const itemObj = {
+              lectureNo: String(d.order || idx + 1).padStart(2, "0"),
+              lectureId: docSnap.id,
+              rowKey: computeLectureRowId(currentBatch, cleanTitle, vUrl, docSnap.id),
+              title: cleanTitle,
+              rawTitle: cleanTitle,
+              duration: d.duration || "",
+              videoId: vUrl,
+              pdfUrl: d.pdfUrl || "#",
+              order: Number(d.order) || 999
             };
-            addToMap(batchFallbackMap, payload, idx);
-            if (subjectMatches(d.subject, currentSubject) && modeMatches(d.mode, mode)) {
-              addToMap(exactMap, payload, idx);
+
+            if (!seenFallback.has(uniqueKey)) {
+              seenFallback.add(uniqueKey);
+              fallbackLectures.push({
+                ...itemObj,
+                title: docSubj ? `${cleanTitle} [${docSubj}${docMode ? " • " + docMode : ""}]` : cleanTitle
+              });
+            }
+
+            if (subjectMatches(docSubj, currentSubject) && modeMatches(docMode, mode)) {
+              if (!seenExact.has(uniqueKey)) {
+                seenExact.add(uniqueKey);
+                exactLectures.push(itemObj);
+              }
             }
           });
-          flushDisplay();
+
+          exactLectures.sort((a, b) => a.order - b.order);
+          fallbackLectures.sort((a, b) => a.order - b.order);
+
+          if (exactLectures.length > 0) {
+            displayLectures(exactLectures, currentSubject, mode);
+          } else {
+            displayLectures(fallbackLectures, currentSubject, mode);
+          }
         },
         (err) => {
           console.warn("Curriculum snapshot error:", err);
-          flushDisplay();
+          displayLectures([], currentSubject, mode);
         }
       );
     }
@@ -716,30 +690,6 @@
       if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
         const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
         if (navigated) return;
-      }
-
-      if (backendLectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
-        try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(backendLectureId);
-          if (resolved && resolved.stream_token) {
-            const baseUrl = window.PhantomRoot.backendUrl || "https://p53j8b.bot-keep.xyz";
-            const frameUrl = `${baseUrl}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
-            try {
-              sessionStorage.setItem("phantom_current_stream_token", String(resolved.stream_token));
-              sessionStorage.setItem("phantom_current_video", frameUrl);
-              sessionStorage.setItem("phantom_current_title", resolved.title || cleanTitle);
-              sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
-              sessionStorage.setItem("phantom_active_squadron", activeSq);
-              localStorage.setItem("phantom_active_squadron", activeSq);
-              sessionStorage.setItem("phantom_return_url", window.location.href);
-            } catch (e) {}
-            window.phantomNavigate("player.html?batch=" + encodeURIComponent(activeSq));
-            return;
-          }
-        } catch (err) {
-          alert(err.message || "Stream access denied.");
-          return;
-        }
       }
 
       if (!videoId || videoId === "#") { alert("It will be uploaded very soon."); return; }
