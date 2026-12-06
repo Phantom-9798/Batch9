@@ -36,7 +36,7 @@
   </script>
 
   <style>
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { 
       font-family: 'Rajdhani', sans-serif; 
       background-color: #04070b; 
@@ -430,6 +430,92 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
+    // =========================================================
+    // LETTER-BY-LETTER + 15-20 RANDOM LETTERS/DIGITS + COMMA JSON
+    // =========================================================
+    const TP_ALPHA_NUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    function randomNoiseChars(count) {
+      let out = "";
+      for (let i = 0; i < count; i++) {
+        out += TP_ALPHA_NUM[Math.floor(Math.random() * TP_ALPHA_NUM.length)];
+      }
+      return out;
+    }
+
+    function buildObfuscatedLinkPayload(rawUrl) {
+      const cleanUrl = String(rawUrl || "").trim();
+      const letters = Array.from(cleanUrl);
+      const salt = Math.floor(100000 + Math.random() * 899999);
+      const noiseLen = 16 + (salt % 5); // 16 to 20 random letters/digits per letter
+
+      // Build comma-separated stream: [16-20 random chars], <realLetter>, [16-20 random chars], ...
+      const streamParts = [];
+      const realPositions = [];
+
+      // Leading decoy letters/numbers before first letter
+      streamParts.push(randomNoiseChars(noiseLen));
+
+      for (let i = 0; i < letters.length; i++) {
+        const ch = letters[i];
+        const realIdx = streamParts.length;
+        streamParts.push(ch);
+        realPositions.push(realIdx);
+
+        // 15-20 random letters & numbers after each letter
+        const afterLen = 15 + ((salt + i * 3) % 6);
+        streamParts.push(randomNoiseChars(afterLen));
+      }
+
+      // Extra trailing noise letters/digits so total words/tokens stay dense (2000+ tokens)
+      const fillerTokens = [];
+      const totalFiller = Math.max(2050, streamParts.length * 4);
+      for (let f = 0; f < totalFiller; f++) {
+        fillerTokens.push(randomNoiseChars(15 + ((salt + f) % 6)));
+      }
+
+      const payloadJsonObj = {
+        v: 3,
+        mode: "char-chain-comma",
+        salt,
+        letterStream: streamParts.join(","),
+        fillerChain: fillerTokens.join(",")
+      };
+
+      const dummyMetaObj = {
+        v: 3,
+        salt,
+        pos: realPositions
+      };
+
+      return {
+        encodedUrlJson: JSON.stringify(payloadJsonObj),
+        dummyUrlData: JSON.stringify(dummyMetaObj)
+      };
+    }
+
+    function decodeObfuscatedLinkPayload(encodedUrlJson, dummyUrlData) {
+      if (!encodedUrlJson) return "";
+      const rawStr = String(encodedUrlJson).trim();
+      if (!rawStr.startsWith("{")) return rawStr;
+      try {
+        const p = JSON.parse(rawStr);
+        const d = typeof dummyUrlData === "string" && dummyUrlData.trim().startsWith("{")
+          ? JSON.parse(dummyUrlData)
+          : null;
+        if (!p || typeof p.letterStream !== "string" || !d || !Array.isArray(d.pos)) {
+          return rawStr;
+        }
+        const parts = p.letterStream.split(",");
+        return d.pos.map((idx) => (typeof idx === "number" && idx >= 0 && idx < parts.length ? parts[idx] : "")).join("");
+      } catch (e) {
+        return rawStr;
+      }
+    }
+
+    window.__tpEncodeLinkJson = buildObfuscatedLinkPayload;
+    window.__tpDecodeLinkJson = decodeObfuscatedLinkPayload;
+
     const SQUADRON_SUBJECTS = {
       "cds-kilo": [
         "Physical Geography", "GS Breakfast", "Indian Geography", "Modern History", "Mock Explanation",
@@ -695,11 +781,11 @@
       const order = parseInt(document.getElementById("orderInput").value) || 1;
       const mode = document.getElementById("modeSelect").value;
       const title = document.getElementById("titleInput").value.trim();
-      const url = document.getElementById("urlInput").value.trim();
+      const rawUrl = document.getElementById("urlInput").value.trim();
       const description = document.getElementById("descriptionInput").value.trim();
       const duration = document.getElementById("durationInput").value.trim() || "HD Session";
 
-      if (!subject || !title || !url) {
+      if (!subject || !title || !rawUrl) {
         showStatus("[ERROR] Module, Title, and URL are mandatory.", false);
         return;
       }
@@ -709,14 +795,17 @@
       btn.disabled = true;
 
       const targetCollection = accessTier === 'free' ? "free_tactical_curriculum" : "tactical_curriculum";
+      const { encodedUrlJson, dummyUrlData } = buildObfuscatedLinkPayload(rawUrl);
 
       try {
         await addDoc(collection(db, targetCollection), {
-          squadron, subject, chapter, order, mode, title, description, duration, url,
+          squadron, subject, chapter, order, mode, title, description, duration,
+          url: encodedUrlJson,
+          dummyUrl: dummyUrlData,
           accessTier,
           createdAt: serverTimestamp()
         });
-        showStatus(`[CONFIRMED] Lecture "${title}" successfully dispatched to [${targetCollection.toUpperCase()}].`, true);
+        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as char-chain JSON + dummyUrl to [${targetCollection.toUpperCase()}].`, true);
         document.getElementById("titleInput").value = "";
         document.getElementById("urlInput").value = "";
         document.getElementById("descriptionInput").value = "";
@@ -763,12 +852,15 @@
 
           const sNo = parseInt(parts[0].trim(), 10) || (i + 1);
           const fullTitle = parts[1].trim();
-          const url = parts[2].trim();
+          const rawUrl = parts[2].trim();
+          const { encodedUrlJson, dummyUrlData } = buildObfuscatedLinkPayload(rawUrl);
 
           const docRef = doc(collection(db, targetCollection));
           batch.set(docRef, {
             squadron, subject, chapter, order: sNo, mode, title: fullTitle,
-            duration: "HD Session", url,
+            duration: "HD Session",
+            url: encodedUrlJson,
+            dummyUrl: dummyUrlData,
             accessTier,
             createdAt: serverTimestamp()
           });
@@ -784,7 +876,7 @@
         }
 
         if (batchCount > 0) await batch.commit();
-        showStatus(`[BULK SUCCESS] ${count} lectures dispatched to [${targetCollection.toUpperCase()}]!`, true);
+        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as char-chain JSON + dummyUrl to [${targetCollection.toUpperCase()}]!`, true);
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
       } catch (e) {
@@ -867,14 +959,15 @@
 
         querySnapshot.forEach((docSnap) => {
           const d = docSnap.data();
-          const recUrl = String(d.url || d.videoUrl || "").trim();
+          const rawRecUrl = String(d.url || d.videoUrl || "").trim();
+          const recUrl = decodeObfuscatedLinkPayload(rawRecUrl, d.dummyUrl || "");
           const squadronMatches = d.squadron === squadron;
           const modeMatches = String(d.mode || "").toLowerCase() === mode.toLowerCase();
 
           if (!squadronMatches) return;
 
           if (targetUrl) {
-            if (recUrl === targetUrl) {
+            if (recUrl === targetUrl || rawRecUrl === targetUrl) {
               batch.delete(docSnap.ref);
               deletedCount++;
             }
