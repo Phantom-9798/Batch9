@@ -512,10 +512,7 @@
       const targetBatch = (batchParam || currentBatchParam || 'cds-kilo').toLowerCase().trim();
       const targetUrl = `batch-mode.html?batch=${encodeURIComponent(targetBatch)}`;
       if (backBtn) {
-        backBtn.setAttribute('href', targetUrl);
-        backBtn.onclick = function(e) {
-          e.preventDefault();
-          e.stopPropagation();
+        backBtn.onclick = function() {
           if (typeof window.phantomNavigate === "function") {
             window.phantomNavigate(targetUrl);
           } else {
@@ -880,9 +877,9 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <a id="backToModesBtn" href="batch-mode.html?batch=cds-kilo" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
+        <button type="button" id="backToModesBtn" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
           &larr; BACK TO MODES
-        </a>
+        </button>
         <button onclick="window.terminateCadetSession()" class="bg-red-950/80 hover:bg-red-900 border border-red-700/80 text-red-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
           LOGOUT
         </button>
