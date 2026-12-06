@@ -1657,7 +1657,7 @@
 
   <!-- INTEGRATED PLAYER LOGIC -->
   <script>
-    const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
+    const PHANTOM_PROXY_BASE = (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
     const SQUADRON_DISPLAY_NAMES = {
       "nda": "NDA (NATIONAL DEFENCE ACADEMY)",
       "cds": "CDS",
@@ -1757,6 +1757,7 @@
         id: "lec_" + Date.now(),
         title: "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE",
         source: "",
+        streamToken: "",
         squadron: getCurrentPlayerSquadron()
       }
     };
@@ -1955,7 +1956,6 @@
           hideSeekReloadOverlay();
           return;
         }
-        // Check if video is actually advancing now
         if (isDirectArchiveVideo) {
           var v = document.getElementById("archiveVideo");
           if (v && !v.paused && v.readyState >= 3 && !v.seeking) {
@@ -2573,6 +2573,10 @@
       }
 
       const activeSquadron = getCurrentPlayerSquadron();
+      let cachedStreamToken = "";
+      try {
+        cachedStreamToken = String(sessionStorage.getItem("phantom_current_stream_token") || "").trim();
+      } catch (e) {}
       let finalVideo = rawVideo || "";
       const finalTitle = rawTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
@@ -2580,6 +2584,10 @@
         try {
           finalVideo = decodeURIComponent(finalVideo);
         } catch (e) {}
+      }
+
+      if (!finalVideo && cachedStreamToken) {
+        finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(cachedStreamToken)}`;
       }
 
       let decodedTitle = finalTitle;
@@ -2603,6 +2611,7 @@
         id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (finalVideo || "yt")))).slice(0, 24),
         title: decodedTitle,
         source: finalVideo || "",
+        streamToken: cachedStreamToken,
         squadron: activeSquadron
       };
       syncMarkCompletedButtonUI();
@@ -3074,8 +3083,18 @@
       refreshCurrentDownloadButtonState();
     }
 
-    window.openInPageTacticalPlayer = function (videoId, title) {
-      initPlayerWithSource(videoId, title);
+    window.openInPageTacticalPlayer = async function (videoId, title, lectureId) {
+      let resolvedSrc = videoId;
+      if (lectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+        try {
+          const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
+          if (resolved && resolved.stream_token) {
+            const baseUrl = window.PhantomRoot.backendUrl || PHANTOM_PROXY_BASE;
+            resolvedSrc = `${baseUrl}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
+          }
+        } catch (e) {}
+      }
+      initPlayerWithSource(resolvedSrc, title);
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -3525,7 +3544,7 @@
       var dlBtn = document.getElementById("portalDownloadBtn");
       var delBtn = document.getElementById("deleteDownloadedBtn");
       if (!dlBtn) return;
-      var canDownload = isDirectArchiveVideo || isGDriveEmbed;
+      var canDownload = isDirectArchiveVideo || isGDriveEmbed || !!PLAYER.lecture.streamToken;
       if (!canDownload) {
         isCurrentLectureDownloaded = false;
         dlBtn.disabled = true;
@@ -3581,7 +3600,7 @@
     }
 
     async function startPortalDownload() {
-      if (!isDirectArchiveVideo && !isGDriveEmbed) return;
+      if (!isDirectArchiveVideo && !isGDriveEmbed && !PLAYER.lecture.streamToken) return;
       if (activeDownloadController) return;
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
 
@@ -3608,7 +3627,10 @@
 
       var fetchTargetUrl = PLAYER.lecture.source;
       var currentSquadron = getCurrentPlayerSquadron();
-      if (isGDriveEmbed && PLAYER.gdriveId) {
+      if (PLAYER.lecture.streamToken) {
+        var safeName = encodeURIComponent((PLAYER.lecture.title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=tok:" + encodeURIComponent(PLAYER.lecture.streamToken) + "&filename=" + safeName;
+      } else if (isGDriveEmbed && PLAYER.gdriveId) {
         var rawDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(PLAYER.gdriveId) + "/view";
         fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl);
       }
@@ -3712,14 +3734,30 @@
     })();
   </script>
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
       let urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
+      const urlLectureId = urlParams.get("lecture_id") || urlParams.get("id") || "";
       const urlTitle = urlParams.get("title");
       const storedVideo = sessionStorage.getItem("phantom_current_video");
+      const storedToken = sessionStorage.getItem("phantom_current_stream_token");
       const storedTitle = sessionStorage.getItem("phantom_current_title");
-      const finalVideo = urlVideo || storedVideo || "";
+      let finalVideo = urlVideo || storedVideo || "";
       const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
+
+      if (!finalVideo && storedToken) {
+        finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(storedToken)}`;
+      }
+
+      if (!finalVideo && urlLectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+        try {
+          const resolved = await window.PhantomRoot.resolveStreamToken(urlLectureId);
+          if (resolved && resolved.stream_token) {
+            sessionStorage.setItem("phantom_current_stream_token", String(resolved.stream_token));
+            finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
+          }
+        } catch (e) {}
+      }
 
       if (finalVideo) {
         initPlayerWithSource(finalVideo, finalTitle);
