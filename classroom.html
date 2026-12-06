@@ -801,7 +801,8 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, onSnapshot, collection, query, where, getDocs, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -813,7 +814,17 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+
+    window.__phantomGetIdToken = async function(forceRefresh = false) {
+      try {
+        if (auth && auth.currentUser) {
+          return await auth.currentUser.getIdToken(forceRefresh);
+        }
+      } catch (e) {}
+      return "";
+    };
 
     let unsubscribeSnapshot = null;
     let localUid = localStorage.getItem("phantom_uid");
@@ -821,6 +832,17 @@
     let conflictPromptVisible = false;
     let isSupersededByOtherDevice = false;
     let justClaimedSessionToken = "";
+
+    function setDashboardHeaderStatus(nameText, emailText) {
+      const nameEl = document.getElementById('cadetNameDisplay');
+      const emailEl = document.getElementById('cadetEmailDisplay');
+      const sideNameEl = document.getElementById('sidebarProfileName');
+      const sideEmailEl = document.getElementById('sidebarProfileEmail');
+      if (nameEl && nameText) nameEl.innerText = nameText;
+      if (emailEl && emailText !== undefined) emailEl.innerText = emailText;
+      if (sideNameEl && nameText) sideNameEl.innerText = nameText;
+      if (sideEmailEl && emailText !== undefined) sideEmailEl.innerText = emailText;
+    }
 
     function getPendingConflictState(uid, token) {
       try {
@@ -876,6 +898,7 @@
       if (unsubscribeSnapshot) unsubscribeSnapshot();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       window.location.href = "intro.html";
     };
@@ -934,6 +957,7 @@
       clearPendingConflictStorage();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       alert("Your id has been logged in into another device. Logging out");
       window.location.href = "intro.html";
@@ -1669,11 +1693,8 @@
       }
 
       const resolvedEmail = data.email || localStorage.getItem("phantom_user_email") || "";
-      document.getElementById('cadetNameDisplay').innerText = data.name || "Cadet";
-      document.getElementById('sidebarProfileName').innerText = data.name || "Cadet";
-      document.getElementById('sidebarProfileEmail').innerText = resolvedEmail;
-      const topEmailEl = document.getElementById('cadetEmailDisplay');
-      if (topEmailEl) topEmailEl.innerText = resolvedEmail || "Verified";
+      const resolvedName = data.name || data.fullName || "Cadet";
+      setDashboardHeaderStatus(resolvedName, resolvedEmail || "Verified");
 
       const allowed = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
@@ -1708,24 +1729,58 @@
       return true;
     }
 
-    if (!localUid || !localToken) {
-      window.location.href = "intro.html";
-    } else {
-      unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
+    function startCadetDashboardListener(targetUid, authEmail = "") {
+      if (!targetUid) {
+        window.location.href = "intro.html";
+        return;
+      }
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+      }
+
+      const cadetDocRef = doc(db, "cadets", targetUid);
+
+      getDoc(cadetDocRef).then((snap) => {
+        if (!isSupersededByOtherDevice && snap.exists()) {
+          const d = snap.data() || {};
+          const tok = localStorage.getItem("phantom_session_token") || localToken || "";
+          applyDashboardCadetState({ ...d, email: d.email || authEmail || "" }, targetUid, tok);
+        }
+      }).catch(() => {});
+
+      unsubscribeSnapshot = onSnapshot(cadetDocRef, (docSnap) => {
         if (isSupersededByOtherDevice) return;
         if (!docSnap.exists()) {
-          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
-            window.location.href = "intro.html";
-          }
+          setDashboardHeaderStatus("Cadet Record Missing", authEmail || targetUid);
           return;
         }
-        const data = docSnap.data();
-        const currentStoredToken = localStorage.getItem("phantom_session_token") || localToken;
-        applyDashboardCadetState(data, localUid, currentStoredToken);
+        const data = docSnap.data() || {};
+        const currentStoredToken = localStorage.getItem("phantom_session_token") || localToken || "";
+        applyDashboardCadetState({ ...data, email: data.email || authEmail || "" }, targetUid, currentStoredToken);
       }, (err) => {
         console.warn("Cadet dashboard snapshot error:", err);
+        setDashboardHeaderStatus("Sync Issue", err.code || "Retry refresh");
       });
     }
+
+    onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && firebaseUser.uid) {
+        localUid = firebaseUser.uid;
+        try {
+          localStorage.setItem("phantom_uid", firebaseUser.uid);
+          if (firebaseUser.email) localStorage.setItem("phantom_user_email", firebaseUser.email);
+        } catch (e) {}
+        startCadetDashboardListener(firebaseUser.uid, firebaseUser.email || "");
+      } else {
+        const fallbackUid = localStorage.getItem("phantom_uid");
+        const fallbackToken = localStorage.getItem("phantom_session_token");
+        if (fallbackUid && fallbackToken) {
+          startCadetDashboardListener(fallbackUid, localStorage.getItem("phantom_user_email") || "");
+        } else {
+          window.location.href = "intro.html";
+        }
+      }
+    });
 
     function applyPaidBatchAccess(batchId, isUnlocked) {
       const card = document.getElementById("card-" + batchId);
