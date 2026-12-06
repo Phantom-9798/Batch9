@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
-- {
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -302,7 +302,7 @@
         <div class="w-12 h-12 rounded-xl bg-amber-400/20 border border-amber-400 flex items-center justify-center shrink-0 font-stencil text-amber-300 text-lg shadow">TP</div>
         <div class="overflow-hidden">
           <h3 id="sidebarProfileName" class="font-orbitron font-bold text-sm text-white truncate">Loading Cadet...</h3>
-          <p id="sidebarProfileEmail" class="text-xs text-neutral-400 font-mono truncate">cadet@teamphantom.in</p>
+          <p id="sidebarProfileEmail" class="text-xs text-neutral-400 font-mono truncate">Verifying Email...</p>
           <span class="inline-flex items-center gap-1 mt-1 text-[9px] font-orbitron bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded font-bold uppercase tracking-wider border border-amber-400/30">VERIFIED CADET</span>
         </div>
       </div>
@@ -1189,6 +1189,16 @@
 
     function renderFreeLecturesListItems(container, lectures, subjectName, batchId) {
       container.innerHTML = "";
+      if (!Array.isArray(lectures) || lectures.length === 0) {
+        container.innerHTML = `
+          <div class="armor-panel rounded-2xl p-8 text-center w-full">
+            <h3 class="font-orbitron font-extrabold text-sm text-amber-400 mb-1">No Free Lectures Available Yet</h3>
+            <p class="text-xs text-neutral-400 font-body">Lectures for this module will be uploaded soon.</p>
+          </div>
+        `;
+        return;
+      }
+
       const badgeStyles = [
         { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
         { bg: "linear-gradient(135deg, #3b82f6, #1d4ed8)", shadow: "rgba(59,130,246,0.4)" },
@@ -1199,10 +1209,10 @@
 
       let html = "";
       lectures.forEach((lec, idx) => {
+        const lecId = String(lec.id || "").trim();
         const lecTitle = lec.title || `${subjectName} Lecture #${idx + 1}`;
         const durationText = lec.duration || "HD Session";
         const descText = lec.description || "Tactical lecture notes & video session.";
-        const videoUrl = lec.url || "#";
         const notesUrl = lec.notesUrl || lec.pdfUrl || "";
 
         const badgeIndex = idx % badgeStyles.length;
@@ -1222,7 +1232,7 @@
               </div>
             </div>
             <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
-              <button onclick="window.watchFreeLectureAction('${batchId}', '${subjectName}', '${lecTitle.replace(/'/g, "\'")}', '${encodeURIComponent(videoUrl)}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer shadow cursor-pointer phantom-btn">
+              <button onclick="window.watchFreeLectureAction('${batchId}', '${subjectName}', '${lecTitle.replace(/'/g, "\\'")}', '${lecId.replace(/'/g, "\\'")}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer shadow cursor-pointer phantom-btn">
                 ▶ Watch
               </button>
               <button onclick="${notesUrl ? `window.open('${notesUrl}', '_blank')` : `alert('Notes will be uploaded soon!')`}" class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
@@ -1247,6 +1257,16 @@
       container.innerHTML = `<div class="text-center text-amber-400 font-orbitron text-xs py-8 animate-pulse">LOADING LECTURES DOSSIER...</div>`;
 
       try {
+        if (window.PhantomRoot && typeof window.PhantomRoot.getLectures === "function") {
+          const apiLectures = await window.PhantomRoot.getLectures(batchId, subjectName);
+          const filtered = (apiLectures || []).filter((item) => {
+            if (!item.mode) return true;
+            return String(item.mode).toLowerCase().trim() === String(modeVal || "live").toLowerCase().trim();
+          });
+          renderFreeLecturesListItems(container, filtered, subjectName, batchId);
+          return;
+        }
+
         const q = query(
           collection(db, "free_tactical_curriculum"),
           where("squadron", "==", batchId),
@@ -1259,14 +1279,6 @@
         querySnapshot.forEach((docSnap) => {
           lectures.push({ id: docSnap.id, ...docSnap.data() });
         });
-
-        if (lectures.length === 0) {
-          lectures = [
-            { id: "demo_1", title: `${subjectName} - Orientation & Foundation Lecture`, duration: "45m", description: "Core tactical breakdown and concepts overview.", url: "https://www.youtube.com/embed/dQw4w9WgXcQ", notesUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" },
-            { id: "demo_2", title: `${subjectName} - Advanced Problem Solving Drill`, duration: "1h 12m", description: "High-yield previous year questions and shortcut tricks.", url: "https://www.youtube.com/embed/dQw4w9WgXcQ", notesUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" },
-            { id: "demo_3", title: `${subjectName} - Master Revision & Practice Set`, duration: "58m", description: "Comprehensive practice session with expert tips.", url: "https://www.youtube.com/embed/dQw4w9WgXcQ", notesUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" }
-          ];
-        }
 
         lectures.sort((a, b) => (a.order || 0) - (b.order || 0));
         renderFreeLecturesListItems(container, lectures, subjectName, batchId);
@@ -1281,11 +1293,29 @@
       }
     }
 
-    window.watchFreeLectureAction = function(batchId, subjectName, lectureTitle, encodedUrl) {
-      const decodedUrl = decodeURIComponent(encodedUrl);
-      sessionStorage.setItem("phantom_current_video", decodedUrl);
-      sessionStorage.setItem("phantom_current_title", lectureTitle + " (" + batchId.toUpperCase() + ")");
-      window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}`;
+    window.watchFreeLectureAction = async function(batchId, subjectName, lectureTitle, lectureId) {
+      if (!lectureId) {
+        alert("Lecture stream is not available.");
+        return;
+      }
+      if (window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+        try {
+          const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
+          if (resolved && resolved.stream_token) {
+            const baseUrl = window.PhantomRoot.backendUrl || "https://p53j8b.bot-keep.xyz";
+            const frameUrl = `${baseUrl}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
+            sessionStorage.setItem("phantom_current_stream_token", String(resolved.stream_token));
+            sessionStorage.setItem("phantom_current_video", frameUrl);
+            sessionStorage.setItem("phantom_current_title", (resolved.title || lectureTitle) + " (" + batchId.toUpperCase() + ")");
+            window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}`;
+            return;
+          }
+        } catch (e) {
+          alert(e.message || "Unable to start stream.");
+          return;
+        }
+      }
+      alert("Stream resolver unavailable.");
     }
 
     window.backToFreeSubjectsGrid = function() {
@@ -1621,7 +1651,6 @@
         }
       }
 
-      // Trigger takeover logout ONLY when another device explicitly overwrote activeSession with a different non-empty token
       if (
         typeof data.activeSession === "string" &&
         data.activeSession.trim() !== "" &&
@@ -1639,9 +1668,12 @@
         updatePaidAuthRequestNotice(cachedCadetData);
       }
 
+      const resolvedEmail = data.email || localStorage.getItem("phantom_user_email") || "";
       document.getElementById('cadetNameDisplay').innerText = data.name || "Cadet";
       document.getElementById('sidebarProfileName').innerText = data.name || "Cadet";
-      document.getElementById('sidebarProfileEmail').innerText = data.email || "";
+      document.getElementById('sidebarProfileEmail').innerText = resolvedEmail;
+      const topEmailEl = document.getElementById('cadetEmailDisplay');
+      if (topEmailEl) topEmailEl.innerText = resolvedEmail || "Verified";
 
       const allowed = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
@@ -1841,6 +1873,7 @@
       try {
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
+        localStorage.removeItem("phantom_user_email");
         sessionStorage.clear();
       } catch (e) {}
       if (uidToClear) {
