@@ -603,3 +603,80 @@ body:has(#subjectsContainer) header button[onclick*="terminateCadetSession"] {
 body:has(#phantomConsoleScreen) > header button[onclick*="history.back"] {
   color:#dbeafe !important; background:linear-gradient(105deg,rgba(29,78,216,.36),rgba(3,105,161,.2)) !important; border-color:rgba(96,165,250,.62) !important;
 }
+
+/* Mobile compatibility & button visibility refinements */
+html,
+body {
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  min-height: 100dvh !important;
+}
+
+header a,
+header button,
+.lecture-rect-actions button,
+.tp-mark-complete-btn,
+.tp-player-completion {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+@media (max-width: 700px) {
+  header > div,
+  header .flex.items-center.justify-between {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  header a,
+  header button {
+    min-height: 36px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    font-size: 10.5px !important;
+  }
+
+  .tp-brand-wordmark {
+    transform: scaleX(1.04) !important;
+    letter-spacing: .06em !important;
+  }
+
+  .tp-service-markers {
+    gap: 6px !important;
+  }
+
+  .tp-service-markers span {
+    padding: 5px 8px !important;
+    font-size: 9px !important;
+  }
+
+  .lecture-rect-main-top {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .lecture-rect-actions {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: stretch !important;
+    gap: 8px !important;
+  }
+
+  .lecture-rect-actions button {
+    flex: 1 1 30% !important;
+    min-width: 84px !important;
+    min-height: 38px !important;
+  }
+
+  .mt-2.pt-2.border-t.border-amber-500\/20.flex {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+}
+
+#phantomInPagePlayerStage > footer,
+body > footer {
+  margin-top: auto !important;
+}
