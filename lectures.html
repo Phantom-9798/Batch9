@@ -8,19 +8,19 @@
   <title>TEAM PHANTOM | Tactical Lecture Console</title>
 
   <script>
-    (() => {
-      window.__phantomAllowNavigation = false;
-      window.phantomNavigate = function (url) {
-        window.__phantomAllowNavigation = true;
-        window.location.href = url;
-      };
-      window.addEventListener("beforeunload", function () {
-        if (typeof window.__phantomOnPageExit === "function") {
-          try { window.__phantomOnPageExit(); } catch (err) {}
-        }
-      });
-    })();
-  </script>
+      (() => {
+        window.__phantomAllowNavigation = false;
+        window.phantomNavigate = function (url) {
+          window.__phantomAllowNavigation = true;
+          window.location.href = url;
+        };
+        window.addEventListener("beforeunload", function () {
+          if (typeof window.__phantomOnPageExit === "function") {
+            try { window.__phantomOnPageExit(); } catch (err) {}
+          }
+        });
+      })();
+    </script>
 
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -33,7 +33,6 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import {
       getFirestore,
       doc,
@@ -51,26 +50,15 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
     const db = getFirestore(app);
-
-    window.__phantomGetIdToken = async function (forceRefresh = false) {
-      try {
-        if (auth && auth.currentUser) {
-          return await auth.currentUser.getIdToken(forceRefresh);
-        }
-      } catch (e) {}
-      return "";
-    };
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
     let currentMode = "live";
     let latestRenderedLectures = [];
-    let unsubscribeCadetDoc = null;
     let unsubscribeCurriculum = null;
     let isTakeoverLogoutTriggered = false;
-    let initialLecturesLoaded = false;
+    let lecturesLoadedOnce = false;
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -80,42 +68,28 @@
       { bg: "linear-gradient(135deg, #f59e0b, #d97706)", shadow: "rgba(245,158,11,0.4)" }
     ];
 
+    const localUid = localStorage.getItem("phantom_uid");
+    const localToken = localStorage.getItem("phantom_session_token");
+
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
       if (unsubscribeCurriculum) {
         try { unsubscribeCurriculum(); } catch (err) {}
       }
-      if (unsubscribeCadetDoc) {
-        try { unsubscribeCadetDoc(); } catch (err) {}
-      }
       try {
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
-        localStorage.removeItem("phantom_user_email");
         sessionStorage.clear();
       } catch (e) {}
       alert("Your device has been logged in into another device logging out");
       window.phantomNavigate("intro.html");
     }
 
-    function startCadetSessionWatch(targetUid) {
-      if (!targetUid) {
-        window.phantomNavigate("intro.html");
-        return;
-      }
-      if (unsubscribeCadetDoc) {
-        try { unsubscribeCadetDoc(); } catch (err) {}
-      }
-
-      const activeToken = localStorage.getItem("phantom_session_token") || "";
-
-      if (!initialLecturesLoaded) {
-        initialLecturesLoaded = true;
-        renderLecturesList();
-      }
-
-      unsubscribeCadetDoc = onSnapshot(doc(db, "cadets", targetUid), (docSnap) => {
+    if (!localUid || !localToken) {
+      window.phantomNavigate("intro.html");
+    } else {
+      onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
         if (isTakeoverLogoutTriggered) return;
         if (!docSnap.exists()) {
           if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
@@ -125,28 +99,18 @@
         }
 
         const data = docSnap.data() || {};
-        const latestToken = localStorage.getItem("phantom_session_token") || activeToken;
-        if (data.activeSession && latestToken && data.activeSession !== latestToken) {
+
+        if (data.activeSession && localToken && data.activeSession !== localToken) {
           triggerOtherDeviceLogout();
           return;
         }
-      }, () => {});
-    }
 
-    onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser && firebaseUser.uid) {
-        try { localStorage.setItem("phantom_uid", firebaseUser.uid); } catch (e) {}
-        startCadetSessionWatch(firebaseUser.uid);
-      } else {
-        const fallbackUid = localStorage.getItem("phantom_uid");
-        const fallbackToken = localStorage.getItem("phantom_session_token");
-        if (fallbackUid && fallbackToken) {
-          startCadetSessionWatch(fallbackUid);
-        } else {
-          window.phantomNavigate("intro.html");
+        if (!lecturesLoadedOnce) {
+          lecturesLoadedOnce = true;
+          renderLecturesList();
         }
-      }
-    });
+      });
+    }
 
     function extractYouTubeId(urlOrId) {
       if (!urlOrId) return "";
@@ -574,7 +538,7 @@
           }
         },
         (err) => {
-          console.warn("Curriculum snapshot error:", err);
+          console.warn("Curriculum sync error:", err);
           displayLectures([], currentSubject, mode);
         }
       );
@@ -648,14 +612,6 @@
                   </button>
                   <button
                     type="button"
-                    data-row-dl-btn="${escapeAttrText(lecKey)}"
-                    onclick="window.handleRowDownloadClick('${lecKey}')"
-                    class="px-4 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 hover:bg-emerald-500/20 text-emerald-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
-                  >
-                    ⬇ Download
-                  </button>
-                  <button
-                    type="button"
                     onclick="window.openClassNotes('${lec.pdfUrl}')"
                     class="tp-notes-btn px-4 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
@@ -663,7 +619,6 @@
                   </button>
                 </div>
               </div>
-              <div class="row-unavailable-notice" data-row-unavail="${escapeAttrText(lecKey)}"></div>
             </div>
           `;
         })
@@ -671,10 +626,6 @@
 
       container.innerHTML = rowsHtml;
       syncAllRenderedCompletionButtons();
-
-      if (typeof window.syncAllLectureRowDownloadStates === "function") {
-        window.syncAllLectureRowDownloadStates();
-      }
     }
 
     window.getCurrentSquadronKey = function () {
@@ -689,26 +640,26 @@
       }) || null;
     };
 
-    window.playLectureVideo = async function (videoId, title, lecKey) {
+    window.playLectureVideo = function (videoId, title, lecKey) {
       const activeSq = normalizeSquadronKey(currentBatch);
       const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || title || "TACTICAL SESSION";
-      const backendLectureId = (lecObj && lecObj.lectureId) || "";
+      const targetSource = String((lecObj && lecObj.videoId) || videoId || "").trim();
 
-      if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
-        const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
-        if (navigated) return;
+      if (!targetSource || targetSource === "#") {
+        alert("It will be uploaded very soon.");
+        return;
       }
 
-      if (!videoId || videoId === "#") { alert("It will be uploaded very soon."); return; }
       try {
-        sessionStorage.setItem("phantom_current_video", String(videoId));
+        sessionStorage.setItem("phantom_current_video", targetSource);
         sessionStorage.setItem("phantom_current_title", cleanTitle);
         sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
         sessionStorage.setItem("phantom_active_squadron", activeSq);
         localStorage.setItem("phantom_active_squadron", activeSq);
         sessionStorage.setItem("phantom_return_url", window.location.href);
       } catch (e) {}
+
       window.phantomNavigate("player.html?batch=" + encodeURIComponent(activeSq));
     };
 
@@ -728,7 +679,6 @@
     window.terminateCadetSession = function () {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
-      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       window.phantomNavigate("intro.html");
     };
@@ -818,186 +768,6 @@
     .lecture-rect-row:hover {
       border-color: #0ea5e9;
       box-shadow: 0 0 25px rgba(14, 165, 233, 0.25);
-    }
-
-    .row-unavailable-notice {
-      display: none;
-      width: 100%;
-      padding: 7px 12px;
-      border-radius: 9px;
-      background: rgba(69, 39, 5, 0.55);
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      color: #fcd34d;
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-    }
-
-    .row-unavailable-notice.active {
-      display: block;
-    }
-
-    .row-dl-btn-downloaded {
-      background: linear-gradient(135deg, #0284c7, #2563eb) !important;
-      color: #ffffff !important;
-      border-color: #38bdf8 !important;
-    }
-
-    /* CENTER IN-PAGE DOWNLOAD MODAL BOX */
-    .phantom-center-dl-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 2147483647;
-      background: rgba(2, 6, 23, 0.82);
-      backdrop-filter: blur(5px);
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .phantom-center-dl-backdrop.active {
-      display: flex;
-    }
-
-    .phantom-center-dl-box {
-      width: 100%;
-      max-width: 440px;
-      background: rgba(6, 12, 30, 0.98);
-      border: 2px solid rgba(251, 191, 36, 0.8);
-      box-shadow: 0 0 45px rgba(0, 0, 0, 0.95), 0 0 24px rgba(16, 185, 129, 0.25);
-      border-radius: 16px;
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      position: relative;
-    }
-
-    .phantom-center-dl-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .phantom-center-dl-top-msg {
-      font-family: "Orbitron", sans-serif;
-      font-size: 12px;
-      font-weight: 900;
-      color: #fbbf24;
-      line-height: 1.45;
-      letter-spacing: 0.4px;
-    }
-
-    .phantom-center-dl-cut-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      border: 1px solid rgba(248, 113, 113, 0.55);
-      background: rgba(127, 29, 29, 0.45);
-      color: #fca5a5;
-      font-family: "Orbitron", sans-serif;
-      font-size: 13px;
-      font-weight: 900;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: 0.2s ease;
-    }
-
-    .phantom-center-dl-cut-btn:hover {
-      background: #dc2626;
-      color: #ffffff;
-    }
-
-    .phantom-center-dl-title {
-      font-family: "Orbitron", sans-serif;
-      font-size: 11px;
-      font-weight: 800;
-      color: #e2e8f0;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 10px;
-      padding: 8px 10px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .phantom-center-dl-progress-wrap {
-      width: 100%;
-      height: 8px;
-      background: rgba(255, 255, 255, 0.12);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .phantom-center-dl-progress-fill {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, #10b981, #38bdf8);
-      transition: width 0.2s ease;
-    }
-
-    .phantom-center-dl-pct-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .phantom-center-dl-pct-info {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: "Orbitron", sans-serif;
-      font-size: 12px;
-      font-weight: 900;
-      color: #6ee7b7;
-    }
-
-    .phantom-center-dl-mb-info {
-      font-family: monospace;
-      font-size: 11px;
-      color: #cbd5e1;
-    }
-
-    .phantom-center-dl-cancel-btn {
-      background: rgba(153, 27, 27, 0.85);
-      color: #fecaca;
-      border: 1px solid rgba(248, 113, 113, 0.7);
-      border-radius: 9px;
-      padding: 6px 12px;
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 900;
-      cursor: pointer;
-      transition: 0.2s ease;
-    }
-
-    .phantom-center-dl-cancel-btn:hover {
-      background: #dc2626;
-      color: #ffffff;
-    }
-
-    .phantom-center-dl-bottom-warn {
-      font-family: "Inter", sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-      color: #fca5a5;
-      background: rgba(69, 10, 10, 0.45);
-      border: 1px solid rgba(248, 113, 113, 0.35);
-      border-radius: 9px;
-      padding: 8px 10px;
-      text-align: center;
-      line-height: 1.4;
     }
 
     @media (max-width: 640px) {
@@ -1109,43 +879,7 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
-  <!-- CENTER IN-PAGE DOWNLOAD STATUS BOX (SINGLE ACTIVE DOWNLOAD AT A TIME) -->
-  <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
-    <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
-      <div class="phantom-center-dl-header">
-        <div class="phantom-center-dl-top-msg">
-          Download in progress. Kindly wait till full download.
-        </div>
-        <button type="button" id="centerDlCutBtn" onclick="window.cancelActivePortalDownloadBox()" class="phantom-center-dl-cut-btn" title="Close & Cancel Download">
-          ✕
-        </button>
-      </div>
-
-      <div id="centerDlLectureTitle" class="phantom-center-dl-title">
-        Tactical Lecture Session
-      </div>
-
-      <div class="phantom-center-dl-progress-wrap">
-        <div id="centerDlProgressBar" class="phantom-center-dl-progress-fill"></div>
-      </div>
-
-      <div class="phantom-center-dl-pct-row">
-        <div class="phantom-center-dl-pct-info">
-          <span id="centerDlPctText">0%</span>
-          <span id="centerDlMbText" class="phantom-center-dl-mb-info">0 MB / 0 MB</span>
-        </div>
-        <button type="button" id="centerDlCancelBtn" onclick="window.cancelActivePortalDownloadBox()" class="phantom-center-dl-cancel-btn">
-          ✕ Cancel Download
-        </button>
-      </div>
-
-      <div class="phantom-center-dl-bottom-warn">
-        Do not exit the page. Going back will cancel the download.
-      </div>
-    </div>
-  </div>
-
-<header class="w-full pt-6 pb-4 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-50">
+  <header class="w-full pt-6 pb-4 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-50">
     <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-4">
         <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-black border border-amber-400 p-1 shadow-[0_0_20px_rgba(255,215,0,0.3)] shrink-0 flex items-center justify-center">
@@ -1274,229 +1008,6 @@
         });
       });
     })();
-  </script>
-
-  <script>
-    // Lecture-list download controller. Video playback lives exclusively in player.html.
-    const PHANTOM_PROXY_BASE = (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
-    let activeDownloadController = null;
-    let activeDownloadingLectureId = null;
-
-    function getCurrentPlayerSquadron() {
-      const fromPage = typeof window.getCurrentSquadronKey === "function" ? window.getCurrentSquadronKey() : "";
-      if (fromPage) return String(fromPage).toLowerCase().trim();
-      const fromUrl = new URLSearchParams(window.location.search).get("batch") || new URLSearchParams(window.location.search).get("squadron");
-      if (fromUrl) return String(fromUrl).toLowerCase().trim();
-      return String(sessionStorage.getItem("phantom_active_squadron") || localStorage.getItem("phantom_active_squadron") || "cds").toLowerCase().trim();
-    }
-
-    function extractPlayerYouTubeId(input) {
-      if (!input) return null;
-      const value = String(input).trim();
-      if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
-      const match = value.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-      return match ? match[1] : null;
-    }
-    function extractGoogleDriveId(input) {
-      if (!input) return null;
-      const value = String(input).trim();
-      const match = value.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) || value.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
-      if (match && (/drive\.google\.com|docs\.google\.com/i.test(value) || /drive\.google\.com/i.test(value))) return match[1];
-      const loose = value.match(/drive\.google\.com\/.*\/d\/([a-zA-Z0-9_-]+)/i);
-      if (loose) return loose[1];
-      return /^[a-zA-Z0-9_-]{20,}$/.test(value) ? value : null;
-    }
-    function isArchiveSourceUrl(input) { return !!input && /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(input).trim()); }
-    function isSupportedPortalDownloadSource(source) {
-      const value = String(source || "").trim();
-      if (!value || value === "#") return false;
-      if (value.startsWith("tok:")) return true;
-      return !extractPlayerYouTubeId(value) && (isArchiveSourceUrl(value) || !!extractGoogleDriveId(value));
-    }
-    function normalizeArchiveDirectUrl(url) {
-      if (!url) return url;
-      const value = String(url).trim();
-      const match = value.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
-      return match && !/\.(mp4|webm|ogg)(\?|$)/i.test(value) ? "https://archive.org/download/" + match[1] + "/" + match[1] + ".mp4" : value;
-    }
-
-    function openPhantomDB() {
-      return new Promise((resolve, reject) => {
-        if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
-        const req = indexedDB.open("phantom_portal_downloads", 1);
-        req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains("lectures")) e.target.result.createObjectStore("lectures", { keyPath: "id" }); };
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = () => reject(new Error("IndexedDB open error"));
-      });
-    }
-    async function saveToPortalIndexedDB(item) {
-      const db = await openPhantomDB();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction("lectures", "readwrite");
-        tx.objectStore("lectures").put(item);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(new Error("IndexedDB write error"));
-      });
-      db.close?.();
-    }
-    async function getDownloadedLectureById(id, expectedSquadron) {
-      try {
-        const db = await openPhantomDB();
-        const record = await new Promise(resolve => {
-          const tx = db.transaction("lectures", "readonly");
-          const req = tx.objectStore("lectures").get(String(id));
-          req.onsuccess = () => {
-            const item = req.result;
-            if (!item || !item.blob || item.blob.size <= 0) return resolve(null);
-            if (expectedSquadron && String(item.squadron || "").toLowerCase().trim() !== String(expectedSquadron).toLowerCase().trim()) return resolve(null);
-            resolve(item);
-          };
-          req.onerror = () => resolve(null);
-        });
-        db.close?.();
-        return record;
-      } catch (e) { return null; }
-    }
-    function showDownloadBox(title, pct, mbText) {
-      const backdrop = document.getElementById("phantomCenterDownloadBackdrop");
-      const titleEl = document.getElementById("centerDlLectureTitle");
-      const pctEl = document.getElementById("centerDlPctText");
-      const mbEl = document.getElementById("centerDlMbText");
-      const bar = document.getElementById("centerDlProgressBar");
-      if (titleEl) titleEl.innerText = title || "Tactical Lecture Session";
-      if (pctEl) pctEl.innerText = (Number(pct) || 0) + "%";
-      if (mbEl) mbEl.innerText = mbText || "0 MB / -- MB";
-      if (bar) bar.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + "%";
-      if (backdrop) backdrop.classList.add("active");
-    }
-    function closeDownloadBox() { document.getElementById("phantomCenterDownloadBackdrop")?.classList.remove("active"); }
-    function showRowUnavailableNotice(key, message) {
-      const el = document.querySelector('[data-row-unavail="' + key + '"]');
-      if (el) { el.innerText = message || "Download facility is not available for this lecture"; el.classList.add("active"); }
-    }
-    function clearRowUnavailableNotice(key) {
-      const el = document.querySelector('[data-row-unavail="' + key + '"]');
-      if (el) { el.innerText = ""; el.classList.remove("active"); }
-    }
-    function markRowAsDownloaded(key) {
-      clearRowUnavailableNotice(key);
-      const btn = document.querySelector('[data-row-dl-btn="' + key + '"]');
-      if (btn) { btn.classList.add("row-dl-btn-downloaded"); btn.innerText = "Downloaded"; }
-    }
-    function resetRowDownloadButton(key) {
-      const btn = document.querySelector('[data-row-dl-btn="' + key + '"]');
-      if (btn) { btn.classList.remove("row-dl-btn-downloaded"); btn.innerText = "⬇ Download"; }
-    }
-    window.syncAllLectureRowDownloadStates = async function () {
-      const squadron = getCurrentPlayerSquadron();
-      for (const row of document.querySelectorAll(".lecture-rect-row[data-lec-key]")) {
-        const key = row.getAttribute("data-lec-key");
-        const record = await getDownloadedLectureById(key, squadron);
-        if (record) markRowAsDownloaded(key); else resetRowDownloadButton(key);
-      }
-    };
-    window.navigateToDownloadedPlayer = async function (lecKey, title, squadron) {
-      const activeSq = String(squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
-      const record = await getDownloadedLectureById(lecKey, activeSq);
-      if (!record) return false;
-      const finalTitle = String(title || record.name || "Downloaded Lecture");
-      try {
-        sessionStorage.setItem("phantom_downloaded_lecture_id", String(record.id));
-        sessionStorage.setItem("phantom_downloaded_lecture_squadron", activeSq);
-        sessionStorage.setItem("phantom_downloaded_lecture_title", finalTitle);
-        sessionStorage.setItem("phantom_current_title", finalTitle);
-      } catch (e) {}
-      window.phantomNavigate("downloadedplayer.html?id=" + encodeURIComponent(String(record.id)) + "&squadron=" + encodeURIComponent(activeSq) + "&title=" + encodeURIComponent(finalTitle));
-      return true;
-    };
-    async function executeSinglePortalDownload(config) {
-      const key = config.id;
-      const title = config.title || "TACTICAL SESSION";
-      let source = String(config.rawSource || "").trim();
-      const squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
-      if (activeDownloadController) { showDownloadBox(title, 0, "Another download is already active"); return; }
-      const existing = await getDownloadedLectureById(key, squadron);
-      if (existing) { markRowAsDownloaded(key); return; }
-
-      if (!isSupportedPortalDownloadSource(source) && config.lectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
-        try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(config.lectureId);
-          if (resolved && resolved.stream_token) {
-            source = "tok:" + String(resolved.stream_token);
-          }
-        } catch (e) {
-          showRowUnavailableNotice(key, e.message || "Download facility is not available for this lecture");
-          return;
-        }
-      }
-
-      if (!isSupportedPortalDownloadSource(source)) { showRowUnavailableNotice(key, "Download facility is not available for this lecture"); return; }
-      clearRowUnavailableNotice(key);
-      const driveId = extractGoogleDriveId(source);
-      const safeName = encodeURIComponent((title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
-      const target = source.startsWith("tok:")
-        ? PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(source) + "&filename=" + safeName
-        : driveId
-          ? PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent("https://drive.google.com/file/d/" + encodeURIComponent(driveId) + "/view") + "&filename=" + safeName
-          : isArchiveSourceUrl(source)
-            ? PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(source) + "&filename=" + safeName
-            : normalizeArchiveDirectUrl(source);
-      activeDownloadController = new AbortController();
-      activeDownloadingLectureId = key;
-      showDownloadBox(title, 1, "Preparing download...");
-      try {
-        const response = await fetch(target, { signal: activeDownloadController.signal });
-        if (!response.ok) throw new Error("Fetch failed (" + response.status + ")");
-        const total = Number(response.headers.get("content-length") || 0);
-        const reader = response.body?.getReader ? response.body.getReader() : null;
-        const chunks = [];
-        let received = 0;
-        if (reader) {
-          while (true) {
-            const part = await reader.read();
-            if (part.done) break;
-            chunks.push(part.value); received += part.value.length;
-            const mb = (received / 1048576).toFixed(1);
-            const pct = total > 0 ? Math.min(99, Math.round(received / total * 100)) : Math.min(92, 2 + chunks.length * 2);
-            showDownloadBox(title, pct, total > 0 ? mb + " MB / " + (total / 1048576).toFixed(1) + " MB" : mb + " MB");
-          }
-        } else {
-          const blob = await response.blob(); chunks.push(blob); received = blob.size;
-        }
-        const blob = new Blob(chunks, { type: "video/mp4" });
-        if (!blob.size) throw new Error("Empty video data");
-        await saveToPortalIndexedDB({ id: key, name: title, url: target, squadron, blob, sizeMB: Number((blob.size / 1048576).toFixed(1)), savedAt: Date.now() });
-        showDownloadBox(title, 100, (blob.size / 1048576).toFixed(1) + " MB • Saved offline");
-        markRowAsDownloaded(key);
-        setTimeout(closeDownloadBox, 900);
-      } catch (error) {
-        closeDownloadBox();
-        if (error?.name === "AbortError") showRowUnavailableNotice(key, "Download cancelled");
-        else showRowUnavailableNotice(key, "Download failed. Please check link or try again.");
-      } finally {
-        activeDownloadController = null;
-        activeDownloadingLectureId = null;
-      }
-    }
-    window.handleRowDownloadClick = async function (lecKey) {
-      if (activeDownloadController) { showDownloadBox("Active download", 0, "One download allowed at a time"); return; }
-      const lecture = window.getLectureByRowKey ? window.getLectureByRowKey(lecKey) : null;
-      if (!lecture) return;
-      const source = String(lecture.videoId || "").trim();
-      const squadron = getCurrentPlayerSquadron();
-      if (await getDownloadedLectureById(lecKey, squadron)) { markRowAsDownloaded(lecKey); return; }
-      if (!isSupportedPortalDownloadSource(source) && !lecture.lectureId) { showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture"); return; }
-      await executeSinglePortalDownload({ id: lecKey, lectureId: lecture.lectureId || "", title: lecture.title || "TACTICAL SESSION", rawSource: source, squadron });
-    };
-    window.cancelActivePortalDownloadBox = function () {
-      if (activeDownloadController) activeDownloadController.abort();
-      activeDownloadController = null; activeDownloadingLectureId = null; closeDownloadBox();
-    };
-    window.__phantomOnPageExit = function () {
-      if (activeDownloadController) { try { activeDownloadController.abort(); } catch (e) {} }
-      activeDownloadController = null; activeDownloadingLectureId = null;
-    };
-    document.addEventListener("DOMContentLoaded", () => window.syncAllLectureRowDownloadStates?.(), { once: true });
   </script>
 <script src="assets/js/phantom-ui.js" defer></script>
 </body>
