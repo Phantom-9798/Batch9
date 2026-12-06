@@ -459,84 +459,74 @@
         .replace(/>/g, "&gt;");
     }
 
-    function modeMatches(itemMode, targetMode) {
-      const m = String(itemMode || "").toLowerCase().trim();
-      const t = String(targetMode || "live").toLowerCase().trim();
-      if (!m || m === "both" || m === "all") return true;
-      return m === t;
-    }
-
-    function subjectMatches(itemSubj, targetSubj) {
-      const a = String(itemSubj || "").trim().toLowerCase();
-      const b = String(targetSubj || "").trim().toLowerCase();
-      if (!a || !b) return true;
-      return a === b;
-    }
-
     function processSnapshotDocs(docsArray) {
-      const exactLectures = [];
-      const squadronLectures = [];
-      const allLectures = [];
-      const seenExact = new Set();
-      const seenSq = new Set();
-      const seenAll = new Set();
+      const exactMatches = [];
+      const otherMatches = [];
+      const seenIds = new Set();
+
+      const normTargetSubj = String(currentSubject || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const normTargetBatch = normalizeSquadronKey(currentBatch);
+      const normTargetMode = String(currentMode || "live").trim().toLowerCase();
 
       docsArray.forEach((entry, idx) => {
-        const docId = entry.id;
-        const d = entry.data || {};
-        const vUrl = String(d.url || d.videoUrl || d.lectureId || docId || "").trim();
-        const cleanTitle = String(d.title || "TACTICAL SESSION").trim();
-        const docSq = String(d.squadron || "").toLowerCase().trim();
-        const docSubj = String(d.subject || "").trim();
-        const docMode = String(d.mode || "").trim();
-        const uniqueKey = (vUrl || cleanTitle || docId).toLowerCase();
+        const docId = String(entry.id || idx);
+        if (seenIds.has(docId)) return;
+        seenIds.add(docId);
 
-        const itemObj = {
+        const d = entry.data || {};
+        const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || d.lectureId || docId).trim();
+        const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
+        const docSq = String(d.squadron || d.batch || "").trim().toLowerCase();
+        const docSubj = String(d.subject || d.category || "").trim();
+        const docMode = String(d.mode || "").trim().toLowerCase();
+
+        const normDocSubj = docSubj.toLowerCase().replace(/\s+/g, " ");
+        const isExact =
+          (!normTargetBatch || !docSq || docSq === normTargetBatch) &&
+          (!normTargetSubj || !normDocSubj || normDocSubj === normTargetSubj || normDocSubj.includes(normTargetSubj) || normTargetSubj.includes(normDocSubj)) &&
+          (!normTargetMode || !docMode || docMode === normTargetMode || docMode === "both" || docMode === "all");
+
+        const baseItem = {
           lectureNo: String(d.order || idx + 1).padStart(2, "0"),
           lectureId: docId,
-          rowKey: computeLectureRowId(docSq || currentBatch, cleanTitle, vUrl, docId),
-          title: cleanTitle,
-          rawTitle: cleanTitle,
+          rowKey: computeLectureRowId(docSq || currentBatch, rawTitle, vUrl, docId),
+          rawTitle,
+          title: isExact ? rawTitle : `${rawTitle} [${docSq || "all"} • ${docSubj || "general"} • ${docMode || "live"}]`,
           duration: d.duration || "",
           videoId: vUrl,
-          pdfUrl: d.pdfUrl || "#",
-          order: Number(d.order) || 999
+          pdfUrl: d.pdfUrl || d.notesUrl || "#",
+          order: Number(d.order) || (idx + 1)
         };
 
-        const labeledObj = {
-          ...itemObj,
-          title: `${cleanTitle} [${docSq || "?"} • ${docSubj || "?"} • ${docMode || "?"}]`
-        };
-
-        if (!seenAll.has(uniqueKey)) {
-          seenAll.add(uniqueKey);
-          allLectures.push(labeledObj);
-        }
-
-        if (docSq === currentBatch && !seenSq.has(uniqueKey)) {
-          seenSq.add(uniqueKey);
-          squadronLectures.push(labeledObj);
-        }
-
-        if (docSq === currentBatch && subjectMatches(docSubj, currentSubject) && modeMatches(docMode, currentMode)) {
-          if (!seenExact.has(uniqueKey)) {
-            seenExact.add(uniqueKey);
-            exactLectures.push(itemObj);
-          }
+        if (isExact) {
+          exactMatches.push(baseItem);
+        } else {
+          otherMatches.push(baseItem);
         }
       });
 
-      exactLectures.sort((a, b) => a.order - b.order);
-      squadronLectures.sort((a, b) => a.order - b.order);
-      allLectures.sort((a, b) => a.order - b.order);
+      exactMatches.sort((a, b) => a.order - b.order);
+      otherMatches.sort((a, b) => a.order - b.order);
 
-      if (exactLectures.length > 0) {
-        displayLectures(exactLectures, currentSubject, currentMode);
-      } else if (squadronLectures.length > 0) {
-        displayLectures(squadronLectures, currentSubject, currentMode);
-      } else {
-        displayLectures(allLectures, currentSubject, currentMode);
-      }
+      const combinedList = exactMatches.length > 0 ? exactMatches : otherMatches;
+      displayLectures(combinedList, currentSubject, currentMode);
+    }
+
+    function showFirestoreErrorNotice(err) {
+      const container = document.getElementById("lecturesContainer");
+      const countBadge = document.getElementById("lectureCountBadge");
+      if (countBadge) countBadge.innerText = "SYNC ERROR";
+      if (!container) return;
+      container.innerHTML = `
+        <div class="armor-panel rounded-2xl p-8 text-center border border-red-500/60 w-full">
+          <h3 class="font-orbitron text-base text-red-400 font-bold mb-2 uppercase">
+            FIRESTORE READ ISSUE (${escapeAttrText(err && err.code ? err.code : "ERROR")})
+          </h3>
+          <p class="text-xs text-neutral-300 font-mono">
+            ${escapeAttrText(err && err.message ? err.message : "Unable to read tactical_curriculum collection.")}
+          </p>
+        </div>
+      `;
     }
 
     async function renderLecturesList() {
@@ -565,6 +555,7 @@
         processSnapshotDocs(list);
       }).catch((err) => {
         console.warn("Curriculum getDocs error:", err);
+        showFirestoreErrorNotice(err);
       });
 
       unsubscribeCurriculum = onSnapshot(
@@ -576,6 +567,7 @@
         },
         (err) => {
           console.warn("Curriculum snapshot error:", err);
+          showFirestoreErrorNotice(err);
         }
       );
     }
