@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
-  <script>
+ <script>
     (() => {
       let securityTriggered = false;
       window.__phantomAllowNavigation = false;
@@ -19,53 +19,7 @@
         }
       }
 
-      function wipeSensitiveViewAndStorage() {
-        clearConsoleSafe();
-        try {
-          localStorage.removeItem("phantom_session_token");
-          localStorage.removeItem("phantom_uid");
-          localStorage.clear();
-          sessionStorage.clear();
-        } catch (err) {
-          // Ignore storage access errors
-        }
-        try {
-          if (document.body) {
-            document.body.innerHTML = "";
-          }
-        } catch (err) {
-          // Ignore DOM clear errors
-        }
-        clearConsoleSafe();
-      }
-
-      function redirectToLoginPage() {
-        window.__phantomAllowNavigation = true;
-        clearConsoleSafe();
-        try {
-          window.location.replace("login.html");
-        } catch (err) {
-          try {
-            window.location.href = "login.html";
-          } catch (err2) {
-            window.location.reload();
-          }
-        }
-      }
-
-      function isMobileOrTouchDevice() {
-        try {
-          const ua = String(navigator.userAgent || "").toLowerCase();
-          const isMobileUa = /android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera mini/.test(ua);
-          const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-          return isMobileUa || isCoarsePointer || (window.innerWidth || 0) <= 820;
-        } catch (err) {
-          return false;
-        }
-      }
-
       function isDevToolsOpenBySize() {
-        if (isMobileOrTouchDevice()) return false;
         try {
           const widthDiff = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
           const heightDiff = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
@@ -78,37 +32,43 @@
       function autoLogoutOnThreat(reason) {
         if (securityTriggered) return;
         securityTriggered = true;
-        wipeSensitiveViewAndStorage();
-        redirectToLoginPage();
+        clearConsoleSafe();
+
+        try {
+          localStorage.clear();
+          sessionStorage.clear();
+        } catch (err) {
+          // Ignore storage access errors
+        }
+
+        clearConsoleSafe();
+
+        let alertBox = document.getElementById("phantomSecurityAlertOverlay");
+        if (!alertBox) {
+          alertBox = document.createElement("div");
+          alertBox.id = "phantomSecurityAlertOverlay";
+          document.body.appendChild(alertBox);
+        }
+        alertBox.style.cssText =
+          "position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;background:#020617;color:#ef4444;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:monospace;text-align:center;padding:20px;";
+        alertBox.innerHTML = `
+          <h2 style="font-size:20px;margin-bottom:8px;">SECURITY ALERT: ${String(reason || "RESTRICTED ACCESS")}</h2>
+          <p style="color:#cbd5e1;font-size:13px;">Session terminated. Logging out...</p>
+        `;
+
+        setTimeout(() => {
+          try {
+            clearConsoleSafe();
+            window.__phantomAllowNavigation = true;
+            window.location.replace(window.location.pathname);
+          } catch (err) {
+            window.__phantomAllowNavigation = true;
+            window.location.reload();
+          }
+        }, 900);
       }
 
-      const nativeOpen = window.open.bind(window);
-      window.__phantomOpenExternalTab = function (url) {
-        window.__phantomAllowNavigation = true;
-        try {
-          const win = nativeOpen(url, "_blank", "noopener,noreferrer");
-          if (win) return win;
-        } catch (e) {}
-        try {
-          const a = document.createElement("a");
-          a.href = url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.dataset.phantomAllowedExternal = "1";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          return true;
-        } catch (e) {
-          window.location.href = url;
-          return true;
-        }
-      };
-
-      window.open = function (url) {
-        if (window.__phantomAllowNavigation && url) {
-          return window.__phantomOpenExternalTab(url);
-        }
+      window.open = function () {
         return null;
       };
 
@@ -117,8 +77,6 @@
         function (e) {
           const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
           if (!linkEl) return;
-          if (linkEl.dataset && linkEl.dataset.phantomAllowedExternal === "1") return;
-          if (linkEl.closest && linkEl.closest("#paidAuthModal")) return;
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -153,6 +111,7 @@
         if (isBlockedShortcut) {
           event.preventDefault();
           event.stopPropagation();
+          clearConsoleSafe();
           autoLogoutOnThreat("DEVTOOLS SHORTCUT DETECTED");
           return false;
         }
@@ -160,6 +119,7 @@
 
       window.addEventListener("resize", () => {
         if (!securityTriggered && isDevToolsOpenBySize()) {
+          clearConsoleSafe();
           autoLogoutOnThreat("DEVELOPER TOOLS DETECTED");
         }
       });
@@ -169,11 +129,13 @@
 
         const idmInjected = document.querySelector('[id*="idm" i], [class*="idm" i], [data-idm]');
         if (idmInjected) {
+          clearConsoleSafe();
           autoLogoutOnThreat("1DM / DOWNLOADER DETECTED");
           return;
         }
 
         if (isDevToolsOpenBySize()) {
+          clearConsoleSafe();
           autoLogoutOnThreat("DEVELOPER TOOLS DETECTED");
           return;
         }
@@ -182,6 +144,7 @@
         debugger;
         const end = performance.now();
         if (end - start > 100) {
+          clearConsoleSafe();
           autoLogoutOnThreat("DEVELOPER TOOLS DETECTED");
         }
       }, 1000);
