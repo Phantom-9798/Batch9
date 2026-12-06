@@ -507,6 +507,22 @@
     let isTakeoverLogoutTriggered = false;
     let curriculumRenderedOnce = false;
 
+    function resolveBackToModesUrl() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const batch = (urlParams.get("batch") || currentBatchParam || "cds-kilo").toLowerCase().trim();
+      return `batch-mode.html?batch=${encodeURIComponent(batch)}`;
+    }
+
+    window.navigateBackToModes = function(e) {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      const targetUrl = resolveBackToModesUrl();
+      if (typeof window.phantomNavigate === "function") {
+        window.phantomNavigate(targetUrl);
+      } else {
+        window.location.href = targetUrl;
+      }
+    };
+
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
@@ -583,7 +599,7 @@
 
       const backBtn = document.getElementById('backToModesBtn');
       if (backBtn) {
-        backBtn.href = `batch-mode.html?batch=${encodeURIComponent(currentBatchParam)}`;
+        backBtn.href = resolveBackToModesUrl();
       }
 
       const container = document.getElementById('subjectsContainer');
@@ -863,7 +879,7 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <a id="backToModesBtn" href="classroom.html" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
+        <a id="backToModesBtn" href="batch-mode.html" onclick="window.navigateBackToModes(event)" class="bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
           &larr; BACK TO MODES
         </a>
         <button onclick="window.terminateCadetSession()" class="bg-red-950/80 hover:bg-red-900 border border-red-700/80 text-red-300 text-xs font-orbitron font-bold px-3.5 py-2 rounded-lg uppercase tracking-wider transition cursor-pointer phantom-btn">
