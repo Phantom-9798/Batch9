@@ -27,6 +27,7 @@
       background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
       color: #f8fafc !important;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -193,6 +194,7 @@
       inset: auto;
       width: 100%;
       min-height: 100vh;
+      min-height: 100dvh;
       height: auto;
       z-index: auto;
       background: transparent;
@@ -202,11 +204,11 @@
       overflow: visible;
     }
     #phantomInPagePlayerStage.active { display: flex; }
-    body { height: auto !important; max-height: none !important; min-height: 100vh; overflow-x: hidden !important; overflow-y: auto !important; }
+    body { height: auto !important; max-height: none !important; min-height: 100vh; min-height: 100dvh; overflow-x: hidden !important; overflow-y: auto !important; }
     #phantomInPagePlayerStage > main { max-width: 1180px; width: 100%; margin: 0 auto; padding-top: clamp(12px, 2vw, 24px); padding-bottom: 22px; overflow: visible !important; flex: 1 0 auto; }
     #phantomConsoleScreen { width: 100%; }
     .video-viewport-box { width: 100%; }
-    #phantomInPagePlayerStage > footer { margin-top: auto; }
+    #phantomInPagePlayerStage > footer { margin-top: auto !important; }
     @media(max-width:700px) { #phantomInPagePlayerStage > main { padding-left:10px; padding-right:10px; } }
 
     .tp-mark-complete-btn {
