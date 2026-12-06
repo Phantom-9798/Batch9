@@ -696,8 +696,49 @@
         return;
       }
 
+      let resolvedToken = "";
+      const proxyBase =
+        (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
+
+      if (lecObj && lecObj.lectureId) {
+        if (window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+          try {
+            const tokRes = await window.PhantomRoot.resolveStreamToken(lecObj.lectureId);
+            if (tokRes && tokRes.stream_token) {
+              resolvedToken = String(tokRes.stream_token).trim();
+            }
+          } catch (e) {}
+        }
+        if (!resolvedToken) {
+          try {
+            const headers = { "Content-Type": "application/json" };
+            if (typeof window.__phantomGetIdToken === "function") {
+              const idTok = await window.__phantomGetIdToken();
+              if (idTok) headers["Authorization"] = "Bearer " + idTok;
+            }
+            const resp = await fetch(`${proxyBase}/api/resolve-stream`, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ lecture_id: String(lecObj.lectureId).trim() })
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              if (data && data.stream_token) {
+                resolvedToken = String(data.stream_token).trim();
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
       try {
-        sessionStorage.setItem("phantom_current_video", targetSource);
+        if (resolvedToken) {
+          sessionStorage.removeItem("phantom_current_video");
+          sessionStorage.setItem("phantom_current_stream_token", resolvedToken);
+        } else {
+          sessionStorage.removeItem("phantom_current_stream_token");
+          sessionStorage.setItem("phantom_current_video", targetSource);
+        }
         sessionStorage.setItem("phantom_current_title", cleanTitle);
         sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
         sessionStorage.setItem("phantom_active_squadron", activeSq);
