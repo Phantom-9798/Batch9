@@ -1,4 +1,3 @@
-
 (() => {
   'use strict';
 
@@ -13,7 +12,9 @@
   function clearConsoleSafe() {
     try {
       console.clear();
-    } catch (err) {}
+    } catch (err) {
+      // Ignore console clear restrictions
+    }
   }
 
   function isAuthEntryPage() {
@@ -32,36 +33,33 @@
 
   function wipeSensitiveViewAndStorage() {
     clearConsoleSafe();
-
     try {
       localStorage.removeItem('phantom_session_token');
       localStorage.removeItem('phantom_uid');
-    } catch (err) {}
-
-    try {
+      localStorage.clear();
       sessionStorage.clear();
-    } catch (err) {}
-
+    } catch (err) {
+      // Ignore storage access errors
+    }
     try {
       if (document.body) {
         document.body.innerHTML = '';
       }
-    } catch (err) {}
-
+    } catch (err) {
+      // Ignore DOM clear errors
+    }
     clearConsoleSafe();
   }
 
   function redirectToLoginPage() {
     window.__phantomAllowNavigation = true;
     clearConsoleSafe();
-
     if (isAuthEntryPage()) {
       try {
         window.location.reload();
       } catch (err) {}
       return;
     }
-
     try {
       window.location.replace('login.html');
     } catch (err) {
@@ -73,24 +71,20 @@
     }
   }
 
-  function autoLogoutOnThreat(reason) {
+  function autoLogoutOnThreat() {
     if (securityTriggered) return;
-
     securityTriggered = true;
     wipeSensitiveViewAndStorage();
     redirectToLoginPage();
   }
 
   const nativeOpen = window.open.bind(window);
-
   window.__phantomOpenExternalTab = function (url) {
     window.__phantomAllowNavigation = true;
-
     try {
       const win = nativeOpen(url, '_blank', 'noopener,noreferrer');
       if (win) return win;
     } catch (e) {}
-
     try {
       const a = document.createElement('a');
       a.href = url;
@@ -117,27 +111,13 @@
   document.addEventListener(
     'click',
     function (e) {
-      const linkEl = e.target && e.target.closest
-        ? e.target.closest("a[href], [target='_blank']")
-        : null;
-
+      const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
       if (!linkEl) return;
-
-      if (
-        (linkEl.dataset &&
-          linkEl.dataset.phantomAllowedExternal === '1') ||
-        (linkEl.closest && linkEl.closest('#paidAuthModal'))
-      ) {
-        return;
-      }
-
+      if (linkEl.dataset && linkEl.dataset.phantomAllowedExternal === '1') return;
+      if (linkEl.closest && linkEl.closest('#paidAuthModal')) return;
       e.preventDefault();
       e.stopPropagation();
-
-      if (typeof e.stopImmediatePropagation === 'function') {
-        e.stopImmediatePropagation();
-      }
-
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
       return false;
     },
     true
@@ -146,69 +126,76 @@
   document.addEventListener(
     'auxclick',
     function (e) {
-      const linkEl = e.target && e.target.closest
-        ? e.target.closest("a[href], [target='_blank']")
-        : null;
-
+      const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
       if (linkEl || e.button === 1) {
         e.preventDefault();
         e.stopPropagation();
-
-        if (typeof e.stopImmediatePropagation === 'function') {
-          e.stopImmediatePropagation();
-        }
-
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
         return false;
       }
     },
     true
   );
 
-  document.addEventListener('contextmenu', (event) => {
-    event.preventDefault();
-  });
+  document.addEventListener('contextmenu', (event) => event.preventDefault());
 
-  document.addEventListener('keydown', (event) => {
-    const key = (event.key || '').toUpperCase();
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      const key = (event.key || '').toUpperCase();
+      const ctrlOrMeta = event.ctrlKey || event.metaKey;
+      const isBlockedShortcut =
+        event.key === 'F12' ||
+        (ctrlOrMeta && event.shiftKey && ['I', 'J', 'C', 'K'].includes(key)) ||
+        (ctrlOrMeta && ['U', 'S', 'P'].includes(key));
 
-    const isBlockedShortcut =
-      event.key === 'F12' ||
-      (event.ctrlKey &&
-        event.shiftKey &&
-        ['I', 'J', 'C'].includes(key)) ||
-      (event.ctrlKey && ['U', 'S', 'P'].includes(key));
+      if (isBlockedShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        autoLogoutOnThreat();
+        return false;
+      }
+    },
+    true
+  );
 
-    if (isBlockedShortcut) {
-      event.preventDefault();
-      event.stopPropagation();
-      autoLogoutOnThreat('DEVTOOLS SHORTCUT DETECTED');
+  function detectDownloaderInjection() {
+    try {
+      return Boolean(
+        document.querySelector(
+          '[id*="idm" i], [class*="idm" i], [data-idm], [id*="1dm" i], [class*="1dm" i], [id*="downloadhelper" i], [class*="video-downloader" i]'
+        )
+      );
+    } catch (e) {
       return false;
     }
-  });
+  }
 
-  // 1DM / Downloader DOM indicator check retained.
-  // This is only a heuristic, not reliable proof of a downloader.
+  function runDebuggerTrap() {
+    if (securityTriggered) return;
+    const start = performance.now();
+    debugger;
+    const elapsed = performance.now() - start;
+    if (elapsed > 50) {
+      autoLogoutOnThreat();
+    }
+  }
+
   setInterval(() => {
     if (securityTriggered) return;
 
-    try {
-      const idmInjected = document.querySelector(
-        '[id*="idm" i], [class*="idm" i], [data-idm]'
-      );
+    if (detectDownloaderInjection()) {
+      autoLogoutOnThreat();
+      return;
+    }
 
-      if (idmInjected) {
-        autoLogoutOnThreat('1DM / DOWNLOADER DETECTED');
-      }
-    } catch (err) {}
-  }, 1500);
-
-  // Removed debugger timing detection:
-  // It caused false DevTools lockouts on mobile Desktop Mode.
+    runDebuggerTrap();
+  }, 350);
 
   setInterval(() => {
     if (!securityTriggered) {
       clearConsoleSafe();
     }
-  }, 2000);
-
+  }, 1200);
 })();
