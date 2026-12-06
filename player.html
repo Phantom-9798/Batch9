@@ -1358,6 +1358,24 @@
         font-size: 18px !important;
       }
     }
+
+    /* Push footer to the very bottom on mobile/desktop without moving player or dossier */
+    html,
+    body,
+    #phantomInPagePlayerStage {
+      min-height: 100dvh !important;
+      height: auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+
+    #phantomInPagePlayerStage > main {
+      flex: 1 1 auto !important;
+    }
+
+    #phantomInPagePlayerStage > footer {
+      margin-top: auto !important;
+    }
   </style>
   <link rel="stylesheet" href="assets/css/phantom-pro.css">
   <script>
