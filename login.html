@@ -81,6 +81,9 @@
         if (!snap.exists()) return;
         const cadetData = snap.data();
         if (cadetData.status === "active" && cadetData.activeSession && cadetData.activeSession === savedToken) {
+          if (cadetData.email) {
+            try { localStorage.setItem("phantom_user_email", cadetData.email); } catch (e) {}
+          }
           window.location.replace("classroom.html");
         }
       } catch (e) {}
@@ -119,11 +122,12 @@
 
           const userCredential = await createUserWithEmailAndPassword(auth, email, password);
           const cadetUid = userCredential.user.uid;
+          const registeredEmail = userCredential.user.email || email;
 
           await setDoc(doc(db, "cadets", cadetUid), {
             uid: cadetUid,
             name: name,
-            email: email,
+            email: registeredEmail,
             targetBatch: "Free Batch",
             status: accountStatus,
             allowedBatches: finalAllowed,
@@ -131,11 +135,12 @@
             createdAt: new Date().toISOString()
           });
 
-          await establishSessionAndEnter(cadetUid, null, false);
+          await establishSessionAndEnter(cadetUid, registeredEmail, null, false);
 
         } else {
           const userCredential = await signInWithEmailAndPassword(auth, email, password);
           const user = userCredential.user;
+          const resolvedEmail = user.email || email;
 
           const cadetRef = doc(db, "cadets", user.uid);
           const cadetDoc = await getDoc(cadetRef);
@@ -163,7 +168,7 @@
             cadetData.activeSession && !(savedUid === user.uid && savedToken && cadetData.activeSession === savedToken)
           );
 
-          await establishSessionAndEnter(user.uid, updatedLogins, hasOtherDeviceActive);
+          await establishSessionAndEnter(user.uid, cadetData.email || resolvedEmail, updatedLogins, hasOtherDeviceActive);
         }
       } catch (error) {
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
@@ -174,7 +179,7 @@
       }
     };
 
-    async function establishSessionAndEnter(uid, updatedLogins = null, hasOtherDeviceActive = false) {
+    async function establishSessionAndEnter(uid, userEmail = "", updatedLogins = null, hasOtherDeviceActive = false) {
       const statusAlert = document.getElementById('statusAlert');
       const submitBtn = document.getElementById('submitBtn');
       try {
@@ -183,6 +188,9 @@
 
         localStorage.setItem("phantom_session_token", newSessionToken);
         localStorage.setItem("phantom_uid", uid);
+        if (userEmail) {
+          localStorage.setItem("phantom_user_email", userEmail);
+        }
 
         if (hasOtherDeviceActive) {
           // Do NOT overwrite activeSession yet; classroom.html will show the conflict popup first
@@ -252,7 +260,7 @@
   </script>
 
   <style>
-    * {
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
