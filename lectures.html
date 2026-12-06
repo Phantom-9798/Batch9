@@ -1196,30 +1196,45 @@
   </script>
 
   <script>
-    // Portal download modal + IndexedDB offline manager
+    // Portal download modal + IndexedDB offline manager connected to FastAPI /api/proxy-download
+    const PHANTOM_PROXY_BASE =
+      (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
+
     let activeDownloadController = null;
     let activeDownloadingLectureId = null;
 
     function getCurrentPlayerSquadron() {
       const fromPage = typeof window.getCurrentSquadronKey === "function" ? window.getCurrentSquadronKey() : "";
       if (fromPage) return String(fromPage).toLowerCase().trim();
-      const fromUrl = new URLSearchParams(window.location.search).get("batch") || new URLSearchParams(window.location.search).get("squadron");
+      const fromUrl =
+        new URLSearchParams(window.location.search).get("batch") ||
+        new URLSearchParams(window.location.search).get("squadron");
       if (fromUrl) return String(fromUrl).toLowerCase().trim();
-      return String(sessionStorage.getItem("phantom_active_squadron") || localStorage.getItem("phantom_active_squadron") || "cds").toLowerCase().trim();
+      return String(
+        sessionStorage.getItem("phantom_active_squadron") ||
+          localStorage.getItem("phantom_active_squadron") ||
+          "cds"
+      )
+        .toLowerCase()
+        .trim();
     }
 
     function extractPlayerYouTubeId(input) {
       if (!input) return null;
       const value = String(input).trim();
       if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
-      const match = value.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      const match = value.match(
+        /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+      );
       return match ? match[1] : null;
     }
 
     function extractGoogleDriveId(input) {
       if (!input) return null;
       const value = String(input).trim();
-      const match = value.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) || value.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+      const match =
+        value.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
+        value.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
       if (match && /drive\.google\.com|docs\.google\.com/i.test(value)) return match[1];
       const loose = value.match(/drive\.google\.com\/.*\/d\/([a-zA-Z0-9_-]+)/i);
       if (loose) return loose[1];
@@ -1230,28 +1245,48 @@
       return !!input && /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(input).trim());
     }
 
-    function normalizeArchiveDirectUrl(url) {
-      if (!url) return url;
-      const value = String(url).trim();
-      const match = value.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
-      return match && !/\.(mp4|webm|ogg)(\?|$)/i.test(value)
-        ? "https://archive.org/download/" + match[1] + "/" + match[1] + ".mp4"
-        : value;
+    function isSupportedProxyDownloadSource(source) {
+      const value = String(source || "").trim();
+      if (!value || value === "#") return false;
+      if (value.startsWith("tok:")) return true;
+      if (extractPlayerYouTubeId(value)) return false;
+      return isArchiveSourceUrl(value) || !!extractGoogleDriveId(value);
     }
 
-    function resolveDirectDownloadUrl(source) {
+    function buildProxyDownloadUrl(source, title) {
       const value = String(source || "").trim();
-      if (!value || value === "#") return "";
-      if (extractPlayerYouTubeId(value)) return "";
+      const safeName = encodeURIComponent(
+        String(title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4"
+      );
+      if (value.startsWith("tok:")) {
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(value) +
+          "&filename=" +
+          safeName
+        );
+      }
       const driveId = extractGoogleDriveId(value);
       if (driveId) {
-        return "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(driveId);
+        const canonicalDriveUrl =
+          "https://drive.google.com/file/d/" + encodeURIComponent(driveId) + "/view";
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(canonicalDriveUrl) +
+          "&filename=" +
+          safeName
+        );
       }
       if (isArchiveSourceUrl(value)) {
-        return normalizeArchiveDirectUrl(value);
-      }
-      if (/^https?:\/\//i.test(value)) {
-        return value;
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(value) +
+          "&filename=" +
+          safeName
+        );
       }
       return "";
     }
@@ -1260,12 +1295,12 @@
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
         const req = indexedDB.open("phantom_portal_downloads", 1);
-        req.onupgradeneeded = e => {
+        req.onupgradeneeded = (e) => {
           if (!e.target.result.objectStoreNames.contains("lectures")) {
             e.target.result.createObjectStore("lectures", { keyPath: "id" });
           }
         };
-        req.onsuccess = e => resolve(e.target.result);
+        req.onsuccess = (e) => resolve(e.target.result);
         req.onerror = () => reject(new Error("IndexedDB open error"));
       });
     }
@@ -1284,13 +1319,17 @@
     async function getDownloadedLectureById(id, expectedSquadron) {
       try {
         const db = await openPhantomDB();
-        const record = await new Promise(resolve => {
+        const record = await new Promise((resolve) => {
           const tx = db.transaction("lectures", "readonly");
           const req = tx.objectStore("lectures").get(String(id));
           req.onsuccess = () => {
             const item = req.result;
             if (!item || !item.blob || item.blob.size <= 0) return resolve(null);
-            if (expectedSquadron && String(item.squadron || "").toLowerCase().trim() !== String(expectedSquadron).toLowerCase().trim()) {
+            if (
+              expectedSquadron &&
+              String(item.squadron || "").toLowerCase().trim() !==
+                String(expectedSquadron).toLowerCase().trim()
+            ) {
               return resolve(null);
             }
             resolve(item);
@@ -1389,7 +1428,7 @@
     async function executeSinglePortalDownload(config) {
       const key = config.id;
       const title = config.title || "TACTICAL SESSION";
-      const source = String(config.rawSource || "").trim();
+      let source = String(config.rawSource || "").trim();
       const squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
 
       if (activeDownloadController) {
@@ -1403,7 +1442,24 @@
         return;
       }
 
-      const target = resolveDirectDownloadUrl(source);
+      if (
+        !isSupportedProxyDownloadSource(source) &&
+        config.lectureId &&
+        window.PhantomRoot &&
+        typeof window.PhantomRoot.resolveStreamToken === "function"
+      ) {
+        try {
+          const resolved = await window.PhantomRoot.resolveStreamToken(config.lectureId);
+          if (resolved && resolved.stream_token) {
+            source = "tok:" + String(resolved.stream_token);
+          }
+        } catch (e) {
+          showRowUnavailableNotice(key, e.message || "Download facility is not available for this lecture");
+          return;
+        }
+      }
+
+      const target = buildProxyDownloadUrl(source, title);
       if (!target) {
         showRowUnavailableNotice(key, "Download facility is not available for this lecture");
         return;
@@ -1429,8 +1485,15 @@
             chunks.push(part.value);
             received += part.value.length;
             const mb = (received / 1048576).toFixed(1);
-            const pct = total > 0 ? Math.min(99, Math.round((received / total) * 100)) : Math.min(92, 2 + chunks.length * 2);
-            showDownloadBox(title, pct, total > 0 ? mb + " MB / " + (total / 1048576).toFixed(1) + " MB" : mb + " MB");
+            const pct =
+              total > 0
+                ? Math.min(99, Math.round((received / total) * 100))
+                : Math.min(92, 2 + chunks.length * 2);
+            showDownloadBox(
+              title,
+              pct,
+              total > 0 ? mb + " MB / " + (total / 1048576).toFixed(1) + " MB" : mb + " MB"
+            );
           }
         } else {
           const blob = await response.blob();
@@ -1480,7 +1543,7 @@
         markRowAsDownloaded(lecKey);
         return;
       }
-      if (!resolveDirectDownloadUrl(source)) {
+      if (!isSupportedProxyDownloadSource(source) && !lecture.lectureId) {
         showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture");
         return;
       }
