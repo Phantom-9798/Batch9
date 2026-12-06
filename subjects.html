@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
- <script src="assets/js/phantom-security.js"></script>
- <script src="/assets/js/phantom-root.js"></script>
+  <script src="assets/js/phantom-security.js"></script>
+  <script src="/assets/js/phantom-root.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>☠️𝕿𝔼𝔸𝕄 ℙℍ𝔸ℕ𝕋𝕆𝕄☠️ | Tactical Curriculum & Modules</title>
@@ -15,7 +15,8 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     // Team Phantom Official Firebase Configuration
     const firebaseConfig = {
@@ -28,7 +29,17 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+
+    window.__phantomGetIdToken = async function(forceRefresh = false) {
+      try {
+        if (auth && auth.currentUser) {
+          return await auth.currentUser.getIdToken(forceRefresh);
+        }
+      } catch (e) {}
+      return "";
+    };
 
     // Master CDS OTA Subjects (Live & Recorded)
     const cdsOtaFullSubjects = [
@@ -94,7 +105,7 @@
         image: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80",
         locked: true
       },
-       {
+      {
         name: "Editorial",
         desc: "Newspaper Analysis.",
         image: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1000&auto=format&fit=crop"
@@ -233,7 +244,6 @@
         desc: "Indian Constitution, Preamble, Fundamental Rights, Parliament & Judiciary.",
         image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80",
         locked: true
-        
       },
       {
         name: "English grammar",
@@ -302,7 +312,7 @@
             desc: "Numerical Ability, Speed Arithmetic & Data Mastery.",
             image: "https://images.unsplash.com/photo-1509228468518-180dd4864904?auto=format&fit=crop&w=800&q=80"
           },
-           { 
+          { 
             name: "Math Solution", 
             desc: "Numerical Ability, Speed Arithmetic & Data Mastery.",
             image: "https://images.unsplash.com/photo-1509228468518-180dd4864904?auto=format&fit=crop&w=800&q=80"
@@ -318,10 +328,10 @@
             image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
           },
           {
-        name: "Editorial",
-        desc: "Newspaper Analysis.",
-        image: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1000&auto=format&fit=crop"
-      },
+            name: "Editorial",
+            desc: "Newspaper Analysis.",
+            image: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1000&auto=format&fit=crop"
+          },
           { 
             name: "English Vocabulary", 
             desc: "High-Yield Synonyms, Antonyms, Idioms & One-Word Substitutions.",
@@ -363,25 +373,25 @@
             image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
           },
           {
-        name: "GS Breakfast",
-        desc: "Daily High-Yield Targeted GS Practice Sheets & GS Dose.",
-        image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
-      },
+            name: "GS Breakfast",
+            desc: "Daily High-Yield Targeted GS Practice Sheets & GS Dose.",
+            image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
+          },
           {
-        name: "Editorial",
-        desc: "Newspaper Analysis.",
-        image: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1000&auto=format&fit=crop"
-      },
+            name: "Editorial",
+            desc: "Newspaper Analysis.",
+            image: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1000&auto=format&fit=crop"
+          },
           {
-        name: "Social Issues",
-       desc: "Indian Society, Diversity, Poverty, Welfare Schemes & Social Justice.",
-       image: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80"
-     },
+            name: "Social Issues",
+            desc: "Indian Society, Diversity, Poverty, Welfare Schemes & Social Justice.",
+            image: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80"
+          },
           {
-        name: "Mock Explanation",
-        desc: "Mock xplanation.",
-        image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
-      },
+            name: "Mock Explanation",
+            desc: "Mock xplanation.",
+            image: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=800&q=80"
+          },
           {
             name: "Physical Geography",
             desc: "Geomorphology, Atmospheric Systems, Climatology & Oceanography.",
@@ -495,6 +505,7 @@
     let currentBatchParam = "cds-kilo";
     let currentModeParam = "live";
     let isTakeoverLogoutTriggered = false;
+    let curriculumRenderedOnce = false;
 
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
@@ -503,6 +514,7 @@
       try {
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
+        localStorage.removeItem("phantom_user_email");
         sessionStorage.clear();
       } catch (e) {}
       alert("Your device has been logged in into another device logging out");
@@ -536,7 +548,6 @@
       const normalizedAllowed = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      // Strict Combo Rule: only 'combo' unlocks all batches
       const isCombo = normalizedAllowed.includes('combo');
       if (!isCombo && !normalizedAllowed.includes(batchToCheck)) {
         if (unsubscribeSnapshot) unsubscribeSnapshot();
@@ -548,36 +559,6 @@
       return true;
     }
 
-    // --- SECURE SESSION VALIDATION ---
-    const localUid = localStorage.getItem("phantom_uid");
-    const localToken = localStorage.getItem("phantom_session_token");
-    let curriculumRenderedOnce = false;
-
-    if (!localUid || !localToken) {
-      window.location.href = "intro.html";
-    } else {
-      unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
-        if (!docSnap.exists()) {
-          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
-            window.location.href = "intro.html";
-          }
-          return;
-        }
-
-        const data = docSnap.data();
-        if (!evaluateCadetAccess(data, localToken)) {
-          return;
-        }
-
-        if (!curriculumRenderedOnce) {
-          curriculumRenderedOnce = true;
-          renderBatchCurriculum(data.allowedBatches || []);
-        }
-      }, (err) => {
-        console.warn("Cadet snapshot error:", err);
-      });
-    }
-
     function renderBatchCurriculum(allowedBatches) {
       const urlParams = new URLSearchParams(window.location.search);
       currentBatchParam = (urlParams.get('batch') || 'cds-kilo').toLowerCase().trim();
@@ -586,7 +567,6 @@
       const normalizedAllowed = Array.isArray(allowedBatches)
         ? allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      // Strict Combo Rule: only 'combo' unlocks all batches
       const isCombo = normalizedAllowed.includes('combo');
       if (!isCombo && !normalizedAllowed.includes(currentBatchParam)) {
         alert("ACCESS DENIED: You are not authorized for this specific squadron.");
@@ -645,6 +625,67 @@
       });
     }
 
+    function startSubjectListener(targetUid) {
+      if (!targetUid) {
+        window.location.href = "intro.html";
+        return;
+      }
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+      }
+
+      const cadetRef = doc(db, "cadets", targetUid);
+
+      getDoc(cadetRef).then((snap) => {
+        if (!isTakeoverLogoutTriggered && snap.exists()) {
+          const data = snap.data() || {};
+          const tok = localStorage.getItem("phantom_session_token") || "";
+          if (evaluateCadetAccess(data, tok) && !curriculumRenderedOnce) {
+            curriculumRenderedOnce = true;
+            renderBatchCurriculum(data.allowedBatches || []);
+          }
+        }
+      }).catch(() => {});
+
+      unsubscribeSnapshot = onSnapshot(cadetRef, (docSnap) => {
+        if (isTakeoverLogoutTriggered) return;
+        if (!docSnap.exists()) {
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            window.location.href = "intro.html";
+          }
+          return;
+        }
+
+        const data = docSnap.data() || {};
+        const tok = localStorage.getItem("phantom_session_token") || "";
+        if (!evaluateCadetAccess(data, tok)) {
+          return;
+        }
+
+        if (!curriculumRenderedOnce) {
+          curriculumRenderedOnce = true;
+          renderBatchCurriculum(data.allowedBatches || []);
+        }
+      }, (err) => {
+        console.warn("Cadet snapshot error:", err);
+      });
+    }
+
+    onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && firebaseUser.uid) {
+        try { localStorage.setItem("phantom_uid", firebaseUser.uid); } catch (e) {}
+        startSubjectListener(firebaseUser.uid);
+      } else {
+        const fallbackUid = localStorage.getItem("phantom_uid");
+        const fallbackToken = localStorage.getItem("phantom_session_token");
+        if (fallbackUid && fallbackToken) {
+          startSubjectListener(fallbackUid);
+        } else {
+          window.location.href = "intro.html";
+        }
+      }
+    });
+
     function openSubjectModule(batch, subjectName, mode) {
       window.phantomNavigate(`lectures.html?batch=${encodeURIComponent(batch)}&subject=${encodeURIComponent(subjectName)}&mode=${encodeURIComponent(mode)}`);
     }
@@ -653,13 +694,14 @@
       if (unsubscribeSnapshot) unsubscribeSnapshot();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       window.phantomNavigate("intro.html");
     };
   </script>
 
   <style>
-- {
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -802,8 +844,7 @@
 
 <body class="text-white min-h-screen flex flex-col justify-between">
 
-  <!-- Background Canvas for Falling Stars & Small Bubbles -->
-<!-- TOP HEADER -->
+  <!-- TOP HEADER -->
   <header class="w-full pt-6 pb-4 px-4 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-50">
     <div class="w-full px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -860,8 +901,6 @@
       &copy; 2026 TEAM PHANTOM. ALL RIGHTS RESERVED.
     </p>
   </footer>
-
-  <!-- Replaced legacy canvas particle loop with the shared lightweight CSS tactical background. -->
 
   <script>
     (function() {
