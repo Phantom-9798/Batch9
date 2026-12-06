@@ -8,19 +8,19 @@
   <title>TEAM PHANTOM | Tactical Lecture Console</title>
 
   <script>
-      (() => {
-        window.__phantomAllowNavigation = false;
-        window.phantomNavigate = function (url) {
-          window.__phantomAllowNavigation = true;
-          window.location.href = url;
-        };
-        window.addEventListener("beforeunload", function () {
-          if (typeof window.__phantomOnPageExit === "function") {
-            try { window.__phantomOnPageExit(); } catch (err) {}
-          }
-        });
-      })();
-    </script>
+    (() => {
+      window.__phantomAllowNavigation = false;
+      window.phantomNavigate = function (url) {
+        window.__phantomAllowNavigation = true;
+        window.location.href = url;
+      };
+      window.addEventListener("beforeunload", function () {
+        if (typeof window.__phantomOnPageExit === "function") {
+          try { window.__phantomOnPageExit(); } catch (err) {}
+        }
+      });
+    })();
+  </script>
 
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -33,6 +33,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import {
       getFirestore,
       doc,
@@ -52,14 +53,26 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+
+    window.__phantomGetIdToken = async function (forceRefresh = false) {
+      try {
+        if (auth && auth.currentUser) {
+          return await auth.currentUser.getIdToken(forceRefresh);
+        }
+      } catch (e) {}
+      return "";
+    };
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
     let currentMode = "live";
     let latestRenderedLectures = [];
+    let unsubscribeCadetDoc = null;
     let unsubscribeCurriculum = null;
     let isTakeoverLogoutTriggered = false;
+    let initialLecturesLoaded = false;
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -69,28 +82,38 @@
       { bg: "linear-gradient(135deg, #f59e0b, #d97706)", shadow: "rgba(245,158,11,0.4)" }
     ];
 
-    const localUid = localStorage.getItem("phantom_uid");
-    const localToken = localStorage.getItem("phantom_session_token");
-
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
       if (unsubscribeCurriculum) {
         try { unsubscribeCurriculum(); } catch (err) {}
       }
+      if (unsubscribeCadetDoc) {
+        try { unsubscribeCadetDoc(); } catch (err) {}
+      }
       try {
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
+        localStorage.removeItem("phantom_user_email");
         sessionStorage.clear();
       } catch (e) {}
       alert("Your device has been logged in into another device logging out");
       window.phantomNavigate("intro.html");
     }
 
-    if (!localUid || !localToken) {
-      window.phantomNavigate("intro.html");
-    } else {
-      onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
+    function startCadetSessionWatch(targetUid) {
+      if (!targetUid) {
+        window.phantomNavigate("intro.html");
+        return;
+      }
+      if (unsubscribeCadetDoc) {
+        try { unsubscribeCadetDoc(); } catch (err) {}
+      }
+
+      const activeToken = localStorage.getItem("phantom_session_token") || "";
+
+      unsubscribeCadetDoc = onSnapshot(doc(db, "cadets", targetUid), (docSnap) => {
+        if (isTakeoverLogoutTriggered) return;
         if (!docSnap.exists()) {
           if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
             window.phantomNavigate("intro.html");
@@ -98,16 +121,39 @@
           return;
         }
 
-        const data = docSnap.data();
-
-        if (data.activeSession && localToken && data.activeSession !== localToken) {
+        const data = docSnap.data() || {};
+        const latestToken = localStorage.getItem("phantom_session_token") || activeToken;
+        if (data.activeSession && latestToken && data.activeSession !== latestToken) {
           triggerOtherDeviceLogout();
           return;
         }
 
-        renderLecturesList();
+        if (!initialLecturesLoaded) {
+          initialLecturesLoaded = true;
+          renderLecturesList();
+        }
+      }, () => {
+        if (!initialLecturesLoaded) {
+          initialLecturesLoaded = true;
+          renderLecturesList();
+        }
       });
     }
+
+    onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && firebaseUser.uid) {
+        try { localStorage.setItem("phantom_uid", firebaseUser.uid); } catch (e) {}
+        startCadetSessionWatch(firebaseUser.uid);
+      } else {
+        const fallbackUid = localStorage.getItem("phantom_uid");
+        const fallbackToken = localStorage.getItem("phantom_session_token");
+        if (fallbackUid && fallbackToken) {
+          startCadetSessionWatch(fallbackUid);
+        } else {
+          window.phantomNavigate("intro.html");
+        }
+      }
+    });
 
     function extractYouTubeId(urlOrId) {
       if (!urlOrId) return "";
@@ -730,6 +776,7 @@
     window.terminateCadetSession = function () {
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
+      localStorage.removeItem("phantom_user_email");
       sessionStorage.clear();
       window.phantomNavigate("intro.html");
     };
@@ -1277,7 +1324,7 @@
     })();
   </script>
 
-    <script>
+  <script>
     // Lecture-list download controller. Video playback lives exclusively in player.html.
     const PHANTOM_PROXY_BASE = (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
     let activeDownloadController = null;
