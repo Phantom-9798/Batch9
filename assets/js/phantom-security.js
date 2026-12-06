@@ -26,28 +26,6 @@
     }
   }
 
-  function isMobileOrTouchDevice() {
-    try {
-      const ua = String(navigator.userAgent || '').toLowerCase();
-      const isMobileUa = /android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera mini/.test(ua);
-      const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      return isMobileUa || isCoarsePointer || (window.innerWidth || 0) <= 820;
-    } catch (err) {
-      return false;
-    }
-  }
-
-  function isDevToolsOpenBySize() {
-    if (isMobileOrTouchDevice()) return false;
-    try {
-      const widthDiff = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
-      const heightDiff = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
-      return widthDiff > 160 || heightDiff > 160;
-    } catch (err) {
-      return false;
-    }
-  }
-
   function wipeSensitiveViewAndStorage() {
     clearConsoleSafe();
     try {
@@ -171,23 +149,12 @@
     }
   });
 
-  window.addEventListener('resize', () => {
-    if (!securityTriggered && isDevToolsOpenBySize()) {
-      autoLogoutOnThreat('DEVELOPER TOOLS DETECTED');
-    }
-  });
-
   setInterval(() => {
     if (securityTriggered) return;
 
     const idmInjected = document.querySelector('[id*="idm" i], [class*="idm" i], [data-idm]');
     if (idmInjected) {
       autoLogoutOnThreat('1DM / DOWNLOADER DETECTED');
-      return;
-    }
-
-    if (isDevToolsOpenBySize()) {
-      autoLogoutOnThreat('DEVELOPER TOOLS DETECTED');
       return;
     }
 
