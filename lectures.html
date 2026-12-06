@@ -459,57 +459,54 @@
         .replace(/>/g, "&gt;");
     }
 
-    function processSnapshotDocs(docsArray) {
-      const exactMatches = [];
-      const otherMatches = [];
-      const seenIds = new Set();
+    function normalizeName(val) {
+      return String(val || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+    }
 
-      const normTargetSubj = String(currentSubject || "").trim().toLowerCase().replace(/\s+/g, " ");
+    function processSnapshotDocs(docsArray) {
+      const matchedLectures = [];
+      const seenKeys = new Set();
+
+      const normTargetSubj = normalizeName(currentSubject);
       const normTargetBatch = normalizeSquadronKey(currentBatch);
       const normTargetMode = String(currentMode || "live").trim().toLowerCase();
 
       docsArray.forEach((entry, idx) => {
         const docId = String(entry.id || idx);
-        if (seenIds.has(docId)) return;
-        seenIds.add(docId);
-
         const d = entry.data || {};
-        const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || d.lectureId || docId).trim();
-        const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
-        const docSq = String(d.squadron || d.batch || "").trim().toLowerCase();
-        const docSubj = String(d.subject || d.category || "").trim();
+
+        const docSq = normalizeSquadronKey(d.squadron || d.batch || "");
+        const docSubj = normalizeName(d.subject || d.category || "");
         const docMode = String(d.mode || "").trim().toLowerCase();
 
-        const normDocSubj = docSubj.toLowerCase().replace(/\s+/g, " ");
-        const isExact =
-          (!normTargetBatch || !docSq || docSq === normTargetBatch) &&
-          (!normTargetSubj || !normDocSubj || normDocSubj === normTargetSubj || normDocSubj.includes(normTargetSubj) || normTargetSubj.includes(normDocSubj)) &&
-          (!normTargetMode || !docMode || docMode === normTargetMode || docMode === "both" || docMode === "all");
+        if (normTargetBatch && docSq !== normTargetBatch) return;
+        if (normTargetSubj && docSubj !== normTargetSubj) return;
+        if (normTargetMode && docMode && docMode !== normTargetMode && docMode !== "both" && docMode !== "all") return;
 
-        const baseItem = {
+        const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || "").trim();
+        const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
+        const dedupeKey = (vUrl || rawTitle.toLowerCase() || docId);
+        if (seenKeys.has(dedupeKey)) return;
+        seenKeys.add(dedupeKey);
+
+        matchedLectures.push({
           lectureNo: String(d.order || idx + 1).padStart(2, "0"),
           lectureId: docId,
-          rowKey: computeLectureRowId(docSq || currentBatch, rawTitle, vUrl, docId),
+          rowKey: computeLectureRowId(docSq || currentBatch, rawTitle, vUrl || docId, docId),
           rawTitle,
-          title: isExact ? rawTitle : `${rawTitle} [${docSq || "all"} • ${docSubj || "general"} • ${docMode || "live"}]`,
+          title: rawTitle,
           duration: d.duration || "",
           videoId: vUrl,
           pdfUrl: d.pdfUrl || d.notesUrl || "#",
           order: Number(d.order) || (idx + 1)
-        };
-
-        if (isExact) {
-          exactMatches.push(baseItem);
-        } else {
-          otherMatches.push(baseItem);
-        }
+        });
       });
 
-      exactMatches.sort((a, b) => a.order - b.order);
-      otherMatches.sort((a, b) => a.order - b.order);
-
-      const combinedList = exactMatches.length > 0 ? exactMatches : otherMatches;
-      displayLectures(combinedList, currentSubject, currentMode);
+      matchedLectures.sort((a, b) => a.order - b.order);
+      displayLectures(matchedLectures, currentSubject, currentMode);
     }
 
     function showFirestoreErrorNotice(err) {
