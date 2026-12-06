@@ -642,6 +642,14 @@
                   </button>
                   <button
                     type="button"
+                    data-row-dl-btn="${escapeAttrText(lecKey)}"
+                    onclick="window.handleRowDownloadClick('${lecKey}')"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-400/50 hover:bg-emerald-500/20 text-emerald-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
+                  >
+                    ⬇ Download
+                  </button>
+                  <button
+                    type="button"
                     onclick="window.openClassNotes('${lec.pdfUrl}')"
                     class="tp-notes-btn px-4 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
@@ -649,6 +657,7 @@
                   </button>
                 </div>
               </div>
+              <div class="row-unavailable-notice" data-row-unavail="${escapeAttrText(lecKey)}"></div>
             </div>
           `;
         })
@@ -693,9 +702,36 @@
       window.phantomNavigate("player.html?batch=" + encodeURIComponent(activeSq));
     };
 
+    window.handleRowDownloadClick = function (lecKey) {
+      const lecObj = typeof window.getLectureByRowKey === "function" ? window.getLectureByRowKey(lecKey) : null;
+      if (!lecObj) return;
+      const rawUrl = String(lecObj.videoId || "").trim();
+      const noticeEl = document.querySelector(`[data-row-unavail="${CSS.escape(lecKey)}"]`);
+      if (!rawUrl || rawUrl === "#" || !/^https?:\/\//i.test(rawUrl)) {
+        if (noticeEl) {
+          noticeEl.textContent = "Direct download link is not available for this lecture.";
+          noticeEl.classList.add("active");
+        }
+        return;
+      }
+      if (noticeEl) {
+        noticeEl.textContent = "";
+        noticeEl.classList.remove("active");
+      }
+      const a = document.createElement("a");
+      a.href = rawUrl;
+      a.download = ((lecObj.rawTitle || lecObj.title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+
     window.openClassNotes = function (url) {
       if (!url || url === "#") {
         alert("Notes dossier: It will be uploaded very soon.");
+      } else if (/^https?:\/\//i.test(url)) {
+        window.phantomNavigate(url);
       }
     };
 
@@ -799,6 +835,24 @@
     .lecture-rect-row:hover {
       border-color: #0ea5e9;
       box-shadow: 0 0 25px rgba(14, 165, 233, 0.25);
+    }
+
+    .row-unavailable-notice {
+      display: none;
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: rgba(69, 39, 5, 0.55);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fcd34d;
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .row-unavailable-notice.active {
+      display: block;
     }
 
     @media (max-width: 640px) {
