@@ -293,62 +293,12 @@
       color: #94a3b8;
     }
 
-    /* SPECIAL ARCHIVE PRE-START LOADER WITH CIRCULAR PERCENTAGE RING */
-    .archive-special-loader {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 80;
-      background: rgba(2, 6, 23, 0.96);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      pointer-events: auto;
-      user-select: none;
-    }
-    .archive-special-loader.active {
-      display: flex;
-    }
-    .arc-ring-wrap {
-      position: relative;
-      width: 74px;
-      height: 74px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .arc-ring-circle {
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      background: conic-gradient(#fbbf24 var(--arc-pct, 0%), rgba(255, 255, 255, 0.14) 0%);
-      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-      transition: background 0.18s linear;
-    }
-    .arc-ring-pct {
-      position: absolute;
-      font-family: "Orbitron", sans-serif;
-      font-size: 13px;
-      font-weight: 900;
-      color: #fbbf24;
-    }
-    .arc-loader-title {
-      font-family: "Orbitron", sans-serif;
-      font-size: 15px;
-      font-weight: 900;
-      letter-spacing: 2.2px;
-      color: #ffffff;
-    }
-    .arc-loader-sub {
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 1.4px;
-      color: #fbbf24;
+    /* ARCHIVE BUFFERING RING REMOVED */
+    .archive-special-loader,
+    #archiveSpecialLoader {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
 
     /* UNIVERSAL SEEK / RELOAD AESTHETIC RING OVERLAY (ALL MODES) */
@@ -370,6 +320,12 @@
     }
     .phantom-seek-reload-overlay.active {
       display: flex;
+    }
+    #phantomConsoleScreen.archive-mode .phantom-seek-reload-overlay,
+    #phantomConsoleScreen.archive-mode .phantom-seek-reload-overlay.active {
+      display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
     .phantom-seek-float-stack {
       display: flex;
@@ -1360,7 +1316,6 @@
       }
     }
 
-    /* Push footer to the very bottom on mobile/desktop without moving player or dossier */
     html,
     body,
     #phantomInPagePlayerStage {
@@ -1393,12 +1348,10 @@
         }
       }
 
-      // Block all new windows / new tabs / popups
       window.open = function () {
         return null;
       };
 
-      // Block accidental or popup-triggered top-level navigation to external/unintended pages
       const origAssign = window.location.assign.bind(window.location);
       const origReplace = window.location.replace.bind(window.location);
 
@@ -1412,7 +1365,6 @@
         }, 1200);
       };
 
-      // Intercept clicks on anchors or elements trying to open new tabs/windows/popups
       document.addEventListener("click", function (e) {
         const anchor = e.target && e.target.closest ? e.target.closest("a") : null;
         if (!anchor) return;
@@ -1426,7 +1378,6 @@
         }
       }, true);
 
-      // Block popup/new-window events
       window.addEventListener("beforeunload", function (e) {
         if (window.__phantomAllowInternalNav) return;
         if (window.__phantomBlockUnload) {
@@ -1439,7 +1390,6 @@
   </script>
 </head>
 <body class="text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden">
-  <!-- IN-PAGE TACTICAL PLAYER OVERLAY (INSIDE LECTURES.HTML) -->
   <div id="phantomInPagePlayerStage">
     <div class="phantom-prestart-loader" id="phantomPrestartLoader">
       <div class="phantom-spinner"></div>
@@ -1504,7 +1454,6 @@
 
             <div id="playerRoot" class="w-full h-full relative"></div>
 
-            <!-- UNIVERSAL SEEK / BUFFER RELOAD RING OVERLAY (ALL MODES) -->
             <div class="phantom-seek-reload-overlay" id="phantomSeekReloadOverlay">
               <div class="phantom-seek-float-stack">
                 <div class="phantom-seek-ring-box">
@@ -1721,6 +1670,43 @@
       return u;
     }
 
+    function isProxyStreamFrameUrl(urlStr) {
+      var s = String(urlStr || "").trim();
+      if (!s) return false;
+      return s.indexOf("/api/stream-frame/") !== -1 || s.startsWith("blob:");
+    }
+
+    function buildProxyFrameUrl(token) {
+      return `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(String(token).trim())}`;
+    }
+
+    async function requestStreamTokenForLecture(lectureId) {
+      if (!lectureId) return "";
+      if (window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+        const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
+        if (resolved && resolved.stream_token) {
+          return String(resolved.stream_token).trim();
+        }
+      }
+      const headers = { "Content-Type": "application/json" };
+      if (typeof window.__phantomGetIdToken === "function") {
+        try {
+          const idTok = await window.__phantomGetIdToken();
+          if (idTok) headers["Authorization"] = "Bearer " + idTok;
+        } catch (e) {}
+      }
+      const resp = await fetch(`${PHANTOM_PROXY_BASE}/api/resolve-stream`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ lecture_id: String(lectureId).trim() })
+      });
+      if (!resp.ok) {
+        throw new Error("Stream token request failed (" + resp.status + ")");
+      }
+      const data = await resp.json();
+      return data && data.stream_token ? String(data.stream_token).trim() : "";
+    }
+
     let ytInstance = null;
     let isPlaying = false;
     let videoHasStarted = false;
@@ -1934,6 +1920,7 @@
     }
 
     function showSeekReloadOverlay(customStatus, maxSafetyMs) {
+      if (isDirectArchiveVideo) return;
       if (!isPlayerStageOpen || isClosingPlayerStage) return;
       var ov = document.getElementById("phantomSeekReloadOverlay");
       var conic = document.getElementById("phantomSeekRingConic");
@@ -1957,11 +1944,8 @@
           return;
         }
         if (isDirectArchiveVideo) {
-          var v = document.getElementById("archiveVideo");
-          if (v && !v.paused && v.readyState >= 3 && !v.seeking) {
-            hideSeekReloadOverlay();
-            return;
-          }
+          hideSeekReloadOverlay();
+          return;
         } else if (isYouTubeSource && ytInstance && typeof ytInstance.getPlayerState === "function") {
           try {
             if (ytInstance.getPlayerState() === YT.PlayerState.PLAYING && seekReloadPct >= 45) {
@@ -1998,38 +1982,12 @@
 
     function startArchiveLoadingProgress(vidEl) {
       stopArchiveLoadingProgress();
-      archiveCurrentPct = 0;
-      updateArchiveLoadingPercent(1);
-      var loader = document.getElementById("archiveSpecialLoader");
-      if (loader) loader.classList.add("active");
-
-      archivePctInterval = setInterval(function () {
-        if (!isDirectArchiveVideo || videoHasStarted || !isPlayerStageOpen) {
-          stopArchiveLoadingProgress();
-          return;
-        }
-        var computedPct = 0;
-        if (vidEl && vidEl.duration && vidEl.duration > 0 && vidEl.buffered && vidEl.buffered.length > 0) {
-          try {
-            var bufEnd = vidEl.buffered.end(vidEl.buffered.length - 1);
-            computedPct = Math.min(99, Math.round((bufEnd / vidEl.duration) * 100));
-          } catch (e) {}
-        }
-        if (computedPct > archiveCurrentPct) {
-          updateArchiveLoadingPercent(computedPct);
-        } else if (archiveCurrentPct < 94) {
-          updateArchiveLoadingPercent(archiveCurrentPct + 2);
-        }
-      }, 300);
     }
 
     function stopArchiveLoadingProgress(completeTo100) {
       if (archivePctInterval) {
         clearInterval(archivePctInterval);
         archivePctInterval = null;
-      }
-      if (completeTo100) {
-        updateArchiveLoadingPercent(100);
       }
       var loader = document.getElementById("archiveSpecialLoader");
       if (loader) loader.classList.remove("active");
@@ -2555,7 +2513,27 @@
       }
     }
 
-    function initPlayerWithSource(rawVideo, rawTitle) {
+    async function resolveSecurePlaybackUrl(rawVideo, lectureId, streamToken) {
+      if (streamToken) {
+        return { proxyUrl: buildProxyFrameUrl(streamToken), token: streamToken };
+      }
+      var candidate = String(rawVideo || "").trim();
+      if (candidate && isProxyStreamFrameUrl(candidate)) {
+        return { proxyUrl: candidate, token: "" };
+      }
+      if (lectureId) {
+        try {
+          var tok = await requestStreamTokenForLecture(lectureId);
+          if (tok) {
+            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
+            return { proxyUrl: buildProxyFrameUrl(tok), token: tok };
+          }
+        } catch (e) {}
+      }
+      return { proxyUrl: "", token: "" };
+    }
+
+    async function initPlayerWithSource(rawVideo, rawTitle, lectureId) {
       var stage = document.getElementById("phantomInPagePlayerStage");
       if (stage) stage.classList.add("active");
 
@@ -2586,10 +2564,6 @@
         } catch (e) {}
       }
 
-      if (!finalVideo && cachedStreamToken) {
-        finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(cachedStreamToken)}`;
-      }
-
       let decodedTitle = finalTitle;
       if (finalTitle) {
         try {
@@ -2607,11 +2581,19 @@
         }
       }
 
+      const playerRoot = document.getElementById("playerRoot");
+      const ytId = extractPlayerYouTubeId(finalVideo);
+
+      let resolved = { proxyUrl: "", token: cachedStreamToken };
+      if (!ytId) {
+        resolved = await resolveSecurePlaybackUrl(finalVideo, lectureId, cachedStreamToken);
+      }
+
       PLAYER.lecture = {
-        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (finalVideo || "yt")))).slice(0, 24),
+        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (lectureId || resolved.token || "yt")))).slice(0, 24),
         title: decodedTitle,
-        source: finalVideo || "",
-        streamToken: cachedStreamToken,
+        source: "",
+        streamToken: resolved.token || "",
         squadron: activeSquadron
       };
       syncMarkCompletedButtonUI();
@@ -2625,8 +2607,6 @@
         ovReset.style.display = "none";
       }
 
-      const playerRoot = document.getElementById("playerRoot");
-      const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
       // 0. GOOGLE DRIVE EMBED PLAYER
@@ -2636,7 +2616,7 @@
         isYouTubeSource = false;
         PLAYER.mode = "gdrive";
         PLAYER.gdriveId = gdriveId;
-        var gdrivePreviewUrl = "https://drive.google.com/file/d/" + gdriveId + "/preview";
+        var gdrivePreviewUrl = resolved.proxyUrl || ("https://drive.google.com/file/d/" + gdriveId + "/preview");
         PLAYER.lecture.source = gdrivePreviewUrl;
         applyScreenLockForMode("gdrive");
         applySourceButtonPermissions("gdrive");
@@ -2673,15 +2653,15 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS + CIRCULAR % LOADER
-      else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:"))) {
+      // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS (NO BUFFERING RING)
+      else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:") || isProxyStreamFrameUrl(finalVideo))) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "archive";
         applyScreenLockForMode("archive");
         applySourceButtonPermissions("archive");
-        var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
+        var directArchiveSrc = resolved.proxyUrl || normalizeArchiveDirectUrl(finalVideo);
         PLAYER.lecture.source = directArchiveSrc;
         playerRoot.innerHTML = `
           <div class="archive-box yt-custom-container" id="arcPwContainer">
@@ -2696,14 +2676,6 @@
               oncontextmenu="return false;">
             </video>
             <div id="arcPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
-            <div class="archive-special-loader active" id="archiveSpecialLoader">
-              <div class="arc-ring-wrap">
-                <div class="arc-ring-circle" id="arcRingCircle" style="--arc-pct: 0%;"></div>
-                <div class="arc-ring-pct" id="arcRingPct">0%</div>
-              </div>
-              <div class="arc-loader-title">LOADING</div>
-              <div class="arc-loader-sub">STARTING VIDEO</div>
-            </div>
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
             <div class="yt-pw-bottom-bar" id="arcPwBottomBar">
@@ -2744,38 +2716,6 @@
         var archVid = document.getElementById("archiveVideo");
         if (archVid) {
           archVid.controls = false;
-          startArchiveLoadingProgress(archVid);
-          archVid.addEventListener("seeking", () => {
-            showSeekReloadOverlay("LOADING...", 25000);
-          });
-          archVid.addEventListener("seeked", () => {
-            if (!archVid.paused && archVid.readyState >= 3) {
-              hideSeekReloadOverlay();
-            }
-          });
-          archVid.addEventListener("waiting", () => {
-            if (videoHasStarted) {
-              showSeekReloadOverlay("BUFFERING...", 25000);
-            }
-          });
-          archVid.addEventListener("stalled", () => {
-            if (videoHasStarted && !archVid.paused) {
-              showSeekReloadOverlay("NETWORK LOADING...", 25000);
-            }
-          });
-          archVid.addEventListener("canplay", () => {
-            if (!archVid.seeking) {
-              hideSeekReloadOverlay();
-            }
-          });
-          archVid.addEventListener("progress", () => {
-            if (!videoHasStarted && archVid.duration > 0 && archVid.buffered && archVid.buffered.length > 0) {
-              try {
-                var p = Math.min(99, Math.round((archVid.buffered.end(archVid.buffered.length - 1) / archVid.duration) * 100));
-                if (p > archiveCurrentPct) updateArchiveLoadingPercent(p);
-              } catch (e) {}
-            }
-          });
           archVid.addEventListener("playing", () => {
             hideSeekReloadOverlay();
             markVideoStarted();
@@ -2786,9 +2726,6 @@
           archVid.addEventListener("timeupdate", () => {
             if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
               markVideoStarted();
-            }
-            if (isSeekOrBufferWaiting && !archVid.seeking && archVid.readyState >= 3) {
-              hideSeekReloadOverlay();
             }
           });
           archVid.addEventListener("play", () => {
@@ -2815,13 +2752,14 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "nexashield";
+        var nxSrc = resolved.proxyUrl || finalVideo;
         applyScreenLockForMode("nexashield");
         applySourceButtonPermissions("nexashield");
         playerRoot.innerHTML = `
           <div class="archive-box nexashield-box" id="nexashieldBox">
             <iframe
               id="archiveIframe"
-              src="${finalVideo}"
+              src="${nxSrc}"
               class="archive-frame"
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
@@ -2924,11 +2862,12 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "zoom";
+        var zoomSrc = resolved.proxyUrl || finalVideo;
         applyScreenLockForMode("zoom");
         applySourceButtonPermissions("zoom");
         playerRoot.innerHTML = `
           <div class="zoom-box">
-            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            <iframe id="zoomIframe" src="${zoomSrc}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           </div>
         `;
         var zoomFrameEl = document.getElementById("zoomIframe");
@@ -3085,16 +3024,16 @@
 
     window.openInPageTacticalPlayer = async function (videoId, title, lectureId) {
       let resolvedSrc = videoId;
-      if (lectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+      if (lectureId) {
         try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
-          if (resolved && resolved.stream_token) {
-            const baseUrl = window.PhantomRoot.backendUrl || PHANTOM_PROXY_BASE;
-            resolvedSrc = `${baseUrl}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
+          const tok = await requestStreamTokenForLecture(lectureId);
+          if (tok) {
+            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
+            resolvedSrc = buildProxyFrameUrl(tok);
           }
         } catch (e) {}
       }
-      initPlayerWithSource(resolvedSrc, title);
+      await initPlayerWithSource(resolvedSrc, title, lectureId);
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -3320,7 +3259,6 @@
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) {
-          showSeekReloadOverlay(s < 0 ? "REWINDING 10s..." : "FORWARDING 10s...", 25000);
           vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
         }
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
@@ -3370,7 +3308,6 @@
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid && vid.duration > 0) {
-          showSeekReloadOverlay("LOADING...", 25000);
           vid.currentTime = pos * vid.duration;
           const arcFill = document.getElementById("arcPwFill");
           if (arcFill) arcFill.style.width = pos * 100 + "%";
@@ -3410,18 +3347,6 @@
             const c = vid.currentTime || 0;
             const d = vid.duration || 0;
             if (c > 0 && !videoHasStarted) markVideoStarted();
-            if (videoHasStarted && !vid.paused) {
-              if (Math.abs(c - lastCheckedMediaTime) < 0.05) {
-                stallCheckCount++;
-                if (stallCheckCount >= 2 && !isSeekOrBufferWaiting) {
-                  showSeekReloadOverlay("BUFFERING...", 25000);
-                }
-              } else {
-                stallCheckCount = 0;
-                lastCheckedMediaTime = c;
-                if (isSeekOrBufferWaiting) hideSeekReloadOverlay();
-              }
-            }
             const pctStr = (c / d) * 100 + "%";
             const arcFill = document.getElementById("arcPwFill");
             if (arcFill) arcFill.style.width = pctStr;
@@ -3625,17 +3550,20 @@
       statusEl.style.color = "#6ee7b7";
       statusEl.innerText = "Download started — connecting to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ stream...";
 
-      var fetchTargetUrl = PLAYER.lecture.source;
       var currentSquadron = getCurrentPlayerSquadron();
+      var safeName = encodeURIComponent((PLAYER.lecture.title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
+      var fetchTargetUrl = "";
       if (PLAYER.lecture.streamToken) {
-        var safeName = encodeURIComponent((PLAYER.lecture.title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
         fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=tok:" + encodeURIComponent(PLAYER.lecture.streamToken) + "&filename=" + safeName;
       } else if (isGDriveEmbed && PLAYER.gdriveId) {
         var rawDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(PLAYER.gdriveId) + "/view";
-        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl);
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl) + "&filename=" + safeName;
+      } else if (PLAYER.lecture.source && PLAYER.lecture.source.includes("archive.org")) {
+        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(PLAYER.lecture.source) + "&filename=" + safeName;
       }
 
       try {
+        if (!fetchTargetUrl) throw new Error("Missing proxy download URL");
         var res = await fetch(fetchTargetUrl, { signal: activeDownloadController.signal });
         if (!res.ok) throw new Error("Proxy fetch failed (" + res.status + ")");
         var contentLength = parseInt(res.headers.get("content-length") || "0", 10);
@@ -3675,7 +3603,7 @@
         await saveToPortalIndexedDB({
           id: PLAYER.lecture.id,
           name: PLAYER.lecture.title,
-          url: fetchTargetUrl,
+          url: "",
           squadron: currentSquadron,
           blob: finalBlob,
           sizeMB: finalMB,
@@ -3745,22 +3673,20 @@
       let finalVideo = urlVideo || storedVideo || "";
       const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
-      if (!finalVideo && storedToken) {
-        finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(storedToken)}`;
-      }
-
-      if (!finalVideo && urlLectureId && window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
+      if (!storedToken && urlLectureId) {
         try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(urlLectureId);
-          if (resolved && resolved.stream_token) {
-            sessionStorage.setItem("phantom_current_stream_token", String(resolved.stream_token));
-            finalVideo = `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
+          const tok = await requestStreamTokenForLecture(urlLectureId);
+          if (tok) {
+            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
+            if (!finalVideo) {
+              finalVideo = buildProxyFrameUrl(tok);
+            }
           }
         } catch (e) {}
       }
 
       if (finalVideo) {
-        initPlayerWithSource(finalVideo, finalTitle);
+        await initPlayerWithSource(finalVideo, finalTitle, urlLectureId);
       }
 
       const isOfflineMode = urlParams.get("offline") === "1";
