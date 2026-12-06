@@ -80,7 +80,33 @@
         }, 900);
       }
 
-      window.open = function () {
+      const nativeOpen = window.open.bind(window);
+      window.__phantomOpenExternalTab = function (url) {
+        window.__phantomAllowNavigation = true;
+        try {
+          const win = nativeOpen(url, "_blank", "noopener,noreferrer");
+          if (win) return win;
+        } catch (e) {}
+        try {
+          const a = document.createElement("a");
+          a.href = url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.dataset.phantomAllowedExternal = "1";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          return true;
+        } catch (e) {
+          window.location.href = url;
+          return true;
+        }
+      };
+
+      window.open = function (url) {
+        if (window.__phantomAllowNavigation && url) {
+          return window.__phantomOpenExternalTab(url);
+        }
         return null;
       };
 
@@ -89,6 +115,7 @@
         function (e) {
           const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
           if (!linkEl) return;
+          if (linkEl.dataset && linkEl.dataset.phantomAllowedExternal === "1") return;
           if (linkEl.closest && linkEl.closest("#paidAuthModal")) return;
           e.preventDefault();
           e.stopPropagation();
@@ -1103,7 +1130,7 @@
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
-      alert("Your device has been logged in into another device logging out");
+      alert("Your id has been logged in into another device. Logging out");
       window.location.href = "intro.html";
     }
 
@@ -1470,6 +1497,17 @@
     let cachedCadetData = null;
     let authStatusShouldShow = false;
 
+    function resetStepTwoButtonState() {
+      telegramProofClicked = false;
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("disabled", "disabled");
+        submitBtn.className = "w-full py-3.5 rounded-xl bg-neutral-800 text-neutral-500 font-orbitron font-extrabold text-xs uppercase tracking-wider cursor-not-allowed transition";
+        submitBtn.innerText = "2. SUBMIT FOR ACCESS (Complete Step 1 First)";
+      }
+    }
+
     window.showPaidAuthModal = function() {
       const modal = document.getElementById("paidAuthModal");
       if (modal) {
@@ -1491,14 +1529,7 @@
             cb.checked = savedBatches.includes(cb.value);
           });
         }
-        telegramProofClicked = false;
-        const submitBtn = document.getElementById('authSubmitBtn');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.setAttribute("disabled", "disabled");
-          submitBtn.className = "w-full py-3.5 rounded-xl bg-neutral-800 text-neutral-500 font-orbitron font-extrabold text-xs uppercase tracking-wider cursor-not-allowed transition";
-          submitBtn.innerText = "2. SUBMIT FOR ACCESS (Complete Step 1 First)";
-        }
+        resetStepTwoButtonState();
         modal.classList.remove("hidden");
       }
     }
@@ -1509,16 +1540,22 @@
     }
 
     window.sendProofToTelegram = function() {
-      const name = document.getElementById('authCadetName').value.trim();
-      const paymentName = document.getElementById('authPaymentName').value.trim();
-      const email = document.getElementById('authCadetEmail').value.trim();
-      const paymentDate = document.getElementById('authPaymentDate').value;
-      const utr = document.getElementById('authUtr').value.trim();
+      const nameEl = document.getElementById('authCadetName');
+      const paymentNameEl = document.getElementById('authPaymentName');
+      const emailEl = document.getElementById('authCadetEmail');
+      const paymentDateEl = document.getElementById('authPaymentDate');
+      const utrEl = document.getElementById('authUtr');
+
+      const name = nameEl ? nameEl.value.trim() : "";
+      const paymentName = paymentNameEl ? paymentNameEl.value.trim() : "";
+      const email = (emailEl && emailEl.value.trim()) || (cachedCadetData && cachedCadetData.email) || document.getElementById('sidebarProfileEmail')?.textContent?.trim() || "";
+      const paymentDate = paymentDateEl ? paymentDateEl.value : "";
+      const utr = utrEl ? utrEl.value.trim() : "";
       const selectedCheckboxes = document.querySelectorAll('input[name="authBatches"]:checked');
       const chosenBatches = Array.from(selectedCheckboxes).map(cb => cb.parentElement.querySelector('span').innerText);
 
-      if (!name || !paymentName || !email || !paymentDate || chosenBatches.length === 0 || !utr) {
-        alert("Please fill in all details, payment name, date, UTR number, and select at least one batch before sending proof on Telegram.");
+      if (!name || !paymentName || !paymentDate || chosenBatches.length === 0 || !utr) {
+        alert("Please fill in Cadet Name, Payment Name, Payment Date, UTR Number, and select at least one batch before sending proof on Telegram.");
         return;
       }
 
@@ -1532,17 +1569,14 @@
                   `_Attached: Payment Screenshot_`;
 
       const tgUrl = `https://t.me/Teamphantom97_bot?text=${encodeURIComponent(msg)}`;
-      try {
-        const tempA = document.createElement("a");
-        tempA.href = tgUrl;
-        tempA.target = "_blank";
-        tempA.rel = "noopener noreferrer";
-        document.body.appendChild(tempA);
-        tempA.click();
-        tempA.remove();
-      } catch (e) {
-        window.location.href = tgUrl;
+      const opened = typeof window.__phantomOpenExternalTab === "function"
+        ? window.__phantomOpenExternalTab(tgUrl)
+        : false;
+
+      if (!opened) {
+        return;
       }
+
       telegramProofClicked = true;
       const submitBtn = document.getElementById('authSubmitBtn');
       if (submitBtn) {
@@ -1556,7 +1590,7 @@
     window.submitPaidAuthProof = async function(event) {
       event.preventDefault();
       if (!telegramProofClicked) {
-        alert("Please click on '1. SUBMIT PAYMENT SCREENSHOT ON TELEGRAM' first!");
+        alert("Please complete Step 1 by clicking '1. SUBMIT PAYMENT SCREENSHOT ON TELEGRAM' first!");
         return;
       }
       const name = document.getElementById('authCadetName').value.trim();
@@ -1606,13 +1640,7 @@
         }
         authStatusShouldShow = true;
         if (cachedCadetData && typeof updatePaidAuthRequestNotice === "function") updatePaidAuthRequestNotice(cachedCadetData);
-        telegramProofClicked = false;
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.setAttribute("disabled", "disabled");
-          submitBtn.className = "w-full py-3.5 rounded-xl bg-neutral-800 text-neutral-500 font-orbitron font-extrabold text-xs uppercase tracking-wider cursor-not-allowed transition";
-          submitBtn.innerText = "2. SUBMIT FOR ACCESS (Complete Step 1 First)";
-        }
+        resetStepTwoButtonState();
       } catch (err) {
         console.error("Error saving payment request:", err);
         if (alertBox) {
@@ -1769,7 +1797,7 @@
       const pendingState = getPendingConflictState(uid, activeToken);
 
       if (justClaimedSessionToken) {
-        if (!data.activeSession || data.activeSession === justClaimedSessionToken || data.activeSession === activeToken) {
+        if (data.activeSession === justClaimedSessionToken || data.activeSession === activeToken) {
           justClaimedSessionToken = "";
           clearPendingConflictStorage();
           hideClassroomConflictModal();
@@ -1788,7 +1816,13 @@
         }
       }
 
-      if (data.activeSession && activeToken && data.activeSession !== activeToken) {
+      // Trigger takeover logout ONLY when another device explicitly overwrote activeSession with a different non-empty token
+      if (
+        typeof data.activeSession === "string" &&
+        data.activeSession.trim() !== "" &&
+        activeToken &&
+        data.activeSession.trim() !== String(activeToken).trim()
+      ) {
         handleOtherDeviceTakeoverLogout();
         return false;
       }
@@ -1972,7 +2006,13 @@
 
     window.secureRedirect = async function(groupId, userId) {
       const targetUrl = secureTgRegistry[groupId];
-      if (targetUrl && targetUrl !== "-") window.open(targetUrl, "_blank", "noopener,noreferrer");
+      if (targetUrl && targetUrl !== "-") {
+        if (typeof window.__phantomOpenExternalTab === "function") {
+          window.__phantomOpenExternalTab(targetUrl);
+        } else {
+          window.location.href = targetUrl;
+        }
+      }
       try {
         const cadetRef = doc(db, "cadets", userId);
         await updateDoc(cadetRef, {
