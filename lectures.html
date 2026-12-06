@@ -125,6 +125,13 @@
       return String(sq || "capf").toLowerCase().trim();
     }
 
+    const PLAYER_COMPLETED_MAP_KEY = "phantom_completed_lectures";
+    const PLAYER_COMPLETED_KEYS_KEY = "phantom_completed_lecture_keys";
+
+    function stripBatchSuffix(rawTitle) {
+      return String(rawTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    }
+
     function getCompletedLectureStorageKey() {
       const uid = localStorage.getItem("phantom_uid") || "guest";
       return "tp_completed_lectures_" + uid;
@@ -137,31 +144,21 @@
       } catch (e) { return []; }
     }
 
-    function isLectureCompleted(lecKey) {
-      return readCompletedLectureKeys().includes(String(lecKey));
+    function readPlayerCompletedMap() {
+      try {
+        const raw = localStorage.getItem(PLAYER_COMPLETED_MAP_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) { return {}; }
     }
 
-    window.toggleLectureCompletion = function (lecKey) {
-      const key = String(lecKey || "");
-      if (!key) return false;
-      const completed = readCompletedLectureKeys();
-      const nextState = !completed.includes(key);
-      const next = nextState ? [...completed, key] : completed.filter(item => item !== key);
-      localStorage.setItem(getCompletedLectureStorageKey(), JSON.stringify(next));
-      document.querySelectorAll(`[data-lec-key="${CSS.escape(key)}"] [data-lec-complete]`).forEach(el => {
-        el.classList.toggle("is-completed", nextState);
-        el.textContent = nextState ? "☑ Completed" : "□ Complete";
-        el.setAttribute("aria-pressed", String(nextState));
-        el.setAttribute("aria-label", nextState ? "Mark lecture as not completed" : "Mark lecture as completed");
-      });
-      const playerBtn = document.getElementById("markLectureCompletedBtn");
-      if (playerBtn && window.__tpCurrentLectureKey === key) {
-        playerBtn.classList.toggle("is-completed", nextState);
-        playerBtn.textContent = nextState ? "✓ LECTURE COMPLETED" : "✓ MARK AS COMPLETED";
-        playerBtn.setAttribute("aria-pressed", String(nextState));
-      }
-      return nextState;
-    };
+    function readPlayerCompletedKeyList() {
+      try {
+        const raw = localStorage.getItem(PLAYER_COMPLETED_KEYS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
 
     function computeLectureRowId(batch, title, rawUrl) {
       const sq = normalizeSquadronKey(batch);
@@ -171,6 +168,262 @@
         return sq + "_" + encodeURIComponent(String(title || "")).slice(0, 20);
       }
     }
+
+    function getCandidateCompletionKeysForLecture(lec) {
+      const sq = normalizeSquadronKey(currentBatch);
+      const subj = String(currentSubject || "").trim().toLowerCase();
+      const rawTitle = String((lec && lec.title) || "").trim();
+      const cleanTitle = stripBatchSuffix(rawTitle);
+      const rawUrl = String((lec && lec.videoId) || "").trim();
+      const rowKey = computeLectureRowId(sq, rawTitle || "TACTICAL SESSION", rawUrl);
+      const keys = [rowKey];
+      [rawTitle.toLowerCase(), cleanTitle.toLowerCase()].forEach((t) => {
+        if (!t) return;
+        keys.push(t);
+        keys.push(sq + "::" + t);
+        if (subj) {
+          keys.push(sq + "::" + subj + "::" + t);
+          keys.push(subj + "::" + t);
+        }
+        if (rawUrl) {
+          keys.push(sq + "::" + t + "::" + rawUrl);
+          keys.push(t + "::" + rawUrl);
+        }
+      });
+      return Array.from(new Set(keys.filter(Boolean)));
+    }
+
+    function isLectureCompleted(lecKey, lecObj) {
+      const key = String(lecKey || "");
+      const localList = readCompletedLectureKeys();
+      if (key && localList.includes(key)) return true;
+
+      const map = readPlayerCompletedMap();
+      const playerKeyList = readPlayerCompletedKeyList();
+      const candidateKeys = [key].concat(
+        lecObj ? getCandidateCompletionKeysForLecture(lecObj) : []
+      ).filter(Boolean);
+
+      for (let i = 0; i < candidateKeys.length; i++) {
+        const k = candidateKeys[i];
+        if (map[k] && map[k].completed) return true;
+        if (playerKeyList.includes(k)) return true;
+      }
+      return false;
+    }
+
+    function syncSingleLectureRowDom(lecKey, nextState) {
+      const key = String(lecKey || "");
+      if (!key) return;
+      document.querySelectorAll(`[data-lec-key="${CSS.escape(key)}"] [data-lec-complete]`).forEach((el) => {
+        el.classList.toggle("is-completed", !!nextState);
+        el.textContent = nextState ? "☑ Completed" : "□ Complete";
+        el.setAttribute("aria-pressed", String(!!nextState));
+        el.setAttribute("aria-label", nextState ? "Mark lecture as not completed" : "Mark lecture as completed");
+      });
+    }
+
+    function syncAllRenderedCompletionButtons() {
+      const localList = readCompletedLectureKeys();
+      const map = readPlayerCompletedMap();
+      const playerKeyList = readPlayerCompletedKeyList();
+      let updatedLocalList = false;
+      const nextLocalSet = new Set(localList);
+
+      latestRenderedLectures.forEach((lec, idx) => {
+        const rawSource = String((lec && lec.videoId) || "").trim();
+        const rowKey = computeLectureRowId(currentBatch, (lec && lec.title) || "TACTICAL SESSION", rawSource);
+        const candidates = getCandidateCompletionKeysForLecture(lec);
+        const matchedFromPlayer = candidates.some((k) => (map[k] && map[k].completed) || playerKeyList.includes(k));
+        const isDone = localList.includes(rowKey) || matchedFromPlayer;
+
+        if (matchedFromPlayer && !nextLocalSet.has(rowKey)) {
+          nextLocalSet.add(rowKey);
+          updatedLocalList = true;
+        }
+        syncSingleLectureRowDom(rowKey, isDone);
+      });
+
+      if (updatedLocalList) {
+        try {
+          localStorage.setItem(getCompletedLectureStorageKey(), JSON.stringify(Array.from(nextLocalSet)));
+        } catch (e) {}
+      }
+    }
+
+    function broadcastCompletionToPlayer(lec, lecKey, completed) {
+      const keys = [lecKey].concat(getCandidateCompletionKeysForLecture(lec || {})).filter(Boolean);
+      const titleStr = String((lec && lec.title) || "");
+      const payload = {
+        id: lecKey,
+        title: titleStr,
+        cleanTitle: stripBatchSuffix(titleStr),
+        subject: String(currentSubject || "").trim(),
+        source: String((lec && lec.videoId) || "").trim(),
+        squadron: normalizeSquadronKey(currentBatch),
+        completed: !!completed,
+        keys: Array.from(new Set(keys)),
+        updatedAt: Date.now()
+      };
+
+      try {
+        const map = readPlayerCompletedMap();
+        const keyList = readPlayerCompletedKeyList();
+        payload.keys.forEach((k) => {
+          if (completed) {
+            map[k] = {
+              id: lecKey,
+              title: titleStr,
+              cleanTitle: payload.cleanTitle,
+              squadron: payload.squadron,
+              completed: true,
+              updatedAt: payload.updatedAt
+            };
+            if (!keyList.includes(k)) keyList.push(k);
+          } else {
+            delete map[k];
+          }
+        });
+        const nextKeyList = completed
+          ? keyList
+          : keyList.filter((existing) => !payload.keys.includes(existing));
+        localStorage.setItem(PLAYER_COMPLETED_MAP_KEY, JSON.stringify(map));
+        localStorage.setItem(PLAYER_COMPLETED_KEYS_KEY, JSON.stringify(nextKeyList));
+        localStorage.setItem("phantom_last_completion_sync", JSON.stringify(payload));
+      } catch (e) {}
+
+      try {
+        if ("BroadcastChannel" in window) {
+          const bc = new BroadcastChannel("phantom_completion_channel");
+          bc.postMessage({ type: "PHANTOM_LECTURE_COMPLETED", payload: payload });
+          bc.close();
+        }
+      } catch (e) {}
+
+      try {
+        window.dispatchEvent(new CustomEvent("phantom:lectureCompleted", { detail: payload }));
+      } catch (e) {}
+
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "PHANTOM_LECTURE_COMPLETED", payload: payload }, "*");
+        }
+      } catch (e) {}
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: "PHANTOM_LECTURE_COMPLETED", payload: payload }, "*");
+        }
+      } catch (e) {}
+    }
+
+    window.toggleLectureCompletion = function (lecKey) {
+      const key = String(lecKey || "");
+      if (!key) return false;
+      const lecObj = typeof window.getLectureByRowKey === "function" ? window.getLectureByRowKey(key) : null;
+      const currentState = isLectureCompleted(key, lecObj);
+      const nextState = !currentState;
+
+      const completed = readCompletedLectureKeys();
+      const filtered = completed.filter((item) => item !== key);
+      const next = nextState ? filtered.concat(key) : filtered;
+      try {
+        localStorage.setItem(getCompletedLectureStorageKey(), JSON.stringify(next));
+      } catch (e) {}
+
+      syncSingleLectureRowDom(key, nextState);
+      broadcastCompletionToPlayer(lecObj, key, nextState);
+
+      const playerBtn = document.getElementById("markLectureCompletedBtn");
+      if (playerBtn && window.__tpCurrentLectureKey === key) {
+        playerBtn.classList.toggle("is-completed", nextState);
+        playerBtn.textContent = nextState ? "✓ LECTURE COMPLETED" : "✓ MARK AS COMPLETED";
+        playerBtn.setAttribute("aria-pressed", String(nextState));
+      }
+      return nextState;
+    };
+
+    function handleIncomingPlayerCompletionEvent(rawDetail) {
+      const detail = rawDetail && rawDetail.payload ? rawDetail.payload : rawDetail;
+      if (!detail || typeof detail !== "object") return;
+      const isDone = !!detail.completed;
+      const incomingKeys = Array.isArray(detail.keys) ? detail.keys.map(String) : [];
+      if (detail.id) incomingKeys.push(String(detail.id));
+
+      const detailTitleLower = String(detail.cleanTitle || detail.title || "").trim().toLowerCase();
+      const localList = readCompletedLectureKeys();
+      const nextLocalSet = new Set(localList);
+
+      latestRenderedLectures.forEach((lec) => {
+        const rawSource = String((lec && lec.videoId) || "").trim();
+        const rowKey = computeLectureRowId(currentBatch, (lec && lec.title) || "TACTICAL SESSION", rawSource);
+        const candidates = getCandidateCompletionKeysForLecture(lec);
+        const titleMatches = detailTitleLower && (
+          String((lec && lec.title) || "").trim().toLowerCase() === detailTitleLower ||
+          stripBatchSuffix((lec && lec.title) || "").toLowerCase() === detailTitleLower
+        );
+        const keyMatches = incomingKeys.some((k) => k === rowKey || candidates.includes(k));
+
+        if (keyMatches || titleMatches) {
+          if (isDone) nextLocalSet.add(rowKey);
+          else nextLocalSet.delete(rowKey);
+          syncSingleLectureRowDom(rowKey, isDone);
+        }
+      });
+
+      try {
+        localStorage.setItem(getCompletedLectureStorageKey(), JSON.stringify(Array.from(nextLocalSet)));
+      } catch (e) {}
+    }
+
+    try {
+      if ("BroadcastChannel" in window) {
+        const completionBc = new BroadcastChannel("phantom_completion_channel");
+        completionBc.onmessage = (ev) => {
+          if (ev && ev.data && ev.data.type === "PHANTOM_LECTURE_COMPLETED") {
+            handleIncomingPlayerCompletionEvent(ev.data.payload);
+          }
+        };
+      }
+    } catch (e) {}
+
+    window.addEventListener("message", (ev) => {
+      if (ev && ev.data && ev.data.type === "PHANTOM_LECTURE_COMPLETED") {
+        handleIncomingPlayerCompletionEvent(ev.data.payload);
+      }
+    });
+
+    window.addEventListener("phantom:lectureCompleted", (ev) => {
+      handleIncomingPlayerCompletionEvent(ev && ev.detail);
+    });
+
+    window.addEventListener("storage", (ev) => {
+      if (!ev || !ev.key) return;
+      if (
+        ev.key === PLAYER_COMPLETED_MAP_KEY ||
+        ev.key === PLAYER_COMPLETED_KEYS_KEY ||
+        ev.key === "phantom_last_completion_sync" ||
+        ev.key === getCompletedLectureStorageKey()
+      ) {
+        if (ev.key === "phantom_last_completion_sync" && ev.newValue) {
+          try {
+            handleIncomingPlayerCompletionEvent(JSON.parse(ev.newValue));
+            return;
+          } catch (e) {}
+        }
+        syncAllRenderedCompletionButtons();
+      }
+    });
+
+    window.addEventListener("focus", () => {
+      syncAllRenderedCompletionButtons();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        syncAllRenderedCompletionButtons();
+      }
+    });
 
     function escapeAttrText(str) {
       return String(str || "")
@@ -290,6 +543,7 @@
           const durationText = lec.duration ? `• ⏱ ${lec.duration}` : "";
           const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
           const lecKey = computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource);
+          const doneState = isLectureCompleted(lecKey, lec);
 
           return `
             <div class="lecture-rect-row page-transition" data-lec-key="${escapeAttrText(lecKey)}">
@@ -305,7 +559,7 @@
                     <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
                     <div class="tp-lecture-title-line">
                       <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${lec.title}</h4>
-                      <button type="button" data-lec-complete aria-label="Mark lecture as completed" aria-pressed="${isLectureCompleted(lecKey)}" onclick="window.toggleLectureCompletion('${lecKey}')" class="tp-lecture-completion ${isLectureCompleted(lecKey) ? "is-completed" : ""}">${isLectureCompleted(lecKey) ? "☑ Completed" : "□ Complete"}</button>
+                      <button type="button" data-lec-complete aria-label="${doneState ? "Mark lecture as not completed" : "Mark lecture as completed"}" aria-pressed="${doneState}" onclick="window.toggleLectureCompletion('${lecKey}')" class="tp-lecture-completion ${doneState ? "is-completed" : ""}">${doneState ? "☑ Completed" : "□ Complete"}</button>
                     </div>
                     <p class="text-xs text-neutral-300 font-body truncate mt-0.5">Tactical lecture session ${durationText}</p>
                   </div>
@@ -342,6 +596,7 @@
         .join("");
 
       container.innerHTML = rowsHtml;
+      syncAllRenderedCompletionButtons();
 
       if (typeof window.syncAllLectureRowDownloadStates === "function") {
         window.syncAllLectureRowDownloadStates();
