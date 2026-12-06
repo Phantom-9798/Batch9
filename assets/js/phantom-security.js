@@ -20,7 +20,12 @@
   function isAuthEntryPage() {
     try {
       const path = String(window.location.pathname || '').toLowerCase();
-      return path.endsWith('/login.html') || path.endsWith('/intro.html') || path === 'login.html' || path === 'intro.html';
+      return (
+        path.endsWith('/login.html') ||
+        path.endsWith('/intro.html') ||
+        path === 'login.html' ||
+        path === 'intro.html'
+      );
     } catch (err) {
       return false;
     }
@@ -161,7 +166,7 @@
     const start = performance.now();
     debugger;
     const end = performance.now();
-    if (end - start > 100) {
+    if (end - start > 120) {
       autoLogoutOnThreat('DEVELOPER TOOLS DETECTED');
     }
   }, 1000);
