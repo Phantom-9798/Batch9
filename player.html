@@ -1604,9 +1604,8 @@
     });
   </script>
 
-  <!-- INTEGRATED PLAYER LOGIC -->
+  <!-- INTEGRATED PLAYER LOGIC (JSON STREAMING WITHOUT PROXY) -->
   <script>
-    const PHANTOM_PROXY_BASE = (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
     const SQUADRON_DISPLAY_NAMES = {
       "nda": "NDA (NATIONAL DEFENCE ACADEMY)",
       "cds": "CDS",
@@ -1700,51 +1699,30 @@
     }
 
     function normalizeArchiveDirectUrl(url) {
-      if (!url) return url;
+      if (!url) return "";
       var u = String(url).trim();
-      var detailsMatch = u.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
+      var detailsMatch = u.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)(?:\/(.*))?/i);
       if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(u)) {
         var itemId = detailsMatch[1];
-        return "https://archive.org/download/" + itemId + "/" + itemId + ".mp4";
+        var subPath = (detailsMatch[2] || "").trim();
+        return subPath
+          ? "https://archive.org/download/" + itemId + "/" + subPath
+          : "https://archive.org/download/" + itemId + "/" + itemId + ".mp4";
       }
       return u;
     }
 
-    function isProxyStreamFrameUrl(urlStr) {
-      var s = String(urlStr || "").trim();
-      if (!s) return false;
-      return s.indexOf("/api/stream-frame/") !== -1 || s.startsWith("blob:");
-    }
-
-    function buildProxyFrameUrl(token) {
-      return `${PHANTOM_PROXY_BASE}/api/stream-frame/${encodeURIComponent(String(token).trim())}`;
-    }
-
-    async function requestStreamTokenForLecture(lectureId) {
-      if (!lectureId) return "";
-      if (window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
-        const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
-        if (resolved && resolved.stream_token) {
-          return String(resolved.stream_token).trim();
-        }
+    function convertJsonSourceToPlayableUrl(rawInput) {
+      var decoded = decodeConfusedPlayerJson(rawInput || "").trim();
+      if (!decoded || decoded === "#") return "";
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch (e) {}
+      if (!decoded || decoded === "#") return "";
+      if (/archive\.org\/(?:details|embed)\//i.test(decoded) && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
+        return normalizeArchiveDirectUrl(decoded);
       }
-      const headers = { "Content-Type": "application/json" };
-      if (typeof window.__phantomGetIdToken === "function") {
-        try {
-          const idTok = await window.__phantomGetIdToken();
-          if (idTok) headers["Authorization"] = "Bearer " + idTok;
-        } catch (e) {}
-      }
-      const resp = await fetch(`${PHANTOM_PROXY_BASE}/api/resolve-stream`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ lecture_id: String(lectureId).trim() })
-      });
-      if (!resp.ok) {
-        throw new Error("Stream token request failed (" + resp.status + ")");
-      }
-      const data = await resp.json();
-      return data && data.stream_token ? String(data.stream_token).trim() : "";
+      return decoded;
     }
 
     let ytInstance = null;
@@ -1761,7 +1739,6 @@
     let downloadPopupInterval = null;
     let downloadPopupHideTimer = null;
     let gdriveVirtualSeekSec = 0;
-    let gdriveSpeedRate = 1;
     let ytFullscreenUnlocked = true;
     let hasEnteredFullscreenOnce = false;
     let isPlayerStageOpen = false;
@@ -1782,8 +1759,7 @@
       lecture: {
         id: "lec_" + Date.now(),
         title: "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE",
-        source: "",
-        streamToken: "",
+        sourceJson: "",
         squadron: getCurrentPlayerSquadron()
       }
     };
@@ -1801,7 +1777,7 @@
       var fullTitle = String(item.title || "").trim();
       var cleanTitle = stripBatchSuffix(fullTitle);
       var subj = String(item.subject || new URLSearchParams(window.location.search).get("subject") || "").trim().toLowerCase();
-      var src = decodeConfusedPlayerJson(String(item.source || "").trim());
+      var src = decodeConfusedPlayerJson(String(item.sourceJson || item.source || "").trim());
       var keys = [];
       if (item.id) keys.push(String(item.id));
       [fullTitle.toLowerCase(), cleanTitle.toLowerCase()].forEach(function (t) {
@@ -1873,7 +1849,7 @@
         title: lec.title,
         cleanTitle: cleanTitle,
         subject: subj,
-        source: decodeConfusedPlayerJson(lec.source),
+        source: decodeConfusedPlayerJson(lec.sourceJson || lec.source || ""),
         squadron: lec.squadron,
         completed: !!completed,
         keys: keys,
@@ -2008,23 +1984,7 @@
       }, maxSafetyMs || 25000);
     }
 
-    function updateArchiveLoadingPercent(pctValue) {
-      var clamped = Math.max(0, Math.min(100, Math.round(pctValue)));
-      if (clamped < archiveCurrentPct && clamped < 100) {
-        clamped = archiveCurrentPct;
-      }
-      archiveCurrentPct = clamped;
-      var ring = document.getElementById("arcRingCircle");
-      var pctText = document.getElementById("arcRingPct");
-      if (ring) ring.style.setProperty("--arc-pct", clamped + "%");
-      if (pctText) pctText.innerText = clamped + "%";
-    }
-
-    function startArchiveLoadingProgress(vidEl) {
-      stopArchiveLoadingProgress();
-    }
-
-    function stopArchiveLoadingProgress(completeTo100) {
+    function stopArchiveLoadingProgress() {
       if (archivePctInterval) {
         clearInterval(archivePctInterval);
         archivePctInterval = null;
@@ -2079,7 +2039,7 @@
         clearTimeout(prestartFallbackTimer);
         prestartFallbackTimer = null;
       }
-      stopArchiveLoadingProgress(true);
+      stopArchiveLoadingProgress();
       syncPrestartLoadingUI();
     }
 
@@ -2134,7 +2094,7 @@
       hasEnteredFullscreenOnce = false;
       isPlaying = false;
       hideSeekReloadOverlay();
-      stopArchiveLoadingProgress(false);
+      stopArchiveLoadingProgress();
       if (prestartFallbackTimer) {
         clearTimeout(prestartFallbackTimer);
         prestartFallbackTimer = null;
@@ -2552,26 +2512,6 @@
       }
     }
 
-    async function resolveSecurePlaybackUrl(rawVideo, lectureId, streamToken) {
-      if (streamToken) {
-        return { proxyUrl: buildProxyFrameUrl(streamToken), token: streamToken };
-      }
-      var candidate = decodeConfusedPlayerJson(String(rawVideo || "").trim());
-      if (candidate && isProxyStreamFrameUrl(candidate)) {
-        return { proxyUrl: candidate, token: "" };
-      }
-      if (lectureId) {
-        try {
-          var tok = await requestStreamTokenForLecture(lectureId);
-          if (tok) {
-            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
-            return { proxyUrl: buildProxyFrameUrl(tok), token: tok };
-          }
-        } catch (e) {}
-      }
-      return { proxyUrl: "", token: "" };
-    }
-
     async function initPlayerWithSource(rawVideo, rawTitle, lectureId) {
       var stage = document.getElementById("phantomInPagePlayerStage");
       if (stage) stage.classList.add("active");
@@ -2582,7 +2522,7 @@
       videoHasStarted = false;
       isPlaying = false;
       hideSeekReloadOverlay();
-      stopArchiveLoadingProgress(false);
+      stopArchiveLoadingProgress();
 
       if (prestartFallbackTimer) {
         clearTimeout(prestartFallbackTimer);
@@ -2590,18 +2530,11 @@
       }
 
       const activeSquadron = getCurrentPlayerSquadron();
-      let cachedStreamToken = "";
-      try {
-        cachedStreamToken = String(sessionStorage.getItem("phantom_current_stream_token") || "").trim();
-      } catch (e) {}
-      let finalVideo = decodeConfusedPlayerJson(rawVideo || "");
+      const encodedJson = rawVideo && String(rawVideo).trim().startsWith("{")
+        ? String(rawVideo).trim()
+        : encodeConfusedPlayerJson(rawVideo || "");
+      const finalVideo = convertJsonSourceToPlayableUrl(encodedJson);
       const finalTitle = rawTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
-
-      if (finalVideo) {
-        try {
-          finalVideo = decodeURIComponent(finalVideo);
-        } catch (e) {}
-      }
 
       try {
         sessionStorage.removeItem("phantom_current_video");
@@ -2627,16 +2560,10 @@
       const playerRoot = document.getElementById("playerRoot");
       const ytId = extractPlayerYouTubeId(finalVideo);
 
-      let resolved = { proxyUrl: "", token: cachedStreamToken };
-      if (!ytId) {
-        resolved = await resolveSecurePlaybackUrl(finalVideo, lectureId, cachedStreamToken);
-      }
-
       PLAYER.lecture = {
-        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (lectureId || resolved.token || "yt")))).slice(0, 24),
+        id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (lectureId || "yt")))).slice(0, 24),
         title: decodedTitle,
-        source: encodeConfusedPlayerJson(finalVideo || resolved.proxyUrl || ""),
-        streamToken: resolved.token || "",
+        sourceJson: encodedJson,
         squadron: activeSquadron
       };
       syncMarkCompletedButtonUI();
@@ -2659,8 +2586,8 @@
         isYouTubeSource = false;
         PLAYER.mode = "gdrive";
         PLAYER.gdriveId = gdriveId;
-        var gdrivePreviewUrl = resolved.proxyUrl || ("https://drive.google.com/file/d/" + gdriveId + "/preview");
-        PLAYER.lecture.source = encodeConfusedPlayerJson(gdrivePreviewUrl);
+        var gdrivePreviewUrl = "https://drive.google.com/file/d/" + encodeURIComponent(gdriveId) + "/preview";
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(gdrivePreviewUrl);
         applyScreenLockForMode("gdrive");
         applySourceButtonPermissions("gdrive");
         playerRoot.innerHTML = `
@@ -2697,15 +2624,15 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
       // 1. INTERNET ARCHIVE / DIRECT MP4 PLAYER WITH PW CONTROLS (NO BUFFERING RING)
-      else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:") || isProxyStreamFrameUrl(finalVideo))) {
+      else if (!ytId && finalVideo && (finalVideo.includes("archive.org") || finalVideo.endsWith(".mp4") || finalVideo.endsWith(".webm") || finalVideo.startsWith("blob:"))) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "archive";
         applyScreenLockForMode("archive");
         applySourceButtonPermissions("archive");
-        var directArchiveSrc = resolved.proxyUrl || normalizeArchiveDirectUrl(finalVideo);
-        PLAYER.lecture.source = encodeConfusedPlayerJson(directArchiveSrc);
+        var directArchiveSrc = normalizeArchiveDirectUrl(finalVideo);
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(directArchiveSrc);
         playerRoot.innerHTML = `
           <div class="archive-box yt-custom-container" id="arcPwContainer">
             <video
@@ -2808,15 +2735,14 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "nexashield";
-        var nxSrc = resolved.proxyUrl || finalVideo;
-        PLAYER.lecture.source = encodeConfusedPlayerJson(nxSrc);
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(finalVideo);
         applyScreenLockForMode("nexashield");
         applySourceButtonPermissions("nexashield");
         playerRoot.innerHTML = `
           <div class="archive-box nexashield-box" id="nexashieldBox">
             <iframe
               id="archiveIframe"
-              src="${nxSrc}"
+              src="${finalVideo}"
               class="archive-frame"
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
@@ -2919,13 +2845,12 @@
         isGDriveEmbed = false;
         isYouTubeSource = false;
         PLAYER.mode = "zoom";
-        var zoomSrc = resolved.proxyUrl || finalVideo;
-        PLAYER.lecture.source = encodeConfusedPlayerJson(zoomSrc);
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(finalVideo);
         applyScreenLockForMode("zoom");
         applySourceButtonPermissions("zoom");
         playerRoot.innerHTML = `
           <div class="zoom-box">
-            <iframe id="zoomIframe" src="${zoomSrc}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            <iframe id="zoomIframe" src="${finalVideo}" class="zoom-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           </div>
         `;
         var zoomFrameEl = document.getElementById("zoomIframe");
@@ -2944,7 +2869,7 @@
         isYouTubeSource = true;
         PLAYER.mode = "youtube";
         PLAYER.ytId = ytId || finalVideo;
-        PLAYER.lecture.source = encodeConfusedPlayerJson(PLAYER.ytId || "");
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(PLAYER.ytId || "");
         applyScreenLockForMode("youtube");
         applySourceButtonPermissions("youtube");
         playerRoot.innerHTML = `
@@ -3082,18 +3007,7 @@
     }
 
     window.openInPageTacticalPlayer = async function (videoId, title, lectureId) {
-      var cleanSrc = decodeConfusedPlayerJson(videoId);
-      let resolvedSrc = cleanSrc;
-      if (lectureId) {
-        try {
-          const tok = await requestStreamTokenForLecture(lectureId);
-          if (tok) {
-            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
-            resolvedSrc = buildProxyFrameUrl(tok);
-          }
-        } catch (e) {}
-      }
-      await initPlayerWithSource(resolvedSrc, title, lectureId);
+      await initPlayerWithSource(videoId, title, lectureId);
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -3529,7 +3443,7 @@
       var dlBtn = document.getElementById("portalDownloadBtn");
       var delBtn = document.getElementById("deleteDownloadedBtn");
       if (!dlBtn) return;
-      var canDownload = isDirectArchiveVideo || isGDriveEmbed || !!PLAYER.lecture.streamToken;
+      var canDownload = isDirectArchiveVideo || isGDriveEmbed;
       if (!canDownload) {
         isCurrentLectureDownloaded = false;
         dlBtn.disabled = true;
@@ -3585,7 +3499,7 @@
     }
 
     async function startPortalDownload() {
-      if (!isDirectArchiveVideo && !isGDriveEmbed && !PLAYER.lecture.streamToken) return;
+      if (!isDirectArchiveVideo && !isGDriveEmbed) return;
       if (activeDownloadController) return;
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
 
@@ -3608,25 +3522,21 @@
       barEl.style.width = "12%";
       sizeEl.innerText = "0 MB / -- MB";
       statusEl.style.color = "#6ee7b7";
-      statusEl.innerText = "Download started — connecting to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ stream...";
+      statusEl.innerText = "Download started — saving to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ Portal...";
 
       var currentSquadron = getCurrentPlayerSquadron();
-      var safeName = encodeURIComponent((PLAYER.lecture.title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4");
-      var plainSource = decodeConfusedPlayerJson(PLAYER.lecture.source);
+      var plainSource = convertJsonSourceToPlayableUrl(PLAYER.lecture.sourceJson || "");
       var fetchTargetUrl = "";
-      if (PLAYER.lecture.streamToken) {
-        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=tok:" + encodeURIComponent(PLAYER.lecture.streamToken) + "&filename=" + safeName;
-      } else if (isGDriveEmbed && PLAYER.gdriveId) {
-        var rawDriveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(PLAYER.gdriveId) + "/view";
-        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(rawDriveUrl) + "&filename=" + safeName;
-      } else if (plainSource && plainSource.includes("archive.org")) {
-        fetchTargetUrl = PHANTOM_PROXY_BASE + "/api/proxy-download?url=" + encodeURIComponent(plainSource) + "&filename=" + safeName;
+      if (isGDriveEmbed && PLAYER.gdriveId) {
+        fetchTargetUrl = "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(PLAYER.gdriveId);
+      } else if (plainSource) {
+        fetchTargetUrl = plainSource;
       }
 
       try {
-        if (!fetchTargetUrl) throw new Error("Missing proxy download URL");
+        if (!fetchTargetUrl) throw new Error("Missing download URL");
         var res = await fetch(fetchTargetUrl, { signal: activeDownloadController.signal });
-        if (!res.ok) throw new Error("Proxy fetch failed (" + res.status + ")");
+        if (!res.ok) throw new Error("Fetch failed (" + res.status + ")");
         var contentLength = parseInt(res.headers.get("content-length") || "0", 10);
         var reader = res.body && res.body.getReader ? res.body.getReader() : null;
         var chunks = [];
@@ -3684,15 +3594,9 @@
           statusEl.innerText = "Download cancelled.";
         } else {
           barEl.style.width = "100%";
-          if (isGDriveEmbed && window.location.protocol === "https:" && fetchTargetUrl.startsWith("http://")) {
-            sizeEl.innerText = "Blocked (Mixed Content)";
-            statusEl.style.color = "#fbbf24";
-            statusEl.innerText = "Download blocked: HTTPS portal cannot fetch HTTP proxy directly.";
-          } else {
-            sizeEl.innerText = "Failed";
-            statusEl.style.color = "#f87171";
-            statusEl.innerText = "Download failed: check bot.py status or Drive public sharing.";
-          }
+          sizeEl.innerText = "Failed";
+          statusEl.style.color = "#f87171";
+          statusEl.innerText = "Download failed: check source link or permissions.";
         }
       } finally {
         activeDownloadController = null;
@@ -3725,33 +3629,20 @@
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
-      let urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
+      const urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
       const urlLectureId = urlParams.get("lecture_id") || urlParams.get("id") || "";
       const urlTitle = urlParams.get("title");
       const storedVideo = sessionStorage.getItem("phantom_current_video");
-      const storedToken = sessionStorage.getItem("phantom_current_stream_token");
       const storedTitle = sessionStorage.getItem("phantom_current_title");
-      let finalVideo = decodeConfusedPlayerJson(urlVideo || storedVideo || "");
+      const rawInput = urlVideo || storedVideo || "";
       const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
       try {
         sessionStorage.removeItem("phantom_current_video");
       } catch (e) {}
 
-      if (!storedToken && urlLectureId) {
-        try {
-          const tok = await requestStreamTokenForLecture(urlLectureId);
-          if (tok) {
-            try { sessionStorage.setItem("phantom_current_stream_token", tok); } catch (e) {}
-            if (!finalVideo) {
-              finalVideo = buildProxyFrameUrl(tok);
-            }
-          }
-        } catch (e) {}
-      }
-
-      if (finalVideo) {
-        await initPlayerWithSource(finalVideo, finalTitle, urlLectureId);
+      if (rawInput) {
+        await initPlayerWithSource(rawInput, finalTitle, urlLectureId);
       }
 
       const isOfflineMode = urlParams.get("offline") === "1";
