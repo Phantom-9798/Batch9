@@ -86,12 +86,13 @@
 
     window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
 
+    const LECTURE_CACHE_TTL_MS = 18 * 60 * 1000;
+
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
     let currentMode = "live";
     let latestRenderedLectures = [];
     let unsubscribeCadetDoc = null;
-    let unsubscribeCurriculum = null;
     let isTakeoverLogoutTriggered = false;
     let curriculumStarted = false;
     let lastCurriculumSignature = "";
@@ -107,9 +108,6 @@
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
-      if (unsubscribeCurriculum) {
-        try { unsubscribeCurriculum(); } catch (err) {}
-      }
       if (unsubscribeCadetDoc) {
         try { unsubscribeCadetDoc(); } catch (err) {}
       }
@@ -489,7 +487,50 @@
         .replace(/\s+/g, " ");
     }
 
-    function processSnapshotDocs(docsArray) {
+    function getLectureCacheKey(batch, subject, mode) {
+      const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
+      return `tp_lec_cache_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+    }
+
+    function readValidLectureCache(cacheKey) {
+      try {
+        const raw = sessionStorage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.lectures) || typeof parsed.savedAt !== "number") {
+          return null;
+        }
+        if ((Date.now() - parsed.savedAt) > LECTURE_CACHE_TTL_MS) {
+          sessionStorage.removeItem(cacheKey);
+          return null;
+        }
+        return parsed.lectures;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeLectureCache(cacheKey, lectures) {
+      try {
+        const slimLectures = (Array.isArray(lectures) ? lectures : []).map((item) => ({
+          lectureNo: item.lectureNo,
+          lectureId: item.lectureId,
+          rowKey: item.rowKey,
+          rawTitle: item.rawTitle,
+          title: item.title,
+          duration: item.duration || "",
+          videoId: item.videoId || "",
+          pdfUrl: item.pdfUrl || "#",
+          order: Number(item.order) || 1
+        }));
+        sessionStorage.setItem(cacheKey, JSON.stringify({
+          savedAt: Date.now(),
+          lectures: slimLectures
+        }));
+      } catch (e) {}
+    }
+
+    function buildMatchedLectures(docsArray) {
       const matchedLectures = [];
       const seenKeys = new Set();
 
@@ -529,6 +570,14 @@
       });
 
       matchedLectures.sort((a, b) => a.order - b.order);
+      return matchedLectures;
+    }
+
+    function processSnapshotDocs(docsArray, cacheKey) {
+      const matchedLectures = buildMatchedLectures(docsArray);
+      if (cacheKey) {
+        writeLectureCache(cacheKey, matchedLectures);
+      }
 
       const sig = matchedLectures
         .map((item) => `${item.rowKey}|${item.order}|${item.title}|${item.videoId.slice(0, 48)}`)
@@ -570,9 +619,11 @@
       if (badgeEl) badgeEl.innerText = `${currentBatch.toUpperCase()} • ${modeBadge}`;
       if (headingEl) headingEl.innerText = currentSubject;
 
-      if (unsubscribeCurriculum) {
-        try { unsubscribeCurriculum(); } catch (e) {}
-        unsubscribeCurriculum = null;
+      const cacheKey = getLectureCacheKey(currentBatch, currentSubject, currentMode);
+      const cachedLectures = readValidLectureCache(cacheKey);
+      if (cachedLectures) {
+        displayLectures(cachedLectures, currentSubject, currentMode);
+        return;
       }
 
       const curriculumRef = collection(db, "tactical_curriculum");
@@ -580,24 +631,11 @@
       getDocs(curriculumRef).then((snap) => {
         const list = [];
         snap.forEach((docSnap) => list.push({ id: docSnap.id, data: docSnap.data() }));
-        processSnapshotDocs(list);
+        processSnapshotDocs(list, cacheKey);
       }).catch((err) => {
         console.warn("Curriculum getDocs error:", err);
         showFirestoreErrorNotice(err);
       });
-
-      unsubscribeCurriculum = onSnapshot(
-        curriculumRef,
-        (snapshot) => {
-          const list = [];
-          snapshot.forEach((docSnap) => list.push({ id: docSnap.id, data: docSnap.data() }));
-          processSnapshotDocs(list);
-        },
-        (err) => {
-          console.warn("Curriculum snapshot error:", err);
-          showFirestoreErrorNotice(err);
-        }
-      );
     }
 
     function displayLectures(lectures, subjectName, mode) {
