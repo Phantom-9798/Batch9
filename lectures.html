@@ -624,11 +624,9 @@
       const rowsHtml = lectures
         .map((lec, idx) => {
           const rawSource = String(lec.videoId || "").trim();
-          const embedSrc = extractYouTubeId(rawSource);
           const currentBadge = badgeStyles[idx % badgeStyles.length];
           const classNumStr = String(idx + 1).padStart(2, "0");
           const durationText = lec.duration ? `• ⏱ ${lec.duration}` : "";
-          const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
           const lecKey = lec.rowKey || computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource, lec.lectureId);
           const doneState = isLectureCompleted(lecKey, lec);
 
@@ -654,7 +652,7 @@
                 <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onclick="window.playLectureVideo('${embedSrc}', '${safeTitle}', '${lecKey}')"
+                    onclick="window.playLectureVideo('${escapeAttrText(lecKey)}')"
                     class="tp-watch-btn px-5 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
                     ▶ Watch
@@ -698,19 +696,22 @@
       return latestRenderedLectures.find((lec, idx) => {
         const rawSource = String((lec && (lec.lectureId || lec.videoId)) || "").trim();
         const key = (lec && lec.rowKey) || computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource, lec && lec.lectureId);
-        return key === lecKey || String(idx) === String(lecKey);
+        return key === lecKey || String(idx) === String(lecKey) || (lec && lec.lectureId === lecKey);
       }) || null;
     };
 
-    window.playLectureVideo = async function (videoId, title, lecKey) {
+    window.playLectureVideo = async function (lecKeyOrVideoId, titleArg, explicitLecKey) {
       const activeSq = normalizeSquadronKey(currentBatch);
-      const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
-      const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || title || "TACTICAL SESSION";
-      const rawSource = String((lecObj && lecObj.videoId) || videoId || "").trim();
-      const targetSource = decodeCharChainUrl(rawSource);
+      const candidateKey = String(explicitLecKey || lecKeyOrVideoId || "").trim();
+      const lecObj = typeof window.getLectureByRowKey === "function" && candidateKey ? window.getLectureByRowKey(candidateKey) : null;
+      const resolvedKey = lecObj ? (lecObj.rowKey || candidateKey) : (explicitLecKey ? String(explicitLecKey).trim() : "");
+      const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
+      const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(lecKeyOrVideoId || "").trim();
+      const decodedRaw = decodeCharChainUrl(rawSource);
+      const targetSource = extractYouTubeId(decodedRaw) || decodedRaw;
 
-      if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
-        const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
+      if (resolvedKey && typeof window.navigateToDownloadedPlayer === "function") {
+        const navigated = await window.navigateToDownloadedPlayer(resolvedKey, cleanTitle, activeSq);
         if (navigated) return;
       }
 
@@ -723,7 +724,7 @@
         sessionStorage.removeItem("phantom_current_stream_token");
         sessionStorage.setItem("phantom_current_video", targetSource);
         sessionStorage.setItem("phantom_current_title", cleanTitle);
-        sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
+        sessionStorage.setItem("phantom_current_lecture_key", resolvedKey);
         sessionStorage.setItem("phantom_active_squadron", activeSq);
         localStorage.setItem("phantom_active_squadron", activeSq);
         sessionStorage.setItem("phantom_return_url", window.location.href);
