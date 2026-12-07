@@ -826,6 +826,41 @@
       return "";
     };
 
+    function decodeCharChainUrl(rawVal) {
+      const str = String(rawVal || "").trim();
+      if (!str.startsWith("{")) return str;
+      try {
+        const parsed = JSON.parse(str);
+        if (!parsed || typeof parsed.letterStream !== "string") return str;
+        const tokens = parsed.letterStream.split(",");
+        const extracted = [];
+        for (let i = 0; i < tokens.length; i++) {
+          const tok = tokens[i];
+          if (typeof tok === "string" && tok.length === 1) {
+            extracted.push(tok);
+          }
+        }
+        return extracted.join("") || str;
+      } catch (e) {
+        return str;
+      }
+    }
+
+    function normalizeMatchStr(val) {
+      return String(val || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function escapeAttrVal(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    let latestFreeLecturesCache = [];
+
     let unsubscribeSnapshot = null;
     let localUid = localStorage.getItem("phantom_uid");
     let localToken = localStorage.getItem("phantom_session_token");
@@ -1212,11 +1247,12 @@
     }
 
     function renderFreeLecturesListItems(container, lectures, subjectName, batchId) {
+      latestFreeLecturesCache = Array.isArray(lectures) ? lectures : [];
       container.innerHTML = "";
-      if (!Array.isArray(lectures) || lectures.length === 0) {
+      if (latestFreeLecturesCache.length === 0) {
         container.innerHTML = `
           <div class="armor-panel rounded-2xl p-8 text-center w-full">
-            <h3 class="font-orbitron font-extrabold text-sm text-amber-400 mb-1">No Free Lectures Available Yet</h3>
+            <h3 class="font-orbitron font-extrabold text-sm text-amber-400 mb-1">It will be uploaded soon</h3>
             <p class="text-xs text-neutral-400 font-body">Lectures for this module will be uploaded soon.</p>
           </div>
         `;
@@ -1232,8 +1268,8 @@
       ];
 
       let html = "";
-      lectures.forEach((lec, idx) => {
-        const lecId = String(lec.id || "").trim();
+      latestFreeLecturesCache.forEach((lec, idx) => {
+        const lecId = String(lec.id || idx).trim();
         const lecTitle = lec.title || `${subjectName} Lecture #${idx + 1}`;
         const durationText = lec.duration || "HD Session";
         const descText = lec.description || "Tactical lecture notes & video session.";
@@ -1251,15 +1287,15 @@
               </div>
               <div class="overflow-hidden">
                 <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
-                <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${lecTitle}</h4>
-                <p class="text-xs text-neutral-300 font-body truncate mt-0.5">${descText} &bull; <span class="text-emerald-400 font-mono">${durationText}</span></p>
+                <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${escapeAttrVal(lecTitle)}</h4>
+                <p class="text-xs text-neutral-300 font-body truncate mt-0.5">${escapeAttrVal(descText)} &bull; <span class="text-emerald-400 font-mono">${escapeAttrVal(durationText)}</span></p>
               </div>
             </div>
             <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
-              <button onclick="window.watchFreeLectureAction('${batchId}', '${subjectName}', '${lecTitle.replace(/'/g, "\\'")}', '${lecId.replace(/'/g, "\\'")}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer shadow cursor-pointer phantom-btn">
+              <button type="button" onclick="window.watchFreeLectureAction('${escapeAttrVal(batchId)}', '${escapeAttrVal(subjectName)}', '${escapeAttrVal(lecId)}')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer shadow phantom-btn">
                 ▶ Watch
               </button>
-              <button onclick="${notesUrl ? `window.open('${notesUrl}', '_blank')` : `alert('Notes will be uploaded soon!')`}" class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
+              <button type="button" onclick="${notesUrl && notesUrl !== '#' ? `window.open('${escapeAttrVal(notesUrl)}', '_blank')` : `alert('Notes will be uploaded soon!')`}" class="px-4 py-2.5 rounded-xl bg-neutral-900 border border-amber-400/40 hover:bg-amber-400/10 text-amber-300 font-orbitron font-extrabold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
                 📄 Notes
               </button>
             </div>
@@ -1268,6 +1304,32 @@
       });
 
       container.innerHTML = html;
+    }
+
+    function filterMatchedFreeLectures(rawList, batchId, subjectName, modeVal) {
+      const targetBatch = normalizeMatchStr(batchId);
+      const targetSubj = normalizeMatchStr(subjectName);
+      const targetMode = normalizeMatchStr(modeVal || "live");
+      const seen = new Set();
+
+      const matched = (Array.isArray(rawList) ? rawList : []).filter((item) => {
+        if (!item || typeof item !== "object") return false;
+        const itemSq = normalizeMatchStr(item.squadron || item.batch || "");
+        const itemSubj = normalizeMatchStr(item.subject || item.category || "");
+        const itemMode = normalizeMatchStr(item.mode || "");
+
+        if (targetBatch && itemSq !== targetBatch) return false;
+        if (targetSubj && itemSubj !== targetSubj) return false;
+        if (targetMode && itemMode && itemMode !== targetMode && itemMode !== "both" && itemMode !== "all") return false;
+
+        const key = String(item.id || "") + "::" + normalizeMatchStr(item.title || "");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      matched.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      return matched;
     }
 
     async function loadFreeLectures(subjectName, batchId, modeVal) {
@@ -1281,30 +1343,26 @@
       container.innerHTML = `<div class="text-center text-amber-400 font-orbitron text-xs py-8 animate-pulse">LOADING LECTURES DOSSIER...</div>`;
 
       try {
+        let lectures = [];
+
         if (window.PhantomRoot && typeof window.PhantomRoot.getLectures === "function") {
-          const apiLectures = await window.PhantomRoot.getLectures(batchId, subjectName);
-          const filtered = (apiLectures || []).filter((item) => {
-            if (!item.mode) return true;
-            return String(item.mode).toLowerCase().trim() === String(modeVal || "live").toLowerCase().trim();
-          });
-          renderFreeLecturesListItems(container, filtered, subjectName, batchId);
-          return;
+          try {
+            const apiLectures = await window.PhantomRoot.getLectures(batchId, subjectName);
+            lectures = filterMatchedFreeLectures(apiLectures, batchId, subjectName, modeVal);
+          } catch (apiErr) {
+            console.warn("PhantomRoot.getLectures fallback to Firestore:", apiErr);
+          }
         }
 
-        const q = query(
-          collection(db, "free_tactical_curriculum"),
-          where("squadron", "==", batchId),
-          where("subject", "==", subjectName),
-          where("mode", "==", modeVal)
-        );
-        const querySnapshot = await getDocs(q);
+        if (lectures.length === 0) {
+          const querySnapshot = await getDocs(collection(db, "free_tactical_curriculum"));
+          const rawDocs = [];
+          querySnapshot.forEach((docSnap) => {
+            rawDocs.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          lectures = filterMatchedFreeLectures(rawDocs, batchId, subjectName, modeVal);
+        }
 
-        let lectures = [];
-        querySnapshot.forEach((docSnap) => {
-          lectures.push({ id: docSnap.id, ...docSnap.data() });
-        });
-
-        lectures.sort((a, b) => (a.order || 0) - (b.order || 0));
         renderFreeLecturesListItems(container, lectures, subjectName, batchId);
       } catch (err) {
         console.error("Error loading free lectures: ", err);
@@ -1317,7 +1375,24 @@
       }
     }
 
-    window.watchFreeLectureAction = async function(batchId, subjectName, lectureTitle, lectureId) {
+    window.watchFreeLectureAction = async function(batchId, subjectName, lectureId) {
+      const lecObj = latestFreeLecturesCache.find((item, idx) => String(item.id || idx).trim() === String(lectureId || "").trim()) || null;
+      const lectureTitle = (lecObj && (lecObj.title || lecObj.name)) || `${subjectName} Lecture`;
+      const rawUrl = lecObj ? String(lecObj.url || lecObj.videoUrl || lecObj.link || lecObj.lectureUrl || "").trim() : "";
+      const decodedUrl = decodeCharChainUrl(rawUrl);
+
+      if (decodedUrl && decodedUrl !== "#" && !decodedUrl.startsWith("{")) {
+        try {
+          sessionStorage.removeItem("phantom_current_stream_token");
+          sessionStorage.setItem("phantom_current_video", decodedUrl);
+          sessionStorage.setItem("phantom_current_title", lectureTitle + " (" + batchId.toUpperCase() + ")");
+          sessionStorage.setItem("phantom_active_squadron", String(batchId).toLowerCase().trim());
+          localStorage.setItem("phantom_active_squadron", String(batchId).toLowerCase().trim());
+        } catch (e) {}
+        window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}`;
+        return;
+      }
+
       if (!lectureId) {
         alert("Lecture stream is not available.");
         return;
@@ -1339,7 +1414,7 @@
           return;
         }
       }
-      alert("Stream resolver unavailable.");
+      alert("It will be uploaded soon.");
     }
 
     window.backToFreeSubjectsGrid = function() {
