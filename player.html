@@ -1625,21 +1625,16 @@
     function encodeConfusedPlayerJson(plainStr) {
       var str = String(plainStr || "");
       var salt = Math.floor(100000 + Math.random() * 899999);
-      var parts = [tpRandomNoise(16)];
+      var parts = [tpRandomNoise(12)];
       for (var i = 0; i < str.length; i++) {
         parts.push(str[i]);
-        parts.push(tpRandomNoise(15 + ((salt + i * 3) % 6)));
-      }
-      var filler = [];
-      for (var f = 0; f < 2050; f++) {
-        filler.push(tpRandomNoise(15 + ((salt + f) % 6)));
+        parts.push(tpRandomNoise(12 + ((salt + i * 3) % 4)));
       }
       return JSON.stringify({
         v: 3,
         mode: "char-chain-comma",
         salt: salt,
-        letterStream: parts.join(","),
-        fillerChain: filler.join(",")
+        letterStream: parts.join(",")
       });
     }
     function decodeConfusedPlayerJson(rawVal) {
@@ -2113,7 +2108,6 @@
       }
       return document.getElementById("phantomConsoleScreen");
     }
-
 
     function triggerAutoPlayNow() {
       if (!isPlayerStageOpen || isClosingPlayerStage) return;
@@ -2717,6 +2711,7 @@
             <video
               id="archiveVideo"
               src="${directArchiveSrc}"
+              preload="auto"
               class="archive-frame locked-media"
               controlsList="nodownload nofullscreen noremoteplayback"
               disablePictureInPicture
@@ -2765,6 +2760,18 @@
         var archVid = document.getElementById("archiveVideo");
         if (archVid) {
           archVid.controls = false;
+          archVid.addEventListener("loadedmetadata", () => {
+            if (archVid.duration > 0) {
+              const arcTot = document.getElementById("arcPwTotTime");
+              const totEl = document.getElementById("totalTimeLabel");
+              const formatted = formatSeconds(archVid.duration);
+              if (arcTot) arcTot.innerText = formatted;
+              if (totEl) totEl.innerText = formatted;
+            }
+          });
+          archVid.addEventListener("canplay", () => {
+            if (!videoHasStarted) markVideoStarted();
+          });
           archVid.addEventListener("playing", () => {
             hideSeekReloadOverlay();
             markVideoStarted();
@@ -3785,15 +3792,6 @@
         clearPlayerPageStarsOnly();
       }
       window.addEventListener("load", clearPlayerPageStarsOnly);
-
-      try {
-        var observer = new MutationObserver(function () {
-          clearPlayerPageStarsOnly();
-        });
-        if (document.documentElement) {
-          observer.observe(document.documentElement, { childList: true, subtree: true });
-        }
-      } catch (e) {}
     })();
   </script>
 </body>
