@@ -912,7 +912,6 @@
       border-color: #38bdf8 !important;
     }
 
-    /* CENTER IN-PAGE DOWNLOAD MODAL BOX */
     .phantom-center-dl-backdrop {
       display: none;
       position: fixed;
@@ -1114,7 +1113,6 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
-  <!-- CENTER IN-PAGE DOWNLOAD STATUS BOX (SINGLE ACTIVE DOWNLOAD AT A TIME) -->
   <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
     <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
       <div class="phantom-center-dl-header">
@@ -1266,6 +1264,8 @@
   </script>
 
   <script>
+    const PHANTOM_PROXY_BASE = "https://p53j8b.bot-keep.xyz";
+
     let activeDownloadController = null;
     let activeDownloadingLectureId = null;
 
@@ -1315,32 +1315,49 @@
       return !!decoded && /\.(mp4|webm|ogg)(\?|$)/i.test(String(decoded).trim());
     }
 
-    function convertJsonToDownloadLink(rawSource) {
+    function buildProxyDownloadUrl(rawSource, title) {
       const decoded = decodeDownloadSource(rawSource).trim();
       if (!decoded || decoded === "#") return "";
 
+      const safeName = encodeURIComponent(
+        String(title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4"
+      );
+
       const driveId = extractGoogleDriveId(decoded);
       if (driveId) {
-        return "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(driveId);
+        const canonicalDriveUrl =
+          "https://drive.google.com/file/d/" + encodeURIComponent(driveId) + "/view";
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(canonicalDriveUrl) +
+          "&filename=" +
+          safeName
+        );
       }
 
       if (isArchiveSourceUrl(decoded)) {
-        if (typeof window.__tpJsonToStreamUrl === "function") {
-          return String(window.__tpJsonToStreamUrl(decoded) || "").trim();
-        }
-        const detailsMatch = decoded.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)(?:\/(.*))?/i);
-        if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
-          const itemId = detailsMatch[1];
-          const subPath = (detailsMatch[2] || "").trim();
-          return subPath
-            ? `https://archive.org/download/${itemId}/${subPath}`
-            : `https://archive.org/download/${itemId}/${itemId}.mp4`;
-        }
-        return decoded;
+        const normalizedArchive =
+          typeof window.__tpJsonToStreamUrl === "function"
+            ? String(window.__tpJsonToStreamUrl(decoded) || decoded).trim()
+            : decoded;
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(normalizedArchive) +
+          "&filename=" +
+          safeName
+        );
       }
 
       if (isDirectVideoUrl(decoded)) {
-        return decoded;
+        return (
+          PHANTOM_PROXY_BASE +
+          "/api/proxy-download?url=" +
+          encodeURIComponent(decoded) +
+          "&filename=" +
+          safeName
+        );
       }
 
       return "";
@@ -1499,7 +1516,7 @@
     async function executeSinglePortalDownload(config) {
       const key = config.id;
       const title = config.title || "TACTICAL SESSION";
-      const downloadUrl = convertJsonToDownloadLink(config.rawSource || "");
+      const proxyDownloadUrl = buildProxyDownloadUrl(config.rawSource || "", title);
       const squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
 
       if (activeDownloadController) {
@@ -1513,7 +1530,7 @@
         return;
       }
 
-      if (!downloadUrl) {
+      if (!proxyDownloadUrl) {
         showRowUnavailableNotice(key, "Download facility is not available for this lecture");
         return;
       }
@@ -1521,11 +1538,11 @@
       clearRowUnavailableNotice(key);
       activeDownloadController = new AbortController();
       activeDownloadingLectureId = key;
-      showDownloadBox(title, 1, "Preparing MP4 download...");
+      showDownloadBox(title, 1, "Connecting to proxy...");
 
       try {
-        const response = await fetch(downloadUrl, { signal: activeDownloadController.signal });
-        if (!response.ok) throw new Error("Fetch failed (" + response.status + ")");
+        const response = await fetch(proxyDownloadUrl, { signal: activeDownloadController.signal });
+        if (!response.ok) throw new Error("Proxy fetch failed (" + response.status + ")");
         const total = Number(response.headers.get("content-length") || 0);
         const reader = response.body?.getReader ? response.body.getReader() : null;
         const chunks = [];
@@ -1560,7 +1577,7 @@
         await saveToPortalIndexedDB({
           id: key,
           name: title,
-          url: downloadUrl,
+          url: "",
           squadron,
           blob,
           sizeMB: Number((blob.size / 1048576).toFixed(1)),
@@ -1575,7 +1592,7 @@
         if (error?.name === "AbortError") {
           showRowUnavailableNotice(key, "Download cancelled");
         } else {
-          showRowUnavailableNotice(key, "Download failed. Please check link or try again.");
+          showRowUnavailableNotice(key, "Download failed. Check proxy server or link.");
         }
       } finally {
         activeDownloadController = null;
@@ -1595,8 +1612,8 @@
         markRowAsDownloaded(lecKey);
         return;
       }
-      const downloadUrl = convertJsonToDownloadLink(lecture.videoId || "");
-      if (!downloadUrl) {
+      const proxyDownloadUrl = buildProxyDownloadUrl(lecture.videoId || "", lecture.rawTitle || lecture.title || "TACTICAL SESSION");
+      if (!proxyDownloadUrl) {
         showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture");
         return;
       }
