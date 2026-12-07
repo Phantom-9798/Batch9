@@ -84,6 +84,8 @@
       }
     }
 
+    window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
+
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
     let currentMode = "live";
@@ -622,9 +624,11 @@
       const rowsHtml = lectures
         .map((lec, idx) => {
           const rawSource = String(lec.videoId || "").trim();
+          const embedSrc = extractYouTubeId(rawSource);
           const currentBadge = badgeStyles[idx % badgeStyles.length];
           const classNumStr = String(idx + 1).padStart(2, "0");
           const durationText = lec.duration ? `• ⏱ ${lec.duration}` : "";
+          const safeTitle = (lec.title || "TACTICAL SESSION").replace(/'/g, "\\'");
           const lecKey = lec.rowKey || computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource, lec.lectureId);
           const doneState = isLectureCompleted(lecKey, lec);
 
@@ -650,7 +654,7 @@
                 <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onclick="window.playLectureVideo('${escapeAttrText(lecKey)}')"
+                    onclick="window.playLectureVideo('${embedSrc}', '${safeTitle}', '${lecKey}')"
                     class="tp-watch-btn px-5 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
                     ▶ Watch
@@ -698,16 +702,15 @@
       }) || null;
     };
 
-    window.playLectureVideo = async function (videoIdOrKey, title, lecKeyArg) {
-      const resolvedKey = String(lecKeyArg || (window.getLectureByRowKey && window.getLectureByRowKey(videoIdOrKey) ? videoIdOrKey : "") || "");
-      const lecObj = typeof window.getLectureByRowKey === "function" && resolvedKey ? window.getLectureByRowKey(resolvedKey) : null;
+    window.playLectureVideo = async function (videoId, title, lecKey) {
       const activeSq = normalizeSquadronKey(currentBatch);
+      const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || title || "TACTICAL SESSION";
-      const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(videoIdOrKey || "").trim();
+      const rawSource = String((lecObj && lecObj.videoId) || videoId || "").trim();
       const targetSource = decodeCharChainUrl(rawSource);
 
-      if (resolvedKey && typeof window.navigateToDownloadedPlayer === "function") {
-        const navigated = await window.navigateToDownloadedPlayer(resolvedKey, cleanTitle, activeSq);
+      if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
+        const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
         if (navigated) return;
       }
 
@@ -720,7 +723,7 @@
         sessionStorage.removeItem("phantom_current_stream_token");
         sessionStorage.setItem("phantom_current_video", targetSource);
         sessionStorage.setItem("phantom_current_title", cleanTitle);
-        sessionStorage.setItem("phantom_current_lecture_key", resolvedKey);
+        sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
         sessionStorage.setItem("phantom_active_squadron", activeSq);
         localStorage.setItem("phantom_active_squadron", activeSq);
         sessionStorage.setItem("phantom_return_url", window.location.href);
@@ -1224,6 +1227,40 @@
     let activeDownloadController = null;
     let activeDownloadingLectureId = null;
 
+    function decodeDownloadSource(rawInput) {
+      const str = String(rawInput || "").trim();
+      if (!str) return "";
+      if (typeof window.__tpDecodeCharChainForDownload === "function") {
+        return String(window.__tpDecodeCharChainForDownload(str) || str).trim();
+      }
+      if (!str.startsWith("{")) return str;
+      try {
+        const parsed = JSON.parse(str);
+        if (!parsed || typeof parsed.letterStream !== "string") return str;
+        const tokens = parsed.letterStream.split(",");
+        const out = [];
+        for (let i = 0; i < tokens.length; i++) {
+          if (typeof tokens[i] === "string" && tokens[i].length === 1) {
+            out.push(tokens[i]);
+          }
+        }
+        return out.join("") || str;
+      } catch (e) {
+        return str;
+      }
+    }
+
+    function normalizeMp4DownloadUrl(input) {
+      const u = String(input || "").trim();
+      if (!u) return "";
+      const detailsMatch = u.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
+      if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(u)) {
+        const itemId = detailsMatch[1];
+        return "https://archive.org/download/" + itemId + "/" + itemId + ".mp4";
+      }
+      return u;
+    }
+
     function getCurrentPlayerSquadron() {
       const fromPage = typeof window.getCurrentSquadronKey === "function" ? window.getCurrentSquadronKey() : "";
       if (fromPage) return String(fromPage).toLowerCase().trim();
@@ -1241,8 +1278,9 @@
     }
 
     function extractPlayerYouTubeId(input) {
-      if (!input) return null;
-      const value = String(input).trim();
+      const decoded = decodeDownloadSource(input);
+      if (!decoded) return null;
+      const value = String(decoded).trim();
       if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
       const match = value.match(
         /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
@@ -1251,8 +1289,9 @@
     }
 
     function extractGoogleDriveId(input) {
-      if (!input) return null;
-      const value = String(input).trim();
+      const decoded = decodeDownloadSource(input);
+      if (!decoded) return null;
+      const value = String(decoded).trim();
       const match =
         value.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
         value.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
@@ -1263,19 +1302,27 @@
     }
 
     function isArchiveSourceUrl(input) {
-      return !!input && /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(input).trim());
+      const decoded = decodeDownloadSource(input);
+      return !!decoded && /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(decoded).trim());
+    }
+
+    function isDirectMp4Url(input) {
+      const decoded = decodeDownloadSource(input);
+      return !!decoded && /\.(mp4|webm|ogg)(\?|$)/i.test(String(decoded).trim());
     }
 
     function isSupportedProxyDownloadSource(source) {
-      const value = String(source || "").trim();
+      const decoded = decodeDownloadSource(source);
+      const value = String(decoded || "").trim();
       if (!value || value === "#") return false;
       if (value.startsWith("tok:")) return true;
       if (extractPlayerYouTubeId(value)) return false;
-      return isArchiveSourceUrl(value) || !!extractGoogleDriveId(value);
+      return isArchiveSourceUrl(value) || isDirectMp4Url(value) || !!extractGoogleDriveId(value);
     }
 
     function buildProxyDownloadUrl(source, title) {
-      const value = String(source || "").trim();
+      const decoded = decodeDownloadSource(source);
+      const value = String(decoded || "").trim();
       const safeName = encodeURIComponent(
         String(title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4"
       );
@@ -1300,11 +1347,12 @@
           safeName
         );
       }
-      if (isArchiveSourceUrl(value)) {
+      if (isArchiveSourceUrl(value) || isDirectMp4Url(value)) {
+        const normalizedMp4 = normalizeMp4DownloadUrl(value);
         return (
           PHANTOM_PROXY_BASE +
           "/api/proxy-download?url=" +
-          encodeURIComponent(value) +
+          encodeURIComponent(normalizedMp4) +
           "&filename=" +
           safeName
         );
@@ -1449,7 +1497,7 @@
     async function executeSinglePortalDownload(config) {
       const key = config.id;
       const title = config.title || "TACTICAL SESSION";
-      let source = String(config.rawSource || "").trim();
+      let source = decodeDownloadSource(config.rawSource || "");
       const squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
 
       if (activeDownloadController) {
@@ -1489,7 +1537,7 @@
       clearRowUnavailableNotice(key);
       activeDownloadController = new AbortController();
       activeDownloadingLectureId = key;
-      showDownloadBox(title, 1, "Preparing download...");
+      showDownloadBox(title, 1, "Preparing MP4 download...");
 
       try {
         const response = await fetch(target, { signal: activeDownloadController.signal });
@@ -1528,14 +1576,14 @@
         await saveToPortalIndexedDB({
           id: key,
           name: title,
-          url: target,
+          url: "",
           squadron,
           blob,
           sizeMB: Number((blob.size / 1048576).toFixed(1)),
           savedAt: Date.now()
         });
 
-        showDownloadBox(title, 100, (blob.size / 1048576).toFixed(1) + " MB • Saved offline");
+        showDownloadBox(title, 100, (blob.size / 1048576).toFixed(1) + " MB • Saved MP4 offline");
         markRowAsDownloaded(key);
         setTimeout(closeDownloadBox, 900);
       } catch (error) {
@@ -1558,7 +1606,7 @@
       }
       const lecture = window.getLectureByRowKey ? window.getLectureByRowKey(lecKey) : null;
       if (!lecture) return;
-      const source = String(lecture.videoId || "").trim();
+      const source = decodeDownloadSource(lecture.videoId || "");
       const squadron = getCurrentPlayerSquadron();
       if (await getDownloadedLectureById(lecKey, squadron)) {
         markRowAsDownloaded(lecKey);
