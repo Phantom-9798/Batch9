@@ -26,11 +26,7 @@
       doc,  
       setDoc,  
       getDoc,  
-      updateDoc,
-      collection,
-      query,
-      where,
-      getDocs
+      updateDoc
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -111,18 +107,14 @@
           if (!name) throw new Error("Please provide your full cadet name.");
           if (!password || password.length < 6) throw new Error("Password must be at least 6 characters long.");
 
-          const q = query(collection(db, "cadets"), where("email", "==", email));
-          const querySnapshot = await getDocs(q);
-          if (!querySnapshot.empty) {
-            throw new Error("This email is already registered. Please proceed to login.");
-          }
-
           const finalAllowed = ["free-batch"];
           const accountStatus = "active";
 
           const userCredential = await createUserWithEmailAndPassword(auth, email, password);
           const cadetUid = userCredential.user.uid;
-          const registeredEmail = userCredential.user.email || email;
+          const registeredEmail = (userCredential.user.email || email).trim();
+
+          await userCredential.user.getIdToken(true);
 
           await setDoc(doc(db, "cadets", cadetUid), {
             uid: cadetUid,
@@ -141,6 +133,8 @@
           const userCredential = await signInWithEmailAndPassword(auth, email, password);
           const user = userCredential.user;
           const resolvedEmail = user.email || email;
+
+          await user.getIdToken(true);
 
           const cadetRef = doc(db, "cadets", user.uid);
           const cadetDoc = await getDoc(cadetRef);
@@ -161,7 +155,7 @@
             return;
           }
 
-          const updatedLogins = [...recentLogins, Date.now()];
+          const updatedLogins = [...recentLogins, Date.now()].slice(-MAX_LOGINS_PER_24H);
           const savedUid = localStorage.getItem("phantom_uid");
           const savedToken = localStorage.getItem("phantom_session_token");
           const hasOtherDeviceActive = Boolean(
@@ -171,8 +165,12 @@
           await establishSessionAndEnter(user.uid, cadetData.email || resolvedEmail, updatedLogins, hasOtherDeviceActive);
         }
       } catch (error) {
+        let friendlyMsg = error.message || "Authentication failed.";
+        if (error && error.code === "auth/email-already-in-use") {
+          friendlyMsg = "This email is already registered. Please proceed to login.";
+        }
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
-        statusAlert.innerHTML = `<span class="font-black text-red-300">ACCESS DENIED:</span> ${error.message}`;
+        statusAlert.innerHTML = `<span class="font-black text-red-300">ACCESS DENIED:</span> ${friendlyMsg}`;
         statusAlert.classList.remove('hidden');
         submitBtn.disabled = false;
         submitBtn.innerText = window.isRegisterMode ? "INITIALIZE SIGNUP" : "AUTHORIZE & LOGIN";
