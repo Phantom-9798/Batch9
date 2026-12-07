@@ -817,15 +817,6 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    window.__phantomGetIdToken = async function(forceRefresh = false) {
-      try {
-        if (auth && auth.currentUser) {
-          return await auth.currentUser.getIdToken(forceRefresh);
-        }
-      } catch (e) {}
-      return "";
-    };
-
     function decodeCharChainUrl(rawVal) {
       const str = String(rawVal || "").trim();
       if (!str.startsWith("{")) return str;
@@ -1343,26 +1334,12 @@
       container.innerHTML = `<div class="text-center text-amber-400 font-orbitron text-xs py-8 animate-pulse">LOADING LECTURES DOSSIER...</div>`;
 
       try {
-        let lectures = [];
-
-        if (window.PhantomRoot && typeof window.PhantomRoot.getLectures === "function") {
-          try {
-            const apiLectures = await window.PhantomRoot.getLectures(batchId, subjectName);
-            lectures = filterMatchedFreeLectures(apiLectures, batchId, subjectName, modeVal);
-          } catch (apiErr) {
-            console.warn("PhantomRoot.getLectures fallback to Firestore:", apiErr);
-          }
-        }
-
-        if (lectures.length === 0) {
-          const querySnapshot = await getDocs(collection(db, "free_tactical_curriculum"));
-          const rawDocs = [];
-          querySnapshot.forEach((docSnap) => {
-            rawDocs.push({ id: docSnap.id, ...docSnap.data() });
-          });
-          lectures = filterMatchedFreeLectures(rawDocs, batchId, subjectName, modeVal);
-        }
-
+        const querySnapshot = await getDocs(collection(db, "free_tactical_curriculum"));
+        const rawDocs = [];
+        querySnapshot.forEach((docSnap) => {
+          rawDocs.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        const lectures = filterMatchedFreeLectures(rawDocs, batchId, subjectName, modeVal);
         renderFreeLecturesListItems(container, lectures, subjectName, batchId);
       } catch (err) {
         console.error("Error loading free lectures: ", err);
@@ -1383,7 +1360,6 @@
 
       if (decodedUrl && decodedUrl !== "#" && !decodedUrl.startsWith("{")) {
         try {
-          sessionStorage.removeItem("phantom_current_stream_token");
           sessionStorage.setItem("phantom_current_video", decodedUrl);
           sessionStorage.setItem("phantom_current_title", lectureTitle + " (" + batchId.toUpperCase() + ")");
           sessionStorage.setItem("phantom_active_squadron", String(batchId).toLowerCase().trim());
@@ -1393,27 +1369,6 @@
         return;
       }
 
-      if (!lectureId) {
-        alert("Lecture stream is not available.");
-        return;
-      }
-      if (window.PhantomRoot && typeof window.PhantomRoot.resolveStreamToken === "function") {
-        try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(lectureId);
-          if (resolved && resolved.stream_token) {
-            const baseUrl = window.PhantomRoot.backendUrl || "https://p53j8b.bot-keep.xyz";
-            const frameUrl = `${baseUrl}/api/stream-frame/${encodeURIComponent(resolved.stream_token)}`;
-            sessionStorage.setItem("phantom_current_stream_token", String(resolved.stream_token));
-            sessionStorage.setItem("phantom_current_video", frameUrl);
-            sessionStorage.setItem("phantom_current_title", (resolved.title || lectureTitle) + " (" + batchId.toUpperCase() + ")");
-            window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}`;
-            return;
-          }
-        } catch (e) {
-          alert(e.message || "Unable to start stream.");
-          return;
-        }
-      }
       alert("It will be uploaded soon.");
     }
 
