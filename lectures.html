@@ -94,6 +94,7 @@
     let unsubscribeCurriculum = null;
     let isTakeoverLogoutTriggered = false;
     let curriculumStarted = false;
+    let lastCurriculumSignature = "";
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -528,6 +529,14 @@
       });
 
       matchedLectures.sort((a, b) => a.order - b.order);
+
+      const sig = matchedLectures
+        .map((item) => `${item.rowKey}|${item.order}|${item.title}|${item.videoId.slice(0, 48)}`)
+        .join("||");
+      if (sig === lastCurriculumSignature && latestRenderedLectures.length > 0) {
+        return;
+      }
+      lastCurriculumSignature = sig;
       displayLectures(matchedLectures, currentSubject, currentMode);
     }
 
@@ -652,7 +661,7 @@
                 <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onclick="window.playLectureVideo('${escapeAttrText(lecKey)}')"
+                    onclick="window.playLectureVideo('${lecKey}')"
                     class="tp-watch-btn px-5 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
                     ▶ Watch
@@ -700,18 +709,15 @@
       }) || null;
     };
 
-    window.playLectureVideo = async function (lecKeyOrVideoId, titleArg, explicitLecKey) {
+    window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg) {
       const activeSq = normalizeSquadronKey(currentBatch);
-      const candidateKey = String(explicitLecKey || lecKeyOrVideoId || "").trim();
-      const lecObj = typeof window.getLectureByRowKey === "function" && candidateKey ? window.getLectureByRowKey(candidateKey) : null;
-      const resolvedKey = lecObj ? (lecObj.rowKey || candidateKey) : (explicitLecKey ? String(explicitLecKey).trim() : "");
+      const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
-      const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(lecKeyOrVideoId || "").trim();
-      const decodedRaw = decodeCharChainUrl(rawSource);
-      const targetSource = extractYouTubeId(decodedRaw) || decodedRaw;
+      const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
+      const targetSource = decodeCharChainUrl(rawSource);
 
-      if (resolvedKey && typeof window.navigateToDownloadedPlayer === "function") {
-        const navigated = await window.navigateToDownloadedPlayer(resolvedKey, cleanTitle, activeSq);
+      if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
+        const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
         if (navigated) return;
       }
 
@@ -724,7 +730,7 @@
         sessionStorage.removeItem("phantom_current_stream_token");
         sessionStorage.setItem("phantom_current_video", targetSource);
         sessionStorage.setItem("phantom_current_title", cleanTitle);
-        sessionStorage.setItem("phantom_current_lecture_key", resolvedKey);
+        sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
         sessionStorage.setItem("phantom_active_squadron", activeSq);
         localStorage.setItem("phantom_active_squadron", activeSq);
         sessionStorage.setItem("phantom_return_url", window.location.href);
