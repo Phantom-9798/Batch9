@@ -134,8 +134,9 @@
     <p class="font-orbitron" style="font-size: 10px; color: #94a3b8; letter-spacing: 2px; margin-bottom: 20px;">
       LEVEL-4 PHANTOM CLEARANCE REQUIRED
     </p>
+    <input id="adminEmail" type="email" value="hkr9835@gmail.com" placeholder="Enter Admin Email" style="text-align: center; color: #34d399; font-family: monospace; font-size: 14px;">
     <input id="adminPass" type="password" placeholder="Enter Clearance Key" style="text-align: center; color: #34d399; font-family: monospace; letter-spacing: 3px; font-size: 16px;">
-    <button onclick="unlockTerminal()" class="action-btn" style="background: #10b981; color: #000;">
+    <button onclick="unlockTerminal()" id="unlockAuthBtn" class="action-btn" style="background: #10b981; color: #000;">
       VERIFY IDENTITY
     </button>
   </div>
@@ -416,6 +417,7 @@
   <!-- ================= FIREBASE LOGIC ================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, query, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -428,6 +430,7 @@
     };
 
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
 
     // =========================================================
@@ -652,21 +655,47 @@
 
     initSquadronSubjectBindings();
 
-    // GATE PASSCODE
+    // GATE CREDENTIALS
+    const TERMINAL_EMAIL = "hkr9835@gmail.com";
     const TERMINAL_KEY = "Hima Phantom 74";
 
-    window.unlockTerminal = () => {
-      const entered = document.getElementById("adminPass").value.trim();
-      if (entered === TERMINAL_KEY) {
+    window.unlockTerminal = async () => {
+      const enteredEmail = (document.getElementById("adminEmail")?.value || "").trim().toLowerCase();
+      const enteredPass = (document.getElementById("adminPass")?.value || "").trim();
+      const btn = document.getElementById("unlockAuthBtn");
+
+      if (enteredEmail !== TERMINAL_EMAIL.toLowerCase() || enteredPass !== TERMINAL_KEY) {
+        alert("CLEARANCE REFUSED: INVALID CREDENTIALS");
+        return;
+      }
+
+      if (btn) {
+        btn.innerText = "AUTHENTICATING...";
+        btn.disabled = true;
+      }
+
+      try {
+        await signInWithEmailAndPassword(auth, enteredEmail, enteredPass);
         document.getElementById("authGate").classList.add("hidden");
         document.getElementById("adminConsole").classList.remove("hidden");
         refreshNextClassNumber();
-      } else {
-        alert("CLEARANCE REFUSED: INVALID CREDENTIALS");
+      } catch (err) {
+        alert("AUTH ERROR: " + (err && err.message ? err.message : "Firebase Auth sign-in failed"));
+      } finally {
+        if (btn) {
+          btn.innerText = "VERIFY IDENTITY";
+          btn.disabled = false;
+        }
       }
     };
 
     document.getElementById("adminPass").addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        window.unlockTerminal();
+      }
+    });
+
+    document.getElementById("adminEmail").addEventListener("keypress", (e) => {
       if (e.key === "Enter") {
         window.unlockTerminal();
       }
