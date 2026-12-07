@@ -84,7 +84,22 @@
       }
     }
 
+    function normalizeJsonToStreamingUrl(rawVal) {
+      const decoded = decodeCharChainUrl(rawVal).trim();
+      if (!decoded || decoded === "#") return "";
+      const detailsMatch = decoded.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)(?:\/(.*))?/i);
+      if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
+        const itemId = detailsMatch[1];
+        const subPath = (detailsMatch[2] || "").trim();
+        return subPath
+          ? `https://archive.org/download/${itemId}/${subPath}`
+          : `https://archive.org/download/${itemId}/${itemId}.mp4`;
+      }
+      return decoded;
+    }
+
     window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
+    window.__tpJsonToStreamUrl = normalizeJsonToStreamingUrl;
 
     const LECTURE_CACHE_TTL_MS = 18 * 60 * 1000;
 
@@ -152,19 +167,6 @@
         if (!curriculumStarted) renderLecturesList();
       }
     });
-
-    function extractYouTubeId(urlOrId) {
-      if (!urlOrId) return "";
-      if (urlOrId.includes("youtu.be/") || urlOrId.includes("youtube.com/")) {
-        const match = urlOrId.match(
-          /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
-        );
-        if (match && match[1]) {
-          return match[1];
-        }
-      }
-      return urlOrId;
-    }
 
     function normalizeSquadronKey(sq) {
       return String(sq || "capf").toLowerCase().trim();
@@ -752,21 +754,20 @@
       const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
       const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
-      const targetSource = decodeCharChainUrl(rawSource);
+      const streamUrl = normalizeJsonToStreamingUrl(rawSource);
 
       if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
         const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
         if (navigated) return;
       }
 
-      if (!targetSource || targetSource === "#") {
+      if (!streamUrl || streamUrl === "#") {
         alert("It will be uploaded very soon.");
         return;
       }
 
       try {
-        sessionStorage.removeItem("phantom_current_stream_token");
-        sessionStorage.setItem("phantom_current_video", targetSource);
+        sessionStorage.setItem("phantom_current_video", streamUrl);
         sessionStorage.setItem("phantom_current_title", cleanTitle);
         sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
         sessionStorage.setItem("phantom_active_squadron", activeSq);
@@ -778,10 +779,11 @@
     };
 
     window.openClassNotes = function (url) {
-      if (!url || url === "#") {
+      const decodedUrl = decodeCharChainUrl(url);
+      if (!decodedUrl || decodedUrl === "#") {
         alert("Notes dossier: It will be uploaded very soon.");
-      } else if (/^https?:\/\//i.test(url)) {
-        window.phantomNavigate(url);
+      } else if (/^https?:\/\//i.test(decodedUrl)) {
+        window.phantomNavigate(decodedUrl);
       }
     };
 
@@ -1265,10 +1267,6 @@
   </script>
 
   <script>
-    // Portal download modal + IndexedDB offline manager connected to FastAPI /api/proxy-download
-    const PHANTOM_PROXY_BASE =
-      (window.PhantomRoot && window.PhantomRoot.backendUrl) || "https://p53j8b.bot-keep.xyz";
-
     let activeDownloadController = null;
     let activeDownloadingLectureId = null;
 
@@ -1295,44 +1293,6 @@
       }
     }
 
-    function normalizeMp4DownloadUrl(input) {
-      const u = String(input || "").trim();
-      if (!u) return "";
-      const detailsMatch = u.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)/i);
-      if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(u)) {
-        const itemId = detailsMatch[1];
-        return "https://archive.org/download/" + itemId + "/" + itemId + ".mp4";
-      }
-      return u;
-    }
-
-    function getCurrentPlayerSquadron() {
-      const fromPage = typeof window.getCurrentSquadronKey === "function" ? window.getCurrentSquadronKey() : "";
-      if (fromPage) return String(fromPage).toLowerCase().trim();
-      const fromUrl =
-        new URLSearchParams(window.location.search).get("batch") ||
-        new URLSearchParams(window.location.search).get("squadron");
-      if (fromUrl) return String(fromUrl).toLowerCase().trim();
-      return String(
-        sessionStorage.getItem("phantom_active_squadron") ||
-          localStorage.getItem("phantom_active_squadron") ||
-          "cds"
-      )
-        .toLowerCase()
-        .trim();
-    }
-
-    function extractPlayerYouTubeId(input) {
-      const decoded = decodeDownloadSource(input);
-      if (!decoded) return null;
-      const value = String(decoded).trim();
-      if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
-      const match = value.match(
-        /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
-      );
-      return match ? match[1] : null;
-    }
-
     function extractGoogleDriveId(input) {
       const decoded = decodeDownloadSource(input);
       if (!decoded) return null;
@@ -1351,58 +1311,56 @@
       return !!decoded && /(?:^|\/\/|\.)archive\.org(?:\/|$)/i.test(String(decoded).trim());
     }
 
-    function isDirectMp4Url(input) {
+    function isDirectVideoUrl(input) {
       const decoded = decodeDownloadSource(input);
       return !!decoded && /\.(mp4|webm|ogg)(\?|$)/i.test(String(decoded).trim());
     }
 
-    function isSupportedProxyDownloadSource(source) {
-      const decoded = decodeDownloadSource(source);
-      const value = String(decoded || "").trim();
-      if (!value || value === "#") return false;
-      if (value.startsWith("tok:")) return true;
-      if (extractPlayerYouTubeId(value)) return false;
-      return isArchiveSourceUrl(value) || isDirectMp4Url(value) || !!extractGoogleDriveId(value);
+    function convertJsonToDownloadLink(rawSource) {
+      const decoded = decodeDownloadSource(rawSource).trim();
+      if (!decoded || decoded === "#") return "";
+
+      const driveId = extractGoogleDriveId(decoded);
+      if (driveId) {
+        return "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(driveId);
+      }
+
+      if (isArchiveSourceUrl(decoded)) {
+        if (typeof window.__tpJsonToStreamUrl === "function") {
+          return String(window.__tpJsonToStreamUrl(decoded) || "").trim();
+        }
+        const detailsMatch = decoded.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)(?:\/(.*))?/i);
+        if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
+          const itemId = detailsMatch[1];
+          const subPath = (detailsMatch[2] || "").trim();
+          return subPath
+            ? `https://archive.org/download/${itemId}/${subPath}`
+            : `https://archive.org/download/${itemId}/${itemId}.mp4`;
+        }
+        return decoded;
+      }
+
+      if (isDirectVideoUrl(decoded)) {
+        return decoded;
+      }
+
+      return "";
     }
 
-    function buildProxyDownloadUrl(source, title) {
-      const decoded = decodeDownloadSource(source);
-      const value = String(decoded || "").trim();
-      const safeName = encodeURIComponent(
-        String(title || "TeamPhantom_Lecture").replace(/[\\/*?:"<>|]/g, "_") + ".mp4"
-      );
-      if (value.startsWith("tok:")) {
-        return (
-          PHANTOM_PROXY_BASE +
-          "/api/proxy-download?url=" +
-          encodeURIComponent(value) +
-          "&filename=" +
-          safeName
-        );
-      }
-      const driveId = extractGoogleDriveId(value);
-      if (driveId) {
-        const canonicalDriveUrl =
-          "https://drive.google.com/file/d/" + encodeURIComponent(driveId) + "/view";
-        return (
-          PHANTOM_PROXY_BASE +
-          "/api/proxy-download?url=" +
-          encodeURIComponent(canonicalDriveUrl) +
-          "&filename=" +
-          safeName
-        );
-      }
-      if (isArchiveSourceUrl(value) || isDirectMp4Url(value)) {
-        const normalizedMp4 = normalizeMp4DownloadUrl(value);
-        return (
-          PHANTOM_PROXY_BASE +
-          "/api/proxy-download?url=" +
-          encodeURIComponent(normalizedMp4) +
-          "&filename=" +
-          safeName
-        );
-      }
-      return "";
+    function getCurrentPlayerSquadron() {
+      const fromPage = typeof window.getCurrentSquadronKey === "function" ? window.getCurrentSquadronKey() : "";
+      if (fromPage) return String(fromPage).toLowerCase().trim();
+      const fromUrl =
+        new URLSearchParams(window.location.search).get("batch") ||
+        new URLSearchParams(window.location.search).get("squadron");
+      if (fromUrl) return String(fromUrl).toLowerCase().trim();
+      return String(
+        sessionStorage.getItem("phantom_active_squadron") ||
+          localStorage.getItem("phantom_active_squadron") ||
+          "cds"
+      )
+        .toLowerCase()
+        .trim();
     }
 
     function openPhantomDB() {
@@ -1542,7 +1500,7 @@
     async function executeSinglePortalDownload(config) {
       const key = config.id;
       const title = config.title || "TACTICAL SESSION";
-      let source = decodeDownloadSource(config.rawSource || "");
+      const downloadUrl = convertJsonToDownloadLink(config.rawSource || "");
       const squadron = String(config.squadron || getCurrentPlayerSquadron()).toLowerCase().trim();
 
       if (activeDownloadController) {
@@ -1556,25 +1514,7 @@
         return;
       }
 
-      if (
-        !isSupportedProxyDownloadSource(source) &&
-        config.lectureId &&
-        window.PhantomRoot &&
-        typeof window.PhantomRoot.resolveStreamToken === "function"
-      ) {
-        try {
-          const resolved = await window.PhantomRoot.resolveStreamToken(config.lectureId);
-          if (resolved && resolved.stream_token) {
-            source = "tok:" + String(resolved.stream_token);
-          }
-        } catch (e) {
-          showRowUnavailableNotice(key, e.message || "Download facility is not available for this lecture");
-          return;
-        }
-      }
-
-      const target = buildProxyDownloadUrl(source, title);
-      if (!target) {
+      if (!downloadUrl) {
         showRowUnavailableNotice(key, "Download facility is not available for this lecture");
         return;
       }
@@ -1585,7 +1525,7 @@
       showDownloadBox(title, 1, "Preparing MP4 download...");
 
       try {
-        const response = await fetch(target, { signal: activeDownloadController.signal });
+        const response = await fetch(downloadUrl, { signal: activeDownloadController.signal });
         if (!response.ok) throw new Error("Fetch failed (" + response.status + ")");
         const total = Number(response.headers.get("content-length") || 0);
         const reader = response.body?.getReader ? response.body.getReader() : null;
@@ -1621,7 +1561,7 @@
         await saveToPortalIndexedDB({
           id: key,
           name: title,
-          url: "",
+          url: downloadUrl,
           squadron,
           blob,
           sizeMB: Number((blob.size / 1048576).toFixed(1)),
@@ -1651,21 +1591,20 @@
       }
       const lecture = window.getLectureByRowKey ? window.getLectureByRowKey(lecKey) : null;
       if (!lecture) return;
-      const source = decodeDownloadSource(lecture.videoId || "");
       const squadron = getCurrentPlayerSquadron();
       if (await getDownloadedLectureById(lecKey, squadron)) {
         markRowAsDownloaded(lecKey);
         return;
       }
-      if (!isSupportedProxyDownloadSource(source) && !lecture.lectureId) {
+      const downloadUrl = convertJsonToDownloadLink(lecture.videoId || "");
+      if (!downloadUrl) {
         showRowUnavailableNotice(lecKey, "Download facility is not available for this lecture");
         return;
       }
       await executeSinglePortalDownload({
         id: lecKey,
-        lectureId: lecture.lectureId || "",
         title: lecture.rawTitle || lecture.title || "TACTICAL SESSION",
-        rawSource: source,
+        rawSource: lecture.videoId || "",
         squadron
       });
     };
