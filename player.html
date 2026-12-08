@@ -300,6 +300,53 @@
       pointer-events: none !important;
     }
 
+    /* BLOCKED / EXPIRED TOKEN SCREEN */
+    .phantom-blocked-token-screen {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 90;
+      background: radial-gradient(circle at center, rgba(127, 29, 29, 0.35) 0%, #020617 85%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      user-select: none;
+    }
+    .phantom-blocked-token-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      background: rgba(220, 38, 38, 0.2);
+      border: 2px solid rgba(248, 113, 113, 0.75);
+      color: #f87171;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 0 24px rgba(220, 38, 38, 0.45);
+    }
+    .phantom-blocked-token-title {
+      font-family: "Orbitron", sans-serif;
+      font-size: clamp(13px, 2.2vw, 19px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #f87171;
+      text-shadow: 0 0 14px rgba(248, 113, 113, 0.5);
+      text-transform: uppercase;
+    }
+    .phantom-blocked-token-sub {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      letter-spacing: 1.2px;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
     /* PW-STYLE CENTER PAUSE OVERLAY */
     .pw-center-pause-overlay {
       position: absolute;
@@ -1573,6 +1620,18 @@
       "capf": "CAPF"
     };
 
+    const BLOCKED_SOURCE_KEYWORDS = ["vimpd.nexield.in"];
+
+    function isSourceBlockedForSecurity(urlStr) {
+      var target = String(urlStr || "").toLowerCase().trim();
+      if (!target) return false;
+      for (var i = 0; i < BLOCKED_SOURCE_KEYWORDS.length; i++) {
+        var kw = String(BLOCKED_SOURCE_KEYWORDS[i] || "").toLowerCase().trim();
+        if (kw && target.indexOf(kw) !== -1) return true;
+      }
+      return false;
+    }
+
     const TP_PLAYER_NOISE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     function tpRandomNoise(n) {
       var s = "";
@@ -2532,7 +2591,6 @@
       }
 
       const playerRoot = document.getElementById("playerRoot");
-      const ytId = extractPlayerYouTubeId(finalVideo);
 
       PLAYER.lecture = {
         id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (lectureId || "yt")))).slice(0, 24),
@@ -2551,6 +2609,33 @@
         ovReset.style.display = "none";
       }
 
+      // SECURITY KEYWORD BLOCK CHECK BEFORE LOADING ANY VIDEO
+      if (isSourceBlockedForSecurity(rawVideo) || isSourceBlockedForSecurity(finalVideo)) {
+        isDirectArchiveVideo = false;
+        isGDriveEmbed = false;
+        isYouTubeSource = false;
+        PLAYER.mode = "blocked";
+        applyScreenLockForMode("blocked");
+        applySourceButtonPermissions("blocked");
+        var pillBlocked = document.getElementById("streamModePill");
+        if (pillBlocked) {
+          pillBlocked.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> TOKEN EXPIRED';
+          pillBlocked.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950 border border-red-500/60 text-red-400 text-[10px] font-orbitron uppercase font-bold";
+        }
+        if (playerRoot) {
+          playerRoot.innerHTML = `
+            <div class="phantom-blocked-token-screen" oncontextmenu="return false;">
+              <div class="phantom-blocked-token-icon">⚠</div>
+              <div class="phantom-blocked-token-title">VIDEO NOT AVAILABLE TOKEN HAS EXPIRED</div>
+              <div class="phantom-blocked-token-sub">SECURITY RESTRICTION • PLAYBACK BLOCKED</div>
+            </div>
+          `;
+        }
+        markVideoStarted();
+        return;
+      }
+
+      const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
       // 0. GOOGLE DRIVE EMBED PLAYER
