@@ -1812,7 +1812,7 @@
           if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
           syncCenterPauseOverlay();
         };
-        btn.addEventListener("pointerdown", fireToggle, { passive: false });
+        // Use click only: pointerdown + click fires twice on touch devices.
         btn.addEventListener("click", fireToggle, { passive: false });
       }
       if (ov && !ov.dataset.boundOverlay) {
@@ -2233,13 +2233,19 @@
       var hudTimer = null;
       var wakeHud = function () {
         var box = document.getElementById(containerId);
+        var viewport = document.getElementById("videoViewportBox");
         if (!box) return;
+
+        // PW controls and the center play/pause overlay share one HUD state.
         box.classList.remove("yt-pw-hud-idle");
+        if (viewport) viewport.classList.remove("yt-pw-hud-idle");
+
         syncCenterPauseOverlay();
         clearTimeout(hudTimer);
         hudTimer = setTimeout(function () {
           if (isPlaying && box) {
             box.classList.add("yt-pw-hud-idle");
+            if (viewport) viewport.classList.add("yt-pw-hud-idle");
           }
         }, 5000);
       };
