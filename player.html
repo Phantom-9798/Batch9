@@ -263,35 +263,32 @@
       pointer-events: none !important;
     }
 
-    /* YOUTUBE-STYLE CENTER PAUSE / PLAY OVERLAY (SYNCED WITH BOTTOM CONTROLS & SCREEN TAP) */
+    /* CENTER PAUSE / PLAY BUTTON — EXACT SAME SHOW/HIDE AS PW BOTTOM BAR */
     .pw-center-pause-overlay {
       position: absolute;
       inset: 0;
       z-index: 80;
       display: none;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      background: rgba(2, 6, 23, 0.34);
-      backdrop-filter: blur(1px);
+      background: rgba(2, 6, 23, 0.26);
       cursor: pointer;
       pointer-events: auto;
       user-select: none;
       -webkit-user-select: none;
       opacity: 1;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.25s ease;
     }
     .pw-center-pause-overlay.active {
       display: flex;
     }
-    .yt-pw-hud-idle .pw-center-pause-overlay.active:not(.is-paused-state) {
-      opacity: 0;
-      pointer-events: none;
+    .yt-pw-hud-idle .pw-center-pause-overlay.active {
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
     .pw-center-pause-btn {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       border-radius: 9999px;
       background: linear-gradient(135deg, #5a4bda, #4334c2);
       border: 2px solid rgba(255, 255, 255, 0.9);
@@ -300,6 +297,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      pointer-events: auto;
       transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
     .pw-center-pause-btn:hover {
@@ -335,18 +333,6 @@
     }
     .pw-center-pause-overlay.is-playing-state .pw-center-pause-bars {
       display: flex;
-    }
-    .pw-center-pause-tag {
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 1.5px;
-      color: #ffffff;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      padding: 4px 10px;
-      border-radius: 9999px;
-      text-transform: uppercase;
     }
 
     #phantomConsoleScreen {
@@ -1337,12 +1323,11 @@
 
             <div id="playerRoot" class="w-full h-full relative"></div>
 
-            <div class="pw-center-pause-overlay" id="pwCenterPauseOverlay" onclick="handleCenterPauseResume(event)" oncontextmenu="return false;">
+            <div class="pw-center-pause-overlay" id="pwCenterPauseOverlay" oncontextmenu="return false;">
               <button type="button" class="pw-center-pause-btn" id="pwCenterPauseBtn" aria-label="Play / Pause Video" title="Play / Pause Video">
                 <span class="pw-center-play-triangle"></span>
                 <span class="pw-center-pause-bars"><span></span><span></span></span>
               </button>
-              <span class="pw-center-pause-tag" id="pwCenterStatusTag">PAUSED • TAP TO PLAY</span>
             </div>
 
             <div class="video-screen-lock-shield" id="videoScreenLockShield" oncontextmenu="return false;"></div>
@@ -1795,10 +1780,9 @@
       broadcastLectureCompletion(lec, nextState);
     };
 
-    // CENTER PAUSE / PLAY BUTTON SYNCED WITH BOTTOM BAR & SCREEN TAP
+    // CENTER PAUSE / PLAY ICON SYNCED WITH PLAY STATE & BOTTOM PW BAR
     function syncCenterPauseOverlay() {
       var ov = document.getElementById("pwCenterPauseOverlay");
-      var tag = document.getElementById("pwCenterStatusTag");
       if (!ov) return;
       var activeMedia = isYouTubeSource || isDirectArchiveVideo;
       if (!activeMedia) {
@@ -1809,23 +1793,38 @@
       if (isPlaying) {
         ov.classList.remove("is-paused-state");
         ov.classList.add("is-playing-state");
-        if (tag) tag.innerText = "PLAYING • TAP TO PAUSE";
       } else {
         ov.classList.add("is-paused-state");
         ov.classList.remove("is-playing-state");
-        if (tag) tag.innerText = "PAUSED • TAP TO PLAY";
       }
     }
 
-    window.handleCenterPauseResume = function (e) {
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
+    function bindCenterButtonDirectClick() {
+      var btn = document.getElementById("pwCenterPauseBtn");
+      var ov = document.getElementById("pwCenterPauseOverlay");
+      if (btn && !btn.dataset.boundDirect) {
+        btn.dataset.boundDirect = "1";
+        var fireToggle = function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+          toggleVideoPlay();
+          if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+          syncCenterPauseOverlay();
+        };
+        btn.addEventListener("pointerdown", fireToggle, { passive: false });
+        btn.addEventListener("click", fireToggle, { passive: false });
       }
-      toggleVideoPlay();
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-      syncCenterPauseOverlay();
-    };
+      if (ov && !ov.dataset.boundOverlay) {
+        ov.dataset.boundOverlay = "1";
+        ov.addEventListener("click", function (e) {
+          if (e.target === btn || (btn && btn.contains(e.target))) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        });
+      }
+    }
 
     function applyHighestAvailableYouTubeQuality(playerRef) {
       var targetPlayer = playerRef || ytInstance;
@@ -2229,6 +2228,7 @@
       });
     }
 
+    // SHOW & HIDE CENTER BUTTON TOGETHER WITH PW CUSTOM BOTTOM BAR
     function bindPwGestureAndHud(containerId, gestureId) {
       var hudTimer = null;
       var wakeHud = function () {
@@ -2260,6 +2260,8 @@
         var ignoreMouseUntil = 0;
 
         function handleSurfaceTap(clientX) {
+          var box = document.getElementById(containerId);
+          var isHudCurrentlyVisible = box ? !box.classList.contains("yt-pw-hud-idle") : true;
           wakeHud();
           if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           var now = Date.now();
@@ -2278,7 +2280,9 @@
             if (singleTapTimer) clearTimeout(singleTapTimer);
             singleTapTimer = setTimeout(function () {
               singleTapTimer = null;
-              toggleVideoPlay();
+              if (!isPlaying || isHudCurrentlyVisible) {
+                toggleVideoPlay();
+              }
               wakeHud();
             }, 220);
           }
@@ -2678,6 +2682,7 @@
         }
       }
 
+      bindCenterButtonDirectClick();
       refreshCurrentDownloadButtonState();
     }
 
@@ -2691,6 +2696,7 @@
 
     document.addEventListener("DOMContentLoaded", () => {
       syncMarkCompletedButtonUI();
+      bindCenterButtonDirectClick();
       attachTopHalfShield(document.getElementById("topHalfBlockShield"));
       bindSeekTrackInteraction(document.getElementById("seekTrackBar"));
 
