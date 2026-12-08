@@ -300,6 +300,68 @@
       pointer-events: none !important;
     }
 
+    /* PW-STYLE CENTER PAUSE OVERLAY */
+    .pw-center-pause-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(2, 6, 23, 0.48);
+      backdrop-filter: blur(2px);
+      cursor: pointer;
+      pointer-events: auto;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: opacity 0.2s ease;
+    }
+    .pw-center-pause-overlay.active {
+      display: flex;
+    }
+    .pw-center-pause-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #5a4bda, #4334c2);
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(90, 75, 218, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .pw-center-pause-btn:hover {
+      transform: scale(1.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 28px rgba(129, 140, 248, 0.85);
+    }
+    .pw-center-pause-btn:active {
+      transform: scale(0.95);
+    }
+    .pw-center-play-triangle {
+      width: 0;
+      height: 0;
+      margin-left: 5px;
+      border-top: 13px solid transparent;
+      border-bottom: 13px solid transparent;
+      border-left: 22px solid #ffffff;
+    }
+    .pw-center-pause-tag {
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      text-transform: uppercase;
+    }
+
     /* UNIVERSAL SEEK / RELOAD AESTHETIC RING OVERLAY (ALL MODES) */
     .phantom-seek-reload-overlay {
       position: absolute;
@@ -446,17 +508,9 @@
       touch-action: none;
       transform: translate3d(0, 0, 0);
     }
-    #phantomConsoleScreen.nx-mode .top-half-block-shield,
-    .nexashield-box .top-half-block-shield {
-      display: none !important;
-      pointer-events: none !important;
-    }
     #phantomConsoleScreen:fullscreen .top-half-block-shield,
     #phantomConsoleScreen:-webkit-full-screen .top-half-block-shield,
-    #phantomConsoleScreen:-ms-fullscreen .top-half-block-shield,
-    .nexashield-box:fullscreen .top-half-block-shield,
-    .nexashield-box:-webkit-full-screen .top-half-block-shield,
-    .nexashield-box:-ms-fullscreen .top-half-block-shield {
+    #phantomConsoleScreen:-ms-fullscreen .top-half-block-shield {
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
@@ -520,20 +574,6 @@
     #phantomConsoleScreen.gdrive-mode:-webkit-full-screen .fs-top-bar {
       opacity: 0 !important;
       pointer-events: none !important;
-    }
-
-    #phantomConsoleScreen.nx-mode .phantom-bottom-deck,
-    #phantomConsoleScreen.nx-mode:fullscreen .phantom-bottom-deck,
-    #phantomConsoleScreen.nx-mode:-webkit-full-screen .phantom-bottom-deck,
-    #phantomConsoleScreen.nx-mode .fs-top-bar,
-    #phantomConsoleScreen.nx-mode:fullscreen .fs-top-bar,
-    #phantomConsoleScreen.nx-mode:-webkit-full-screen .fs-top-bar {
-      display: none !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
-    #phantomConsoleScreen.nx-mode .video-viewport-box {
-      max-height: calc(100vh - 170px);
     }
 
     .fs-back-btn {
@@ -1227,94 +1267,6 @@
     }
     .phantom-watermark-layer { position: absolute; top: 30%; left: 25%; z-index: 46; pointer-events: none; user-select: none; display: flex; flex-direction: column; align-items: center; opacity: 0.08; transform: rotate(-22deg); }
 
-    .nexashield-box { position: relative; }
-    .nexashield-title-lock {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: max(78%, 480px);
-      max-width: calc(100% - 64px);
-      height: 68px;
-      z-index: 2147483646;
-      background: transparent;
-      pointer-events: auto !important;
-      cursor: default;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-    }
-    .nexashield-box:fullscreen .nexashield-title-lock,
-    .nexashield-box:-webkit-full-screen .nexashield-title-lock,
-    .nexashield-box:-ms-fullscreen .nexashield-title-lock {
-      width: 82% !important;
-      max-width: calc(100vw - 72px) !important;
-      height: 96px !important;
-    }
-    .nexashield-fs-icon {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      z-index: 2147483647;
-      width: 40px;
-      height: 40px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.32);
-      outline: 0;
-      border-radius: 50%;
-      color: #fff;
-      background: rgba(2, 6, 23, 0.72);
-      cursor: pointer;
-      opacity: 0.92;
-      transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .nexashield-fs-icon:hover {
-      opacity: 1;
-      background: rgba(15, 23, 42, 0.92);
-      transform: scale(1.05);
-    }
-    .nexashield-box:fullscreen,
-    .nexashield-box:-webkit-full-screen,
-    .nexashield-box:-ms-fullscreen {
-      width: 100vw !important;
-      height: 100vh !important;
-      background: #000 !important;
-    }
-    .nexashield-box:fullscreen .archive-frame,
-    .nexashield-box:-webkit-full-screen .archive-frame,
-    .nexashield-box:-ms-fullscreen .archive-frame {
-      width: 100% !important;
-      height: 100% !important;
-    }
-    .nexashield-fs-icon svg { width: 20px; height: 20px; display: block; }
-
-    .nexashield-box:fullscreen .frame-locked-brand-tag,
-    .nexashield-box:-webkit-full-screen .frame-locked-brand-tag,
-    .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
-      position: fixed !important;
-      bottom: 22px !important;
-      right: 56px !important;
-      top: auto !important;
-      left: auto !important;
-      display: block !important;
-      visibility: visible !important;
-      opacity: 0.92 !important;
-      font-size: 24px !important;
-      z-index: 2147483647 !important;
-    }
-    @media (max-width: 768px) {
-      .nexashield-box:fullscreen .frame-locked-brand-tag,
-      .nexashield-box:-webkit-full-screen .frame-locked-brand-tag,
-      .nexashield-box:-ms-fullscreen .frame-locked-brand-tag {
-        bottom: 52px !important;
-        right: 16px !important;
-        font-size: 18px !important;
-      }
-    }
-
     html,
     body,
     #phantomInPagePlayerStage {
@@ -1452,6 +1404,13 @@
             </div>
 
             <div id="playerRoot" class="w-full h-full relative"></div>
+
+            <div class="pw-center-pause-overlay" id="pwCenterPauseOverlay" onclick="handleCenterPauseResume(event)" oncontextmenu="return false;">
+              <button type="button" class="pw-center-pause-btn" id="pwCenterPauseBtn" aria-label="Resume Video" title="Resume Video">
+                <span class="pw-center-play-triangle"></span>
+              </button>
+              <span class="pw-center-pause-tag">PAUSED • TAP TO PLAY</span>
+            </div>
 
             <div class="phantom-seek-reload-overlay" id="phantomSeekReloadOverlay">
               <div class="phantom-seek-float-stack">
@@ -1744,7 +1703,6 @@
     let isClosingPlayerStage = false;
     let prestartFallbackTimer = null;
     let archivePctInterval = null;
-    let archiveCurrentPct = 0;
     let seekReloadTimer = null;
     let seekReloadPctTimer = null;
     let seekReloadPct = 15;
@@ -1912,6 +1870,28 @@
       broadcastLectureCompletion(lec, nextState);
     };
 
+    function syncCenterPauseOverlay() {
+      var ov = document.getElementById("pwCenterPauseOverlay");
+      if (!ov) return;
+      var showPauseBtn = (isYouTubeSource || isDirectArchiveVideo) && videoHasStarted && !isPlaying && !isSeekOrBufferWaiting;
+      if (showPauseBtn) {
+        ov.classList.add("active");
+      } else {
+        ov.classList.remove("active");
+      }
+    }
+
+    window.handleCenterPauseResume = function (e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (!isPlaying) {
+        toggleVideoPlay();
+      }
+      syncCenterPauseOverlay();
+    };
+
     let isSeekOrBufferWaiting = false;
     let lastCheckedMediaTime = -1;
     let stallCheckCount = 0;
@@ -1932,6 +1912,7 @@
       if (pctLbl) pctLbl.innerText = "100%";
       if (conic) conic.style.setProperty("--seek-pct", "100%");
       if (ov) ov.classList.remove("active");
+      syncCenterPauseOverlay();
     }
 
     function showSeekReloadOverlay(customStatus, maxSafetyMs) {
@@ -1947,6 +1928,7 @@
         seekReloadPct = 12;
       }
       isSeekOrBufferWaiting = true;
+      syncCenterPauseOverlay();
       if (conic) conic.style.setProperty("--seek-pct", seekReloadPct + "%");
       if (pctLbl) pctLbl.innerText = seekReloadPct + "%";
       if (statusLbl) statusLbl.innerText = customStatus || "LOADING...";
@@ -2040,6 +2022,7 @@
       }
       stopArchiveLoadingProgress();
       syncPrestartLoadingUI();
+      syncCenterPauseOverlay();
     }
 
     function unlockOrientationLandscape() {
@@ -2059,9 +2042,6 @@
     }
 
     function getFullscreenTargetElement() {
-      if (PLAYER.mode === "nexashield") {
-        return document.getElementById("nexashieldBox") || document.getElementById("phantomConsoleScreen");
-      }
       if (isGDriveEmbed || PLAYER.mode === "gdrive") {
         return document.getElementById("phantomConsoleScreen") || document.getElementById("phantomInPagePlayerStage");
       }
@@ -2092,6 +2072,7 @@
       isPlayerStageOpen = false;
       hasEnteredFullscreenOnce = false;
       isPlaying = false;
+      syncCenterPauseOverlay();
       hideSeekReloadOverlay();
       stopArchiveLoadingProgress();
       if (prestartFallbackTimer) {
@@ -2242,7 +2223,7 @@
     function wakeFullscreenControlsFor5s() {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen) return;
-      if ((isGDriveEmbed || PLAYER.mode === "nexashield") && isAnyFullscreen()) {
+      if (isGDriveEmbed && isAnyFullscreen()) {
         screen.classList.add("fs-idle");
         return;
       }
@@ -2250,7 +2231,7 @@
       clearTimeout(fsIdleTimer);
       if (isAnyFullscreen()) {
         fsIdleTimer = setTimeout(function () {
-          if (isAnyFullscreen() && !isGDriveEmbed && PLAYER.mode !== "nexashield") {
+          if (isAnyFullscreen() && !isGDriveEmbed) {
             screen.classList.add("fs-idle");
           }
         }, 5000);
@@ -2260,7 +2241,7 @@
     function syncFullscreenButtons(isFs) {
       var dockBtn = document.getElementById("dockFsBtn");
       if (!dockBtn) return;
-      if (isGDriveEmbed || PLAYER.mode === "nexashield") {
+      if (isGDriveEmbed) {
         dockBtn.disabled = true;
         dockBtn.classList.add("is-disabled");
         dockBtn.innerText = "⛶ Fullscreen";
@@ -2276,17 +2257,10 @@
       var stage = document.getElementById("phantomInPagePlayerStage");
       var lockShield = document.getElementById("videoScreenLockShield");
       var popoutLock = document.getElementById("gdrivePopoutLock");
-      var topHalfShield = document.getElementById("topHalfBlockShield");
-      if (topHalfShield) {
-        var hideTopHalf = mode === "nexashield";
-        topHalfShield.style.display = hideTopHalf ? "none" : "";
-        topHalfShield.style.pointerEvents = hideTopHalf ? "none" : "";
-      }
       if (screen) {
         screen.classList.toggle("gdrive-mode", mode === "gdrive");
         screen.classList.toggle("yt-mode", mode === "youtube");
         screen.classList.toggle("archive-mode", mode === "archive");
-        screen.classList.toggle("nx-mode", mode === "nexashield");
         screen.classList.remove("fs-idle");
       }
       if (stage) {
@@ -2301,6 +2275,7 @@
       if (popoutLock) {
         popoutLock.classList.toggle("active", mode === "gdrive");
       }
+      syncCenterPauseOverlay();
     }
 
     function applySourceButtonPermissions(mode) {
@@ -2413,7 +2388,6 @@
       if (!shieldEl) return;
       ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
         shieldEl.addEventListener(ev, function (e) {
-          if (PLAYER.mode === "nexashield") return;
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -2520,6 +2494,7 @@
       hasEnteredFullscreenOnce = false;
       videoHasStarted = false;
       isPlaying = false;
+      syncCenterPauseOverlay();
       hideSeekReloadOverlay();
       stopArchiveLoadingProgress();
 
@@ -2703,6 +2678,7 @@
             markVideoStarted();
             isPlaying = true;
             updatePlayLabel();
+            syncCenterPauseOverlay();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("timeupdate", () => {
@@ -2713,32 +2689,35 @@
           archVid.addEventListener("play", () => {
             isPlaying = true;
             updatePlayLabel();
+            syncCenterPauseOverlay();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("pause", () => {
             isPlaying = false;
             updatePlayLabel();
+            syncCenterPauseOverlay();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("ended", () => {
             isPlaying = false;
             updatePlayLabel();
+            syncCenterPauseOverlay();
           });
           archVid.play().catch(function () {});
         }
         startTimerSync();
       }
-      // 2. NEXASHIELD / EXTERNAL IFRAME PLAYER (NO HALF-SCREEN SHIELD)
+      // 2. EXTERNAL IFRAME PLAYER (NEXASHIELD REMOVED)
       else if (!ytId && ((finalVideo && finalVideo.startsWith("http://") && !finalVideo.includes("zoom")) || (finalVideo && finalVideo.startsWith("https://") && !finalVideo.includes("zoom") && !finalVideo.includes("youtube") && !finalVideo.includes("youtu.be")))) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = false;
-        PLAYER.mode = "nexashield";
+        PLAYER.mode = "frame";
         PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(finalVideo);
-        applyScreenLockForMode("nexashield");
-        applySourceButtonPermissions("nexashield");
+        applyScreenLockForMode("frame");
+        applySourceButtonPermissions("frame");
         playerRoot.innerHTML = `
-          <div class="archive-box nexashield-box" id="nexashieldBox">
+          <div class="archive-box">
             <iframe
               id="archiveIframe"
               src="${finalVideo}"
@@ -2746,97 +2725,17 @@
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
             </iframe>
-            <div class="nexashield-title-lock" id="nexashieldTitleLock" oncontextmenu="return false;"></div>
-            <button type="button" class="nexashield-fs-icon" id="nexashieldFsToggle" aria-label="Enter fullscreen" title="Fullscreen">
-              <svg class="nx-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" />
-              </svg>
-              <svg class="nx-exit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
-                <path d="M8 3v5H3M16 3v5h5M21 16h-5v5M3 16h5v5" />
-              </svg>
-            </button>
           </div>
         `;
 
-        var nxFrameEl = document.getElementById("archiveIframe");
-        if (nxFrameEl) {
-          nxFrameEl.addEventListener("load", () => {
+        var extFrameEl = document.getElementById("archiveIframe");
+        if (extFrameEl) {
+          extFrameEl.addEventListener("load", () => {
             setTimeout(() => {
               markVideoStarted();
             }, 900);
           });
         }
-
-        const nxTitleLock = document.getElementById("nexashieldTitleLock");
-        if (nxTitleLock) {
-          ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "touchstart", "touchend", "contextmenu"].forEach((ev) => {
-            nxTitleLock.addEventListener(
-              ev,
-              (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-                return false;
-              },
-              { passive: false, capture: true }
-            );
-          });
-        }
-
-        (() => {
-          const box = document.getElementById("nexashieldBox");
-          const toggle = document.getElementById("nexashieldFsToggle");
-          if (!box || !toggle) return;
-          const brandTag = document.querySelector(".frame-locked-brand-tag");
-          const enterIcon = toggle.querySelector(".nx-enter-icon");
-          const exitIcon = toggle.querySelector(".nx-exit-icon");
-          const isBoxFullscreen = () =>
-            document.fullscreenElement === box ||
-            document.webkitFullscreenElement === box ||
-            document.msFullscreenElement === box;
-          const syncFullscreenIcon = () => {
-            const active = isBoxFullscreen();
-            enterIcon.style.display = active ? "none" : "block";
-            exitIcon.style.display = active ? "block" : "none";
-            toggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
-            toggle.title = active ? "Exit fullscreen" : "Fullscreen";
-            if (brandTag) {
-              if (active) {
-                if (brandTag.parentElement !== box) box.appendChild(brandTag);
-              } else {
-                const vp = document.getElementById("videoViewportBox");
-                if (vp && brandTag.parentElement !== vp) vp.appendChild(brandTag);
-              }
-            }
-          };
-          toggle.addEventListener("click", async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            try {
-              if (isBoxFullscreen()) {
-                if (document.exitFullscreen) await document.exitFullscreen();
-                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                else if (document.msExitFullscreen) document.msExitFullscreen();
-                unlockOrientationDefault();
-              } else if (box.requestFullscreen) {
-                await box.requestFullscreen();
-                unlockOrientationLandscape();
-              } else if (box.webkitRequestFullscreen) {
-                box.webkitRequestFullscreen();
-                unlockOrientationLandscape();
-              } else if (box.msRequestFullscreen) {
-                box.msRequestFullscreen();
-                unlockOrientationLandscape();
-              }
-            } catch (error) {
-              console.warn("Nexashield fullscreen could not be changed:", error);
-            }
-          });
-          ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach((type) => {
-            document.addEventListener(type, syncFullscreenIcon);
-          });
-          syncFullscreenIcon();
-        })();
       }
       // 3. ZOOM IFRAME PLAYER
       else if (!ytId && finalVideo && finalVideo.includes("zoom")) {
@@ -2956,6 +2855,7 @@
                   markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
+                  syncCenterPauseOverlay();
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.BUFFERING) {
@@ -2964,9 +2864,11 @@
                   }
                   isPlaying = false;
                   updatePlayLabel();
+                  syncCenterPauseOverlay();
                 } else {
                   isPlaying = false;
                   updatePlayLabel();
+                  syncCenterPauseOverlay();
                   if (isPlayerStageOpen && !isClosingPlayerStage && e.data === YT.PlayerState.CUED) {
                     try {
                       applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
@@ -3193,7 +3095,7 @@
         if (isYouTubeSource) {
           unlockYouTubeOnFullscreen(true);
         }
-        if (isGDriveEmbed || PLAYER.mode === "nexashield") {
+        if (isGDriveEmbed) {
           if (screen) screen.classList.add("fs-idle");
         } else {
           wakeFullscreenControlsFor5s();
