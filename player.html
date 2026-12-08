@@ -263,7 +263,7 @@
       pointer-events: none !important;
     }
 
-    /* PW-STYLE CENTER PAUSE OVERLAY (SYNCED WITH BOTTOM BAR) */
+    /* YOUTUBE-STYLE CENTER PAUSE / PLAY OVERLAY (SYNCED WITH BOTTOM CONTROLS & SCREEN TAP) */
     .pw-center-pause-overlay {
       position: absolute;
       inset: 0;
@@ -273,36 +273,41 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      background: rgba(2, 6, 23, 0.48);
-      backdrop-filter: blur(2px);
+      background: rgba(2, 6, 23, 0.34);
+      backdrop-filter: blur(1px);
       cursor: pointer;
       pointer-events: auto;
       user-select: none;
       -webkit-user-select: none;
-      transition: opacity 0.2s ease;
+      opacity: 1;
+      transition: opacity 0.22s ease;
     }
     .pw-center-pause-overlay.active {
       display: flex;
+    }
+    .yt-pw-hud-idle .pw-center-pause-overlay.active:not(.is-paused-state) {
+      opacity: 0;
+      pointer-events: none;
     }
     .pw-center-pause-btn {
       width: 72px;
       height: 72px;
       border-radius: 9999px;
       background: linear-gradient(135deg, #5a4bda, #4334c2);
-      border: 2px solid rgba(255, 255, 255, 0.88);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(90, 75, 218, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(90, 75, 218, 0.7);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
     .pw-center-pause-btn:hover {
       transform: scale(1.08);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 28px rgba(129, 140, 248, 0.85);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 28px rgba(129, 140, 248, 0.9);
     }
     .pw-center-pause-btn:active {
-      transform: scale(0.95);
+      transform: scale(0.94);
     }
     .pw-center-play-triangle {
       width: 0;
@@ -311,6 +316,25 @@
       border-top: 13px solid transparent;
       border-bottom: 13px solid transparent;
       border-left: 22px solid #ffffff;
+    }
+    .pw-center-pause-bars {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .pw-center-pause-bars span {
+      display: block;
+      width: 6px;
+      height: 24px;
+      border-radius: 2px;
+      background: #ffffff;
+    }
+    .pw-center-pause-overlay.is-playing-state .pw-center-play-triangle {
+      display: none;
+    }
+    .pw-center-pause-overlay.is-playing-state .pw-center-pause-bars {
+      display: flex;
     }
     .pw-center-pause-tag {
       font-family: "Orbitron", sans-serif;
@@ -887,7 +911,7 @@
       position: absolute;
       top: 50%;
       transform: translateY(-50%) scale(0.7);
-      z-index: 48;
+      z-index: 90;
       background: rgba(255, 215, 0, 0.92);
       color: #000;
       font-family: "Orbitron", sans-serif;
@@ -1314,10 +1338,11 @@
             <div id="playerRoot" class="w-full h-full relative"></div>
 
             <div class="pw-center-pause-overlay" id="pwCenterPauseOverlay" onclick="handleCenterPauseResume(event)" oncontextmenu="return false;">
-              <button type="button" class="pw-center-pause-btn" id="pwCenterPauseBtn" aria-label="Resume Video" title="Resume Video">
+              <button type="button" class="pw-center-pause-btn" id="pwCenterPauseBtn" aria-label="Play / Pause Video" title="Play / Pause Video">
                 <span class="pw-center-play-triangle"></span>
+                <span class="pw-center-pause-bars"><span></span><span></span></span>
               </button>
-              <span class="pw-center-pause-tag">PAUSED • TAP TO PLAY</span>
+              <span class="pw-center-pause-tag" id="pwCenterStatusTag">PAUSED • TAP TO PLAY</span>
             </div>
 
             <div class="video-screen-lock-shield" id="videoScreenLockShield" oncontextmenu="return false;"></div>
@@ -1770,14 +1795,25 @@
       broadcastLectureCompletion(lec, nextState);
     };
 
+    // CENTER PAUSE / PLAY BUTTON SYNCED WITH BOTTOM BAR & SCREEN TAP
     function syncCenterPauseOverlay() {
       var ov = document.getElementById("pwCenterPauseOverlay");
+      var tag = document.getElementById("pwCenterStatusTag");
       if (!ov) return;
-      var showPauseBtn = (isYouTubeSource || isDirectArchiveVideo) && !isPlaying;
-      if (showPauseBtn) {
-        ov.classList.add("active");
+      var activeMedia = isYouTubeSource || isDirectArchiveVideo;
+      if (!activeMedia) {
+        ov.classList.remove("active", "is-paused-state", "is-playing-state");
+        return;
+      }
+      ov.classList.add("active");
+      if (isPlaying) {
+        ov.classList.remove("is-paused-state");
+        ov.classList.add("is-playing-state");
+        if (tag) tag.innerText = "PLAYING • TAP TO PAUSE";
       } else {
-        ov.classList.remove("active");
+        ov.classList.add("is-paused-state");
+        ov.classList.remove("is-playing-state");
+        if (tag) tag.innerText = "PAUSED • TAP TO PLAY";
       }
     }
 
@@ -1787,6 +1823,7 @@
         e.stopPropagation();
       }
       toggleVideoPlay();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
       syncCenterPauseOverlay();
     };
 
@@ -2110,6 +2147,7 @@
         skipSeconds(10);
         triggerBadge("skipRightBadge");
       }
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
@@ -2197,6 +2235,7 @@
         var box = document.getElementById(containerId);
         if (!box) return;
         box.classList.remove("yt-pw-hud-idle");
+        syncCenterPauseOverlay();
         clearTimeout(hudTimer);
         hudTimer = setTimeout(function () {
           if (isPlaying && box) {
@@ -2219,13 +2258,14 @@
         var lastTapMs = 0;
         var lastTapClientX = 0;
         var ignoreMouseUntil = 0;
+
         function handleSurfaceTap(clientX) {
           wakeHud();
           if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           var now = Date.now();
           var rect = gestureEl.getBoundingClientRect();
           var isLeft = clientX - rect.left < rect.width / 2;
-          if (now - lastTapMs > 30 && now - lastTapMs < 340 && Math.abs(clientX - lastTapClientX) < 100) {
+          if (now - lastTapMs > 30 && now - lastTapMs < 360 && Math.abs(clientX - lastTapClientX) < 120) {
             if (singleTapTimer) {
               clearTimeout(singleTapTimer);
               singleTapTimer = null;
@@ -2243,6 +2283,7 @@
             }, 220);
           }
         }
+
         gestureEl.addEventListener("dblclick", function (e) {
           e.preventDefault();
           e.stopPropagation();
@@ -2250,10 +2291,12 @@
             clearTimeout(singleTapTimer);
             singleTapTimer = null;
           }
+          lastTapMs = 0;
           var rect = gestureEl.getBoundingClientRect();
           var isLeft = e.clientX - rect.left < rect.width / 2;
           triggerSideSeek(isLeft ? "left" : "right");
         });
+
         gestureEl.addEventListener("touchend", function (e) {
           var t = e.changedTouches && e.changedTouches[0];
           if (!t) return;
@@ -2262,6 +2305,7 @@
           ignoreMouseUntil = Date.now() + 500;
           handleSurfaceTap(t.clientX);
         }, { passive: false });
+
         gestureEl.addEventListener("click", function (e) {
           if (Date.now() < ignoreMouseUntil) return;
           e.preventDefault();
@@ -2380,7 +2424,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (NO BUFFERING SYSTEM, PW CONTROLS + CENTER PAUSE SYNC)
+      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (NO BUFFERING SYSTEM, PW CONTROLS + CENTER PAUSE SYNC + 10s SEEK)
       else if (!ytId && isArchiveSource(finalVideo)) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2461,6 +2505,7 @@
             isPlaying = true;
             updatePlayLabel();
             syncCenterPauseOverlay();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("timeupdate", () => {
@@ -2472,12 +2517,14 @@
             isPlaying = true;
             updatePlayLabel();
             syncCenterPauseOverlay();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("pause", () => {
             isPlaying = false;
             updatePlayLabel();
             syncCenterPauseOverlay();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("ended", () => {
@@ -2497,7 +2544,7 @@
         }
         startTimerSync();
       }
-      // 3. YOUTUBE FRAME (UNTOUCHED CROP + PW TOP/BOTTOM STYLE + CENTER PAUSE SYNC)
+      // 3. YOUTUBE FRAME (UNTOUCHED CROP + PW TOP/BOTTOM STYLE + CENTER PAUSE SYNC + 10s SEEK)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2665,7 +2712,10 @@
       const screenEl = document.getElementById("phantomConsoleScreen");
       if (screenEl) {
         ["pointerdown", "mousedown", "click", "mousemove", "touchstart", "keydown"].forEach(function (evtName) {
-          screenEl.addEventListener(evtName, wakeFullscreenControlsFor5s);
+          screenEl.addEventListener(evtName, function () {
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+            wakeFullscreenControlsFor5s();
+          });
         });
       }
 
@@ -2899,21 +2949,26 @@
             vid.pause();
           }
         }
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
         if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance) return;
-      if (isPlaying) {
+      var curState = typeof ytInstance.getPlayerState === "function" ? ytInstance.getPlayerState() : null;
+      var shouldPause = isPlaying || curState === YT.PlayerState.PLAYING;
+      if (shouldPause) {
         isPlaying = false;
         updatePlayLabel();
         syncCenterPauseOverlay();
-        ytInstance.pauseVideo();
+        if (typeof ytInstance.pauseVideo === "function") ytInstance.pauseVideo();
       } else {
         isPlaying = true;
         updatePlayLabel();
         syncCenterPauseOverlay();
-        ytInstance.playVideo();
+        applyHighestAvailableYouTubeQuality(ytInstance);
+        if (typeof ytInstance.playVideo === "function") ytInstance.playVideo();
       }
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
