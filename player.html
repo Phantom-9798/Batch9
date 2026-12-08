@@ -273,7 +273,7 @@
       justify-content: center;
       background: rgba(2, 6, 23, 0.26);
       cursor: pointer;
-      pointer-events: auto;
+      pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
       opacity: 1;
@@ -398,23 +398,13 @@
       height: 50%;
       z-index: 2147483647;
       background: transparent;
-      pointer-events: auto !important;
+      pointer-events: none !important;
       cursor: default;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       touch-action: none;
       transform: translate3d(0, 0, 0);
-    }
-    #phantomConsoleScreen:fullscreen .top-half-block-shield,
-    #phantomConsoleScreen:-webkit-full-screen .top-half-block-shield,
-    #phantomConsoleScreen:-ms-fullscreen .top-half-block-shield {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 50vh !important;
-      z-index: 2147483647 !important;
     }
 
     .fs-top-bar {
@@ -527,14 +517,14 @@
       height: 100%;
       z-index: 45;
       background: transparent;
-      pointer-events: auto;
+      pointer-events: none;
       cursor: default;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
     .video-screen-lock-shield.lock-enabled {
-      display: block;
+      display: none;
     }
 
     .gdrive-edge-tap-zone {
@@ -898,8 +888,8 @@
       position: absolute;
       top: 50%;
       transform: translateY(-50%) scale(0.7);
-      z-index: 95;
-      background: rgba(255, 215, 0, 0.92);
+      z-index: 99;
+      background: rgba(255, 215, 0, 0.94);
       color: #000;
       font-family: "Orbitron", sans-serif;
       font-size: 12px;
@@ -1805,15 +1795,14 @@
       var ov = document.getElementById("pwCenterPauseOverlay");
       if (btn && !btn.dataset.boundDirect) {
         btn.dataset.boundDirect = "1";
-        var fireToggle = function (e) {
+        btn.addEventListener("click", function (e) {
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
           toggleVideoPlay();
           if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
           syncCenterPauseOverlay();
-        };
-        btn.addEventListener("click", fireToggle, { passive: false });
+        }, { passive: false });
       }
       if (ov && !ov.dataset.boundOverlay) {
         ov.dataset.boundOverlay = "1";
@@ -2093,7 +2082,6 @@
       ytFullscreenUnlocked = true;
       syncYouTubeFullscreenGateUI();
       if (lockShield) {
-        // Keep lockShield off in youtube/archive modes so single-click & double-tap work cleanly on the video area
         lockShield.classList.remove("lock-enabled");
       }
       if (popoutLock) {
@@ -2140,16 +2128,96 @@
       refreshCurrentDownloadButtonState();
     }
 
+    // SMOOTH 10s SEEK HELPER (KEEPS PLAYBACK RUNNING IF IT WAS PLAYING)
+    function seekBy10SecondsSmooth(deltaSec) {
+      var step = Number(deltaSec) || 0;
+      if (!step) return;
+
+      if (isGDriveEmbed && PLAYER.gdriveId) {
+        gdriveVirtualSeekSec = Math.max(0, gdriveVirtualSeekSec + step);
+        const gdFrame = document.getElementById("gdriveIframe");
+        if (gdFrame && gdFrame.contentWindow) {
+          try {
+            gdFrame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "seekBy", args: [step] }), "*");
+          } catch (e) {}
+        }
+        try {
+          window.dispatchEvent(new CustomEvent("phantom:gdriveSeek10", {
+            detail: { delta: step, virtualSec: gdriveVirtualSeekSec, fileId: PLAYER.gdriveId }
+          }));
+        } catch (e) {}
+        triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+        return;
+      }
+
+      if (isDirectArchiveVideo) {
+        const vid = document.getElementById("archiveVideo");
+        if (vid) {
+          var wasPlaying = isPlaying || !vid.paused;
+          var dur = (typeof vid.duration === "number" && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : Infinity;
+          var nextTime = Math.max(0, Math.min(dur, (vid.currentTime || 0) + step));
+          vid.currentTime = nextTime;
+          if (wasPlaying && vid.paused) {
+            vid.play().catch(function () {});
+          }
+          if (dur > 0 && isFinite(dur)) {
+            var pctStr = (nextTime / dur) * 100 + "%";
+            var arcFill = document.getElementById("arcPwFill");
+            var fill = document.getElementById("trackFill");
+            var arcCur = document.getElementById("arcPwCurTime");
+            var curEl = document.getElementById("currentTimeLabel");
+            if (arcFill) arcFill.style.width = pctStr;
+            if (fill) fill.style.width = pctStr;
+            if (arcCur) arcCur.innerText = formatSeconds(nextTime);
+            if (curEl) curEl.innerText = formatSeconds(nextTime);
+          }
+        }
+        triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+        return;
+      }
+
+      if (isYouTubeSource && ytInstance && typeof ytInstance.getCurrentTime === "function") {
+        var wasPlayingYt = isPlaying || (typeof ytInstance.getPlayerState === "function" && ytInstance.getPlayerState() === YT.PlayerState.PLAYING);
+        var curYt = ytInstance.getCurrentTime() || 0;
+        var durYt = typeof ytInstance.getDuration === "function" ? (ytInstance.getDuration() || 0) : 0;
+        var targetYt = durYt > 0 ? Math.max(0, Math.min(durYt, curYt + step)) : Math.max(0, curYt + step);
+        ytInstance.seekTo(targetYt, true);
+        if (wasPlayingYt && typeof ytInstance.playVideo === "function") {
+          try {
+            applyHighestAvailableYouTubeQuality(ytInstance);
+            ytInstance.playVideo();
+          } catch (e) {}
+        }
+        if (durYt > 0) {
+          var pctYt = (targetYt / durYt) * 100 + "%";
+          var pwFill = document.getElementById("ytPwFill");
+          var fillYt = document.getElementById("trackFill");
+          var pwCur = document.getElementById("ytPwCurTime");
+          var curLabelYt = document.getElementById("currentTimeLabel");
+          if (pwFill) pwFill.style.width = pctYt;
+          if (fillYt) fillYt.style.width = pctYt;
+          if (pwCur) pwCur.innerText = formatSeconds(targetYt);
+          if (curLabelYt) curLabelYt.innerText = formatSeconds(targetYt);
+        }
+        triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+      }
+    }
+
+    function skipSeconds(s) {
+      seekBy10SecondsSmooth(s);
+    }
+
     function triggerSideSeek(side) {
       if (side === "left") {
-        skipSeconds(-10);
-        triggerBadge("skipLeftBadge");
+        seekBy10SecondsSmooth(-10);
       } else {
-        skipSeconds(10);
-        triggerBadge("skipRightBadge");
+        seekBy10SecondsSmooth(10);
       }
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     function bindGDriveEdgeDoubleTap(zoneEl, side) {
@@ -2211,7 +2279,6 @@
 
     function attachTopHalfShield(shieldEl) {
       if (!shieldEl) return;
-      // Only block contextmenu & drag/selection on top-half; allow single click & double tap to pass cleanly
       shieldEl.style.pointerEvents = "none";
       shieldEl.addEventListener("contextmenu", function (e) {
         e.preventDefault();
@@ -2228,7 +2295,7 @@
       });
     }
 
-    // SINGLE CLICK = PLAY / PAUSE | DOUBLE TAP = -10s (LEFT) / +10s (RIGHT)
+    // RELIABLE SINGLE CLICK (PLAY/PAUSE) + DOUBLE CLICK/TAP (-10s LEFT / +10s RIGHT)
     function bindPwGestureAndHud(containerId, gestureId) {
       var hudTimer = null;
       var wakeHud = function () {
@@ -2261,71 +2328,73 @@
       if (gestureEl && !gestureEl.dataset.gestureBound) {
         gestureEl.dataset.gestureBound = "1";
         var singleClickTimer = null;
-        var lastTapMs = 0;
+        var lastTapTime = 0;
         var lastTapX = 0;
-        var suppressNextMouseClick = false;
+        var skipMouseAfterTouchUntil = 0;
+        var ignoreClicksUntil = 0;
 
-        function getSeekSideFromClientX(clientX) {
-          var boundsEl = document.getElementById("videoViewportBox") || gestureEl;
-          var rect = boundsEl.getBoundingClientRect();
+        function getSide(clientX) {
+          var box = document.getElementById("videoViewportBox") || gestureEl;
+          var rect = box.getBoundingClientRect();
           var x = typeof clientX === "number" && !isNaN(clientX) ? clientX : (rect.left + rect.width / 2);
           return (x - rect.left) < (rect.width / 2) ? "left" : "right";
         }
 
-        function fireDoubleTapSeek(clientX) {
+        function doDoubleSeek(clientX) {
           if (singleClickTimer) {
             clearTimeout(singleClickTimer);
             singleClickTimer = null;
           }
-          lastTapMs = 0;
-          triggerSideSeek(getSeekSideFromClientX(clientX));
+          lastTapTime = 0;
+          ignoreClicksUntil = Date.now() + 260;
+          triggerSideSeek(getSide(clientX));
         }
 
-        function scheduleSingleClickToggle() {
+        function scheduleSingleToggle() {
           if (singleClickTimer) clearTimeout(singleClickTimer);
           singleClickTimer = setTimeout(function () {
             singleClickTimer = null;
+            if (Date.now() < ignoreClicksUntil) return;
             toggleVideoPlay();
             wakeHud();
             if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-          }, 210);
+          }, 220);
         }
 
         gestureEl.addEventListener("touchend", function (e) {
-          var touch = e.changedTouches && e.changedTouches[0];
-          if (!touch) return;
+          var t = e.changedTouches && e.changedTouches[0];
+          if (!t) return;
           e.preventDefault();
           e.stopPropagation();
-          suppressNextMouseClick = true;
-          setTimeout(function () { suppressNextMouseClick = false; }, 450);
+          skipMouseAfterTouchUntil = Date.now() + 500;
 
           var now = Date.now();
-          var cx = touch.clientX;
-          if (now - lastTapMs > 25 && now - lastTapMs < 350 && Math.abs(cx - lastTapX) < 130) {
-            fireDoubleTapSeek(cx);
+          var cx = t.clientX;
+          if (now - lastTapTime > 20 && now - lastTapTime < 360 && Math.abs(cx - lastTapX) < 140) {
+            doDoubleSeek(cx);
           } else {
-            lastTapMs = now;
+            lastTapTime = now;
             lastTapX = cx;
-            scheduleSingleClickToggle();
+            scheduleSingleToggle();
           }
         }, { passive: false });
 
         gestureEl.addEventListener("dblclick", function (e) {
-          if (suppressNextMouseClick) return;
+          if (Date.now() < skipMouseAfterTouchUntil) return;
           e.preventDefault();
           e.stopPropagation();
-          fireDoubleTapSeek(e.clientX);
+          doDoubleSeek(e.clientX);
         });
 
         gestureEl.addEventListener("click", function (e) {
-          if (suppressNextMouseClick) return;
+          if (Date.now() < skipMouseAfterTouchUntil || Date.now() < ignoreClicksUntil) return;
           if (e.detail && e.detail >= 2) {
-            fireDoubleTapSeek(e.clientX);
+            doDoubleSeek(e.clientX);
             return;
           }
           e.preventDefault();
           e.stopPropagation();
-          scheduleSingleClickToggle();
+          scheduleSingleToggle();
         });
       }
     }
@@ -2439,7 +2508,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE TAP ±10s)
+      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
       else if (!ytId && isArchiveSource(finalVideo)) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2477,8 +2546,8 @@
               <div class="yt-pw-controls-row">
                 <div class="yt-pw-left">
                   <button type="button" class="yt-pw-btn" id="arcPwPlayBtn" onclick="toggleVideoPlay()" title="Play / Pause">▶</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" title="Rewind 10s">↺ 10s</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" title="Forward 10s">10s ↻</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10)" title="Rewind 10s">↺ 10s</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10)" title="Forward 10s">10s ↻</button>
                   <button type="button" class="yt-pw-btn" id="arcPwMuteBtn" onclick="toggleArchiveMute()" title="Mute / Unmute">🔊</button>
                   <input type="range" class="yt-pw-vol" id="arcPwVolSlider" min="0" max="100" value="100" oninput="setArchiveVolume(this.value)" title="Volume" />
                 </div>
@@ -2559,7 +2628,7 @@
         }
         startTimerSync();
       }
-      // 3. YOUTUBE FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE TAP ±10s)
+      // 3. YOUTUBE FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2592,8 +2661,8 @@
               <div class="yt-pw-controls-row">
                 <div class="yt-pw-left">
                   <button type="button" class="yt-pw-btn" id="ytPwPlayBtn" onclick="toggleVideoPlay()" title="Play / Pause">▶</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10); triggerBadge('skipLeftBadge')" title="Rewind 10s">↺ 10s</button>
-                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10); triggerBadge('skipRightBadge')" title="Forward 10s">10s ↻</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(-10)" title="Rewind 10s">↺ 10s</button>
+                  <button type="button" class="yt-pw-btn" onclick="skipSeconds(10)" title="Forward 10s">10s ↻</button>
                   <button type="button" class="yt-pw-btn" id="ytPwMuteBtn" onclick="toggleYtPwMute()" title="Mute / Unmute">🔊</button>
                   <input type="range" class="yt-pw-vol" id="ytPwVolSlider" min="0" max="100" value="100" oninput="setYtPwVolume(this.value)" title="Volume" />
                 </div>
@@ -2730,10 +2799,10 @@
         var key = (e.key || "").toLowerCase();
         if (e.key === "ArrowLeft" || key === "j") {
           e.preventDefault();
-          triggerSideSeek("left");
+          seekBy10SecondsSmooth(-10);
         } else if (e.key === "ArrowRight" || key === "l") {
           e.preventDefault();
-          triggerSideSeek("right");
+          seekBy10SecondsSmooth(10);
         } else if ((e.key === " " || key === "k") && (isYouTubeSource || isDirectArchiveVideo)) {
           e.preventDefault();
           toggleVideoPlay();
@@ -2892,39 +2961,6 @@
 
     document.addEventListener("fullscreenchange", handleUnifiedFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleUnifiedFullscreenChange);
-
-    function skipSeconds(s) {
-      if (isGDriveEmbed && PLAYER.gdriveId) {
-        gdriveVirtualSeekSec = Math.max(0, gdriveVirtualSeekSec + s);
-        const gdFrame = document.getElementById("gdriveIframe");
-        if (gdFrame) {
-          try {
-            if (gdFrame.contentWindow) {
-              gdFrame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "seekBy", args: [s] }), "*");
-            }
-          } catch (e) {}
-        }
-        try {
-          window.dispatchEvent(new CustomEvent("phantom:gdriveSeek10", {
-            detail: { delta: s, virtualSec: gdriveVirtualSeekSec, fileId: PLAYER.gdriveId }
-          }));
-        } catch (e) {}
-        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-        return;
-      }
-      if (isDirectArchiveVideo) {
-        const vid = document.getElementById("archiveVideo");
-        if (vid) {
-          vid.currentTime = Math.max(0, (vid.currentTime || 0) + s);
-        }
-        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-        return;
-      }
-      if (!isYouTubeSource || !ytInstance || !ytInstance.getCurrentTime) return;
-      const target = Math.max(0, ytInstance.getCurrentTime() + s);
-      ytInstance.seekTo(target, true);
-      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-    }
 
     function triggerBadge(id) {
       if (!isYouTubeSource && !isDirectArchiveVideo && !isGDriveEmbed) return;
