@@ -511,6 +511,7 @@
     .security-overlay.hidden { display: none !important; opacity: 0; pointer-events: none; }
     .brand-title { color: #ff2222; font-family: "Black Ops One", cursive; font-size: 22px; text-shadow: 0 0 15px rgba(255,0,0,0.85); margin-bottom: 2px; }
     .lecture-subtitle { color: #ffbb00; font-family: "Orbitron", sans-serif; font-size: 12px; font-weight: 900; margin-bottom: 2px; }
+    .trusted-text { color: #a3a3a3; font-size: 9px; font-family: monospace; }
     .big-play-btn { width: 56px; height: 56px; background-color: #ff0000; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(255,0,0,0.95); }
     .big-play-btn::after { content: ''; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 14px solid #ffffff; margin-left: 2px; }
 
@@ -897,7 +898,7 @@
       position: absolute;
       top: 50%;
       transform: translateY(-50%) scale(0.7);
-      z-index: 90;
+      z-index: 95;
       background: rgba(255, 215, 0, 0.92);
       color: #000;
       font-family: "Orbitron", sans-serif;
@@ -1308,7 +1309,7 @@
             <div class="security-overlay hidden" id="securityOverlay" onclick="activateStream()">
               <div class="brand-title">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
               <div class="lecture-subtitle">⚡ PREMIUM LECTURE ⚡</div>
-              <div class="trusted-text" style="color: #a3a3a3; font-size: 9px; font-family: monospace;">SECURE • VERIFIED • TRUSTED • PROTECTED • RESTRICTED</div>
+              <div class="trusted-text">SECURE • VERIFIED • TRUSTED • PROTECTED • RESTRICTED</div>
               <div class="big-play-btn mt-2"></div>
             </div>
 
@@ -1812,7 +1813,6 @@
           if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
           syncCenterPauseOverlay();
         };
-        // Use click only: pointerdown + click fires twice on touch devices.
         btn.addEventListener("click", fireToggle, { passive: false });
       }
       if (ov && !ov.dataset.boundOverlay) {
@@ -1821,6 +1821,7 @@
           if (e.target === btn || (btn && btn.contains(e.target))) return;
           e.preventDefault();
           e.stopPropagation();
+          toggleVideoPlay();
           if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
         });
       }
@@ -2092,7 +2093,8 @@
       ytFullscreenUnlocked = true;
       syncYouTubeFullscreenGateUI();
       if (lockShield) {
-        lockShield.classList.toggle("lock-enabled", mode === "youtube");
+        // Keep lockShield off in youtube/archive modes so single-click & double-tap work cleanly on the video area
+        lockShield.classList.remove("lock-enabled");
       }
       if (popoutLock) {
         popoutLock.classList.toggle("active", mode === "gdrive");
@@ -2209,13 +2211,11 @@
 
     function attachTopHalfShield(shieldEl) {
       if (!shieldEl) return;
-      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchmove", "touchend", "contextmenu"].forEach(function (ev) {
-        shieldEl.addEventListener(ev, function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-          return false;
-        }, { passive: false, capture: true });
+      // Only block contextmenu & drag/selection on top-half; allow single click & double tap to pass cleanly
+      shieldEl.style.pointerEvents = "none";
+      shieldEl.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+        return false;
       });
     }
 
@@ -2228,7 +2228,7 @@
       });
     }
 
-    // SHOW & HIDE CENTER BUTTON TOGETHER WITH PW CUSTOM BOTTOM BAR
+    // SINGLE CLICK = PLAY / PAUSE | DOUBLE TAP = -10s (LEFT) / +10s (RIGHT)
     function bindPwGestureAndHud(containerId, gestureId) {
       var hudTimer = null;
       var wakeHud = function () {
@@ -2236,7 +2236,6 @@
         var viewport = document.getElementById("videoViewportBox");
         if (!box) return;
 
-        // PW controls and the center play/pause overlay share one HUD state.
         box.classList.remove("yt-pw-hud-idle");
         if (viewport) viewport.classList.remove("yt-pw-hud-idle");
 
@@ -2253,74 +2252,80 @@
 
       var boxEl = document.getElementById(containerId);
       if (boxEl) {
-        ["pointerdown", "pointermove", "click", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
+        ["pointerdown", "pointermove", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
           boxEl.addEventListener(ev, wakeHud, { passive: true });
         });
       }
 
       var gestureEl = document.getElementById(gestureId);
-      if (gestureEl) {
-        var singleTapTimer = null;
+      if (gestureEl && !gestureEl.dataset.gestureBound) {
+        gestureEl.dataset.gestureBound = "1";
+        var singleClickTimer = null;
         var lastTapMs = 0;
-        var lastTapClientX = 0;
-        var ignoreMouseUntil = 0;
+        var lastTapX = 0;
+        var suppressNextMouseClick = false;
 
-        function handleSurfaceTap(clientX) {
-          var box = document.getElementById(containerId);
-          var isHudCurrentlyVisible = box ? !box.classList.contains("yt-pw-hud-idle") : true;
-          wakeHud();
-          if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-          var now = Date.now();
-          var rect = gestureEl.getBoundingClientRect();
-          var isLeft = clientX - rect.left < rect.width / 2;
-          if (now - lastTapMs > 30 && now - lastTapMs < 360 && Math.abs(clientX - lastTapClientX) < 120) {
-            if (singleTapTimer) {
-              clearTimeout(singleTapTimer);
-              singleTapTimer = null;
-            }
-            lastTapMs = 0;
-            triggerSideSeek(isLeft ? "left" : "right");
-          } else {
-            lastTapMs = now;
-            lastTapClientX = clientX;
-            if (singleTapTimer) clearTimeout(singleTapTimer);
-            singleTapTimer = setTimeout(function () {
-              singleTapTimer = null;
-              if (!isPlaying || isHudCurrentlyVisible) {
-                toggleVideoPlay();
-              }
-              wakeHud();
-            }, 220);
-          }
+        function getSeekSideFromClientX(clientX) {
+          var boundsEl = document.getElementById("videoViewportBox") || gestureEl;
+          var rect = boundsEl.getBoundingClientRect();
+          var x = typeof clientX === "number" && !isNaN(clientX) ? clientX : (rect.left + rect.width / 2);
+          return (x - rect.left) < (rect.width / 2) ? "left" : "right";
         }
 
-        gestureEl.addEventListener("dblclick", function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (singleTapTimer) {
-            clearTimeout(singleTapTimer);
-            singleTapTimer = null;
+        function fireDoubleTapSeek(clientX) {
+          if (singleClickTimer) {
+            clearTimeout(singleClickTimer);
+            singleClickTimer = null;
           }
           lastTapMs = 0;
-          var rect = gestureEl.getBoundingClientRect();
-          var isLeft = e.clientX - rect.left < rect.width / 2;
-          triggerSideSeek(isLeft ? "left" : "right");
-        });
+          triggerSideSeek(getSeekSideFromClientX(clientX));
+        }
+
+        function scheduleSingleClickToggle() {
+          if (singleClickTimer) clearTimeout(singleClickTimer);
+          singleClickTimer = setTimeout(function () {
+            singleClickTimer = null;
+            toggleVideoPlay();
+            wakeHud();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+          }, 210);
+        }
 
         gestureEl.addEventListener("touchend", function (e) {
-          var t = e.changedTouches && e.changedTouches[0];
-          if (!t) return;
+          var touch = e.changedTouches && e.changedTouches[0];
+          if (!touch) return;
           e.preventDefault();
           e.stopPropagation();
-          ignoreMouseUntil = Date.now() + 500;
-          handleSurfaceTap(t.clientX);
+          suppressNextMouseClick = true;
+          setTimeout(function () { suppressNextMouseClick = false; }, 450);
+
+          var now = Date.now();
+          var cx = touch.clientX;
+          if (now - lastTapMs > 25 && now - lastTapMs < 350 && Math.abs(cx - lastTapX) < 130) {
+            fireDoubleTapSeek(cx);
+          } else {
+            lastTapMs = now;
+            lastTapX = cx;
+            scheduleSingleClickToggle();
+          }
         }, { passive: false });
 
-        gestureEl.addEventListener("click", function (e) {
-          if (Date.now() < ignoreMouseUntil) return;
+        gestureEl.addEventListener("dblclick", function (e) {
+          if (suppressNextMouseClick) return;
           e.preventDefault();
           e.stopPropagation();
-          handleSurfaceTap(e.clientX);
+          fireDoubleTapSeek(e.clientX);
+        });
+
+        gestureEl.addEventListener("click", function (e) {
+          if (suppressNextMouseClick) return;
+          if (e.detail && e.detail >= 2) {
+            fireDoubleTapSeek(e.clientX);
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          scheduleSingleClickToggle();
         });
       }
     }
@@ -2434,7 +2439,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (NO BUFFERING SYSTEM, PW CONTROLS + CENTER PAUSE SYNC + 10s SEEK)
+      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE TAP ±10s)
       else if (!ytId && isArchiveSource(finalVideo)) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2457,7 +2462,7 @@
               playsinline
               oncontextmenu="return false;">
             </video>
-            <div id="arcPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
+            <div id="arcPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:75;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
             <div class="yt-pw-bottom-bar" id="arcPwBottomBar">
@@ -2554,7 +2559,7 @@
         }
         startTimerSync();
       }
-      // 3. YOUTUBE FRAME (UNTOUCHED CROP + PW TOP/BOTTOM STYLE + CENTER PAUSE SYNC + 10s SEEK)
+      // 3. YOUTUBE FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE TAP ±10s)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2567,7 +2572,7 @@
         playerRoot.innerHTML = `
           <div class="yt-custom-container" id="ytPwContainer">
             <div id="ytPlayerFrame"></div>
-            <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:65;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
+            <div id="ytPwGestureSurface" style="position:absolute;inset:0;width:100%;height:100%;z-index:75;background:transparent;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;"></div>
             <div class="yt-pw-top-bar" id="ytPwTopBar">
               <button type="button" class="yt-pw-btn" onclick="returnToLecturesPage()" title="Back">
                 &larr; <span id="ytPwTopTitle" style="max-width:76vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${decodedTitle}</span>
@@ -2706,28 +2711,13 @@
       attachTopHalfShield(document.getElementById("topHalfBlockShield"));
       bindSeekTrackInteraction(document.getElementById("seekTrackBar"));
 
-      const lockShield = document.getElementById("videoScreenLockShield");
-      if (lockShield) {
-        ["click", "dblclick", "mousedown", "mouseup", "touchstart", "touchend"].forEach(function (ev) {
-          lockShield.addEventListener(ev, function (e) {
-            if (!lockShield.classList.contains("lock-enabled")) return;
-            if (isYouTubeSource || isDirectArchiveVideo) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (isAnyFullscreen()) {
-              wakeFullscreenControlsFor5s();
-            }
-          }, { passive: false });
-        });
-      }
-
       const screenEl = document.getElementById("phantomConsoleScreen");
       if (screenEl) {
-        ["pointerdown", "mousedown", "click", "mousemove", "touchstart", "keydown"].forEach(function (evtName) {
+        ["pointerdown", "mousedown", "mousemove", "touchstart", "keydown"].forEach(function (evtName) {
           screenEl.addEventListener(evtName, function () {
             if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
             wakeFullscreenControlsFor5s();
-          });
+          }, { passive: true });
         });
       }
 
