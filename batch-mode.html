@@ -14,7 +14,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -50,12 +50,12 @@
       localStorage.setItem("phantom_active_squadron", targetBatch);
     } catch (e) {}
 
-    // --- SESSION STORAGE CACHE HELPERS ---
-    const PHANTOM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour per tab session
+    // --- CACHE HELPERS ---
+    const PHANTOM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
     function readSessionCache(key, allowExpired = false) {
       try {
-        const raw = sessionStorage.getItem(key);
+        const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object" || !("ts" in parsed)) return null;
@@ -69,15 +69,36 @@
 
     function writeSessionCache(key, data) {
       try {
-        sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+        const serialized = JSON.stringify({ ts: Date.now(), data });
+        sessionStorage.setItem(key, serialized);
+        localStorage.setItem(key, serialized);
       } catch (e) {}
     }
+
+    function clearSessionCache(key) {
+      try {
+        sessionStorage.removeItem(key);
+        localStorage.removeItem(key);
+      } catch (e) {}
+    }
+
+    function cleanupCadetWatch() {
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+        unsubscribeSnapshot = null;
+      }
+    }
+
+    window.addEventListener("pagehide", cleanupCadetWatch);
+    window.addEventListener("beforeunload", cleanupCadetWatch);
 
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      cleanupCadetWatch();
       try {
+        const uid = localStorage.getItem("phantom_uid");
+        if (uid) clearSessionCache("phantom_cadet_cache_" + uid);
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
         sessionStorage.clear();
@@ -102,7 +123,7 @@
 
       // Status verification
       if (data.status !== "active") {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        cleanupCadetWatch();
         alert("Notice: Cadet account is currently not active.");
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
@@ -116,7 +137,7 @@
         : [];
       const isCombo = allowedBatches.includes('combo');
       if (!isCombo && !allowedBatches.includes(targetBatch)) {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        cleanupCadetWatch();
         alert("ACCESS RESTRICTED: You are not enrolled in this squadron.");
         window.location.href = "classroom.html";
         return false;
@@ -132,7 +153,7 @@
       return true;
     }
 
-    // --- CUSTOM EMAIL OTP SESSION VALIDATION (WITH SESSION STORAGE CACHE) ---
+    // --- CUSTOM EMAIL OTP SESSION VALIDATION (WITH CACHE + SINGLE getDoc) ---
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
     let modeRenderedOnce = false;
@@ -145,32 +166,33 @@
 
       if (cachedCadet && applyCadetModeAccess(cachedCadet, localToken)) {
         modeRenderedOnce = true;
-      }
-
-      unsubscribeSnapshot = onSnapshot(doc(db, "cadets", localUid), (docSnap) => {
-        if (!docSnap.exists()) {
-          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
-            try { sessionStorage.removeItem(cadetCacheKey); } catch (e) {}
-            window.location.href = "intro.html";
+      } else {
+        getDoc(doc(db, "cadets", localUid)).then((docSnap) => {
+          if (isTakeoverLogoutTriggered) return;
+          if (!docSnap.exists()) {
+            if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+              clearSessionCache(cadetCacheKey);
+              window.location.href = "intro.html";
+            }
+            return;
           }
-          return;
-        }
 
-        const data = docSnap.data();
-        writeSessionCache(cadetCacheKey, data);
+          const data = docSnap.data();
+          writeSessionCache(cadetCacheKey, data);
 
-        if (!applyCadetModeAccess(data, localToken)) {
-          return;
-        }
+          if (!applyCadetModeAccess(data, localToken)) {
+            return;
+          }
 
-        modeRenderedOnce = true;
-      }, (err) => {
-        console.warn("Cadet snapshot fallback:", err);
-        const staleCadet = readSessionCache(cadetCacheKey, true);
-        if (staleCadet && !modeRenderedOnce) {
-          applyCadetModeAccess(staleCadet, localToken);
-        }
-      });
+          modeRenderedOnce = true;
+        }).catch((err) => {
+          console.warn("Cadet doc fallback:", err);
+          const staleCadet = readSessionCache(cadetCacheKey, true);
+          if (staleCadet && !modeRenderedOnce) {
+            applyCadetModeAccess(staleCadet, localToken);
+          }
+        });
+      }
     }
 
     window.selectMode = function(mode) {
@@ -178,7 +200,11 @@
     };
 
     window.terminateCadetSession = function() {
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      cleanupCadetWatch();
+      try {
+        const uid = localStorage.getItem("phantom_uid");
+        if (uid) clearSessionCache("phantom_cadet_cache_" + uid);
+      } catch (e) {}
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       sessionStorage.clear();
@@ -350,8 +376,7 @@
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
 
-  <!-- Background Canvas for Falling Stars & Small Bubbles -->
-<!-- TOP HEADER (Full Width Fit) -->
+  <!-- TOP HEADER (Full Width Fit) -->
   <header class="w-full pt-5 pb-3 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-50">
     <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -657,8 +682,6 @@
       renderMyDownloadsTab();
     });
   </script>
-
-  <!-- Replaced legacy canvas particle loop with the shared lightweight CSS tactical background. -->
 
   <script>
     (function() {
