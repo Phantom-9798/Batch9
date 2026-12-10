@@ -15,7 +15,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, doc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     // Team Phantom Official Firebase Configuration
     const firebaseConfig = {
@@ -498,11 +498,45 @@
       }
     };
 
-    let unsubscribeSnapshot = null;
+    const CADET_ACCESS_CACHE_TTL_MS = 30 * 60 * 1000;
+
     let currentBatchParam = "cds-kilo";
     let currentModeParam = "live";
     let isTakeoverLogoutTriggered = false;
     let curriculumRenderedOnce = false;
+
+    function getCadetAccessCacheKey(uid) {
+      return "tp_cadet_access_" + String(uid || "guest").trim();
+    }
+
+    function readCachedCadetAccess(uid) {
+      try {
+        const raw = localStorage.getItem(getCadetAccessCacheKey(uid));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.savedAt !== "number" || !parsed.data) return null;
+        if ((Date.now() - parsed.savedAt) > CADET_ACCESS_CACHE_TTL_MS) {
+          localStorage.removeItem(getCadetAccessCacheKey(uid));
+          return null;
+        }
+        return parsed.data;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeCachedCadetAccess(uid, data) {
+      try {
+        localStorage.setItem(getCadetAccessCacheKey(uid), JSON.stringify({
+          savedAt: Date.now(),
+          data: {
+            status: data.status || "",
+            activeSession: data.activeSession || "",
+            allowedBatches: Array.isArray(data.allowedBatches) ? data.allowedBatches : []
+          }
+        }));
+      } catch (e) {}
+    }
 
     function syncBackToModesBtn(batchParam) {
       const backBtn = document.getElementById('backToModesBtn');
@@ -524,8 +558,9 @@
     function triggerOtherDeviceLogout() {
       if (isTakeoverLogoutTriggered) return;
       isTakeoverLogoutTriggered = true;
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
       try {
+        const uid = localStorage.getItem("phantom_uid");
+        if (uid) localStorage.removeItem(getCadetAccessCacheKey(uid));
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
         localStorage.removeItem("phantom_user_email");
@@ -549,7 +584,6 @@
       }
 
       if (data.status !== "active") {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
         alert("Notice: Cadet account is currently not active or pending verification.");
         localStorage.removeItem("phantom_session_token");
         localStorage.removeItem("phantom_uid");
@@ -564,7 +598,6 @@
         : [];
       const isCombo = normalizedAllowed.includes('combo');
       if (!isCombo && !normalizedAllowed.includes(batchToCheck)) {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
         alert("ACCESS DENIED: You are not authorized for this specific squadron.");
         window.location.href = "classroom.html";
         return false;
@@ -636,61 +669,50 @@
       });
     }
 
-    function startSubjectListener(targetUid) {
+    function startSubjectAccessCheck(targetUid) {
       if (!targetUid) {
         window.location.href = "intro.html";
         return;
       }
-      if (unsubscribeSnapshot) {
-        try { unsubscribeSnapshot(); } catch (e) {}
+
+      const tok = localStorage.getItem("phantom_session_token") || "";
+      const cachedData = readCachedCadetAccess(targetUid);
+      if (cachedData && evaluateCadetAccess(cachedData, tok)) {
+        if (!curriculumRenderedOnce) {
+          curriculumRenderedOnce = true;
+          renderBatchCurriculum(cachedData.allowedBatches || []);
+        }
+        return;
       }
 
+      if (curriculumRenderedOnce) return;
+
       const cadetRef = doc(db, "cadets", targetUid);
-
       getDoc(cadetRef).then((snap) => {
-        if (!isTakeoverLogoutTriggered && snap.exists()) {
-          const data = snap.data() || {};
-          const tok = localStorage.getItem("phantom_session_token") || "";
-          if (evaluateCadetAccess(data, tok) && !curriculumRenderedOnce) {
-            curriculumRenderedOnce = true;
-            renderBatchCurriculum(data.allowedBatches || []);
-          }
-        }
-      }).catch(() => {});
-
-      unsubscribeSnapshot = onSnapshot(cadetRef, (docSnap) => {
-        if (isTakeoverLogoutTriggered) return;
-        if (!docSnap.exists()) {
+        if (isTakeoverLogoutTriggered || !snap.exists()) {
           if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
             window.location.href = "intro.html";
           }
           return;
         }
-
-        const data = docSnap.data() || {};
-        const tok = localStorage.getItem("phantom_session_token") || "";
-        if (!evaluateCadetAccess(data, tok)) {
-          return;
-        }
-
-        if (!curriculumRenderedOnce) {
+        const data = snap.data() || {};
+        writeCachedCadetAccess(targetUid, data);
+        if (evaluateCadetAccess(data, tok) && !curriculumRenderedOnce) {
           curriculumRenderedOnce = true;
           renderBatchCurriculum(data.allowedBatches || []);
         }
-      }, (err) => {
-        console.warn("Cadet snapshot error:", err);
-      });
+      }).catch(() => {});
     }
 
     onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser && firebaseUser.uid) {
         try { localStorage.setItem("phantom_uid", firebaseUser.uid); } catch (e) {}
-        startSubjectListener(firebaseUser.uid);
+        startSubjectAccessCheck(firebaseUser.uid);
       } else {
         const fallbackUid = localStorage.getItem("phantom_uid");
         const fallbackToken = localStorage.getItem("phantom_session_token");
         if (fallbackUid && fallbackToken) {
-          startSubjectListener(fallbackUid);
+          startSubjectAccessCheck(fallbackUid);
         } else {
           window.location.href = "intro.html";
         }
@@ -702,11 +724,14 @@
     }
 
     window.terminateCadetSession = function() {
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
-      localStorage.removeItem("phantom_session_token");
-      localStorage.removeItem("phantom_uid");
-      localStorage.removeItem("phantom_user_email");
-      sessionStorage.clear();
+      try {
+        const uid = localStorage.getItem("phantom_uid");
+        if (uid) localStorage.removeItem(getCadetAccessCacheKey(uid));
+        localStorage.removeItem("phantom_session_token");
+        localStorage.removeItem("phantom_uid");
+        localStorage.removeItem("phantom_user_email");
+        sessionStorage.clear();
+      } catch (e) {}
       window.phantomNavigate("intro.html");
     };
   </script>
