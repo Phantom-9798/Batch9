@@ -171,11 +171,16 @@
       return String(sq || "capf").toLowerCase().trim();
     }
 
+    // STUDENT-ONLY LOCAL COMPLETION SYSTEM (NO FIREBASE)
     const PLAYER_COMPLETED_MAP_KEY = "phantom_completed_lectures";
     const PLAYER_COMPLETED_KEYS_KEY = "phantom_completed_lecture_keys";
 
     function stripBatchSuffix(rawTitle) {
       return String(rawTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    }
+
+    function normalizeTitleKey(rawTitle) {
+      return stripBatchSuffix(rawTitle).toLowerCase().replace(/\s+/g, " ").trim();
     }
 
     function getCompletedLectureStorageKey() {
@@ -215,16 +220,33 @@
       }
     }
 
+    function computePlayerCompatibleId(batch, title, lectureId) {
+      const sq = normalizeSquadronKey(batch);
+      try {
+        return btoa(unescape(encodeURIComponent(sq + "_" + (title || "") + "_" + (lectureId || "yt")))).slice(0, 24);
+      } catch (e) {
+        return "";
+      }
+    }
+
     function getCandidateCompletionKeysForLecture(lec) {
       const sq = normalizeSquadronKey(currentBatch);
       const subj = String(currentSubject || "").trim().toLowerCase();
       const rawTitle = String((lec && lec.title) || "").trim();
       const cleanTitle = stripBatchSuffix(rawTitle);
+      const normClean = normalizeTitleKey(rawTitle);
       const rawUrl = String((lec && (lec.lectureId || lec.videoId)) || "").trim();
-      const rowKey = lec && lec.rowKey ? lec.rowKey : computeLectureRowId(sq, rawTitle || "TACTICAL SESSION", rawUrl, lec && lec.lectureId);
-      const keys = [rowKey];
-      if (lec && lec.lectureId) keys.push(String(lec.lectureId));
-      [rawTitle.toLowerCase(), cleanTitle.toLowerCase()].forEach((t) => {
+      const decodedUrl = decodeCharChainUrl(String((lec && lec.videoId) || "").trim());
+      const rowKey = (lec && lec.rowKey) || computeLectureRowId(sq, rawTitle || "TACTICAL SESSION", rawUrl, lec && lec.lectureId);
+      const playerCompatId = computePlayerCompatibleId(sq, rawTitle, (lec && lec.lectureId) || rowKey);
+      const playerCompatRowId = computePlayerCompatibleId(sq, rawTitle, rowKey);
+
+      const keys = [rowKey, playerCompatId, playerCompatRowId];
+      if (lec && lec.lectureId) {
+        keys.push(String(lec.lectureId));
+        keys.push(sq + "::" + String(lec.lectureId));
+      }
+      [rawTitle.toLowerCase(), cleanTitle.toLowerCase(), normClean].forEach((t) => {
         if (!t) return;
         keys.push(t);
         keys.push(sq + "::" + t);
@@ -235,6 +257,10 @@
         if (rawUrl) {
           keys.push(sq + "::" + t + "::" + rawUrl);
           keys.push(t + "::" + rawUrl);
+        }
+        if (decodedUrl) {
+          keys.push(sq + "::" + t + "::" + decodedUrl);
+          keys.push(t + "::" + decodedUrl);
         }
       });
       return Array.from(new Set(keys.filter(Boolean)));
@@ -253,8 +279,22 @@
 
       for (let i = 0; i < candidateKeys.length; i++) {
         const k = candidateKeys[i];
+        if (localList.includes(k)) return true;
         if (map[k] && map[k].completed) return true;
         if (playerKeyList.includes(k)) return true;
+      }
+
+      if (lecObj && lecObj.title) {
+        const targetNorm = normalizeTitleKey(lecObj.title);
+        if (targetNorm) {
+          const mapKeys = Object.keys(map);
+          for (let j = 0; j < mapKeys.length; j++) {
+            const rec = map[mapKeys[j]];
+            if (!rec || !rec.completed) continue;
+            const recNorm = normalizeTitleKey(rec.cleanTitle || rec.title || "");
+            if (recNorm && recNorm === targetNorm) return true;
+          }
+        }
       }
       return false;
     }
@@ -280,11 +320,9 @@
       latestRenderedLectures.forEach((lec) => {
         const rawSource = String((lec && (lec.lectureId || lec.videoId)) || "").trim();
         const rowKey = (lec && lec.rowKey) || computeLectureRowId(currentBatch, (lec && lec.title) || "TACTICAL SESSION", rawSource, lec && lec.lectureId);
-        const candidates = getCandidateCompletionKeysForLecture(lec);
-        const matchedFromPlayer = candidates.some((k) => (map[k] && map[k].completed) || playerKeyList.includes(k));
-        const isDone = localList.includes(rowKey) || matchedFromPlayer;
+        const isDone = isLectureCompleted(rowKey, lec);
 
-        if (matchedFromPlayer && !nextLocalSet.has(rowKey)) {
+        if (isDone && !nextLocalSet.has(rowKey)) {
           nextLocalSet.add(rowKey);
           updatedLocalList = true;
         }
@@ -303,10 +341,11 @@
       const titleStr = String((lec && lec.title) || "");
       const payload = {
         id: lecKey,
+        lectureId: (lec && lec.lectureId) || lecKey,
         title: titleStr,
         cleanTitle: stripBatchSuffix(titleStr),
         subject: String(currentSubject || "").trim(),
-        source: String((lec && (lec.lectureId || lec.videoId)) || "").trim(),
+        source: decodeCharChainUrl(String((lec && (lec.videoId || lec.lectureId)) || "").trim()),
         squadron: normalizeSquadronKey(currentBatch),
         completed: !!completed,
         keys: Array.from(new Set(keys)),
@@ -396,8 +435,9 @@
       const isDone = !!detail.completed;
       const incomingKeys = Array.isArray(detail.keys) ? detail.keys.map(String) : [];
       if (detail.id) incomingKeys.push(String(detail.id));
+      if (detail.lectureId) incomingKeys.push(String(detail.lectureId));
 
-      const detailTitleLower = String(detail.cleanTitle || detail.title || "").trim().toLowerCase();
+      const detailTitleNorm = normalizeTitleKey(detail.cleanTitle || detail.title || "");
       const localList = readCompletedLectureKeys();
       const nextLocalSet = new Set(localList);
 
@@ -405,10 +445,7 @@
         const rawSource = String((lec && (lec.lectureId || lec.videoId)) || "").trim();
         const rowKey = (lec && lec.rowKey) || computeLectureRowId(currentBatch, (lec && lec.title) || "TACTICAL SESSION", rawSource, lec && lec.lectureId);
         const candidates = getCandidateCompletionKeysForLecture(lec);
-        const titleMatches = detailTitleLower && (
-          String((lec && lec.title) || "").trim().toLowerCase() === detailTitleLower ||
-          stripBatchSuffix((lec && lec.title) || "").toLowerCase() === detailTitleLower
-        );
+        const titleMatches = detailTitleNorm && normalizeTitleKey((lec && lec.title) || "") === detailTitleNorm;
         const keyMatches = incomingKeys.some((k) => k === rowKey || candidates.includes(k));
 
         if (keyMatches || titleMatches) {
@@ -463,6 +500,10 @@
     });
 
     window.addEventListener("focus", () => {
+      syncAllRenderedCompletionButtons();
+    });
+
+    window.addEventListener("pageshow", () => {
       syncAllRenderedCompletionButtons();
     });
 
@@ -584,6 +625,7 @@
         .map((item) => `${item.rowKey}|${item.order}|${item.title}|${item.videoId.slice(0, 48)}`)
         .join("||");
       if (sig === lastCurriculumSignature && latestRenderedLectures.length > 0) {
+        syncAllRenderedCompletionButtons();
         return;
       }
       lastCurriculumSignature = sig;
@@ -754,6 +796,7 @@
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
       const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
       const streamUrl = normalizeJsonToStreamingUrl(rawSource);
+      const resolvedLectureId = String((lecObj && lecObj.lectureId) || lecKey || "");
 
       if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
         const navigated = await window.navigateToDownloadedPlayer(lecKey, cleanTitle, activeSq);
@@ -774,7 +817,14 @@
         sessionStorage.setItem("phantom_return_url", window.location.href);
       } catch (e) {}
 
-      window.phantomNavigate("player.html?batch=" + encodeURIComponent(activeSq));
+      const params = new URLSearchParams();
+      params.set("batch", activeSq);
+      if (currentSubject) params.set("subject", currentSubject);
+      if (resolvedLectureId) params.set("lecture_id", resolvedLectureId);
+      if (lecKey) params.set("row_key", String(lecKey));
+      if (cleanTitle) params.set("title", cleanTitle);
+
+      window.phantomNavigate("player.html?" + params.toString());
     };
 
     window.openClassNotes = function (url) {
@@ -1505,6 +1555,8 @@
       window.phantomNavigate(
         "downloadedplayer.html?id=" +
           encodeURIComponent(String(record.id)) +
+          "&row_key=" +
+          encodeURIComponent(String(lecKey || "")) +
           "&squadron=" +
           encodeURIComponent(activeSq) +
           "&title=" +
