@@ -801,7 +801,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, doc, onSnapshot, getDoc, collection, query, where, getDocs, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, doc, onSnapshot, collection, query, where, getDocs, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -815,6 +815,37 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+
+    const FREE_LECTURES_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+    const TESTS_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+    function readLocalCache(key, ttlMs) {
+      try {
+        const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.savedAt !== "number" || !Array.isArray(parsed.items)) return null;
+        if ((Date.now() - parsed.savedAt) > ttlMs) {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+          return null;
+        }
+        return parsed.items;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeLocalCache(key, items) {
+      try {
+        const serialized = JSON.stringify({
+          savedAt: Date.now(),
+          items: Array.isArray(items) ? items : []
+        });
+        localStorage.setItem(key, serialized);
+        sessionStorage.setItem(key, serialized);
+      } catch (e) {}
+    }
 
     function decodeCharChainUrl(rawVal) {
       const str = String(rawVal || "").trim();
@@ -852,11 +883,31 @@
     let latestFreeLecturesCache = [];
 
     let unsubscribeSnapshot = null;
+    let watchedDashboardUid = "";
+    let watchedDashboardEmail = "";
     let localUid = localStorage.getItem("phantom_uid");
     let localToken = localStorage.getItem("phantom_session_token");
     let conflictPromptVisible = false;
     let isSupersededByOtherDevice = false;
     let justClaimedSessionToken = "";
+
+    function stopCadetDashboardListener() {
+      if (unsubscribeSnapshot) {
+        try { unsubscribeSnapshot(); } catch (e) {}
+        unsubscribeSnapshot = null;
+      }
+    }
+
+    window.addEventListener("pagehide", stopCadetDashboardListener);
+    window.addEventListener("beforeunload", stopCadetDashboardListener);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopCadetDashboardListener();
+      } else if (watchedDashboardUid && !isSupersededByOtherDevice && !unsubscribeSnapshot) {
+        startCadetDashboardListener(watchedDashboardUid, watchedDashboardEmail);
+      }
+    });
 
     function setDashboardHeaderStatus(nameText, emailText) {
       const nameEl = document.getElementById('cadetNameDisplay');
@@ -920,7 +971,7 @@
     window.handleSessionConflictCancel = function() {
       hideClassroomConflictModal();
       clearPendingConflictStorage();
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      stopCadetDashboardListener();
       localStorage.removeItem("phantom_session_token");
       localStorage.removeItem("phantom_uid");
       localStorage.removeItem("phantom_user_email");
@@ -977,7 +1028,7 @@
     function handleOtherDeviceTakeoverLogout() {
       if (isSupersededByOtherDevice) return;
       isSupersededByOtherDevice = true;
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      stopCadetDashboardListener();
       hideClassroomConflictModal();
       clearPendingConflictStorage();
       localStorage.removeItem("phantom_session_token");
@@ -1322,6 +1373,90 @@
       return matched;
     }
 
+    async function fetchFilteredFreeCurriculumDocs(freeRef, batchId, subjectName) {
+      const cleanBatch = normalizeMatchStr(batchId);
+      const sqVariants = Array.from(new Set([cleanBatch, cleanBatch.toUpperCase()])).filter(Boolean);
+      const cleanSubj = String(subjectName || "").trim();
+      const subjVariants = Array.from(new Set([
+        cleanSubj,
+        cleanSubj.toLowerCase(),
+        cleanSubj.toUpperCase()
+      ])).filter(Boolean);
+
+      const byId = new Map();
+
+      // 1. Primary targeted query: squadron + subject
+      for (let i = 0; i < sqVariants.length && byId.size === 0; i++) {
+        for (let j = 0; j < subjVariants.length; j++) {
+          try {
+            const snap = await getDocs(
+              query(
+                freeRef,
+                where("squadron", "==", sqVariants[i]),
+                where("subject", "==", subjVariants[j])
+              )
+            );
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      // 2. Safe fallback: batch + subject
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length && byId.size === 0; i++) {
+          for (let j = 0; j < subjVariants.length; j++) {
+            try {
+              const snap = await getDocs(
+                query(
+                  freeRef,
+                  where("batch", "==", sqVariants[i]),
+                  where("subject", "==", subjVariants[j])
+                )
+              );
+              snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() }));
+              if (byId.size > 0) break;
+            } catch (_) {}
+          }
+        }
+      }
+
+      // 3. Safe fallback: squadron only (handles different casing/category fields)
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length; i++) {
+          try {
+            const snap = await getDocs(query(freeRef, where("squadron", "==", sqVariants[i])));
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      // 4. Safe fallback: batch only
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length; i++) {
+          try {
+            const snap = await getDocs(query(freeRef, where("batch", "==", sqVariants[i])));
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      // 5. Final safe fallback: subject only
+      if (byId.size === 0) {
+        for (let j = 0; j < subjVariants.length; j++) {
+          try {
+            const snap = await getDocs(query(freeRef, where("subject", "==", subjVariants[j])));
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, ...docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      return Array.from(byId.values());
+    }
+
     async function loadFreeLectures(subjectName, batchId, modeVal) {
       document.getElementById("selectedFreeSubjectTitle").innerText = subjectName.toUpperCase() + " | CHAPTER LECTURES";
       document.getElementById("freeSubjectsGridView").classList.add("hidden");
@@ -1330,15 +1465,19 @@
       const container = document.getElementById("freeLecturesListContainer");
       if (!container) return;
 
+      const cacheKey = `tp_free_lec_cache_v2_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
+      const cached = readLocalCache(cacheKey, FREE_LECTURES_CACHE_TTL_MS);
+      if (cached) {
+        renderFreeLecturesListItems(container, cached, subjectName, batchId);
+        return;
+      }
+
       container.innerHTML = `<div class="text-center text-amber-400 font-orbitron text-xs py-8 animate-pulse">LOADING LECTURES DOSSIER...</div>`;
 
       try {
-        const querySnapshot = await getDocs(collection(db, "free_tactical_curriculum"));
-        const rawDocs = [];
-        querySnapshot.forEach((docSnap) => {
-          rawDocs.push({ id: docSnap.id, ...docSnap.data() });
-        });
+        const rawDocs = await fetchFilteredFreeCurriculumDocs(collection(db, "free_tactical_curriculum"), batchId, subjectName);
         const lectures = filterMatchedFreeLectures(rawDocs, batchId, subjectName, modeVal);
+        writeLocalCache(cacheKey, lectures);
         renderFreeLecturesListItems(container, lectures, subjectName, batchId);
       } catch (err) {
         console.error("Error loading free lectures: ", err);
@@ -1653,6 +1792,13 @@
       document.getElementById("mockListView").classList.remove("hidden");
 
       let container = document.getElementById("mockItemsContainer");
+      const testsCacheKey = `tp_tests_cache_v2_${normalizeMatchStr(currentExam)}_${normalizeMatchStr(currentSection)}`;
+      const cachedTests = readLocalCache(testsCacheKey, TESTS_CACHE_TTL_MS);
+      if (cachedTests) {
+        renderMockItemsList(container, cachedTests);
+        return;
+      }
+
       container.innerHTML = `<div style="text-align:center; color: #94a3b8; padding: 20px;" class="font-orbitron">Loading tests...</div>`;
 
       try {
@@ -1666,6 +1812,7 @@
         querySnapshot.forEach((docSnap) => {
           fetchedItems.push(docSnap.data());
         });
+        writeLocalCache(testsCacheKey, fetchedItems);
         renderMockItemsList(container, fetchedItems);
       } catch (e) {
         console.error("Error fetching tests: ", e);
@@ -1763,29 +1910,21 @@
         window.location.href = "intro.html";
         return;
       }
-      if (unsubscribeSnapshot) {
-        try { unsubscribeSnapshot(); } catch (e) {}
-      }
+      watchedDashboardUid = String(targetUid);
+      watchedDashboardEmail = String(authEmail || "");
+      stopCadetDashboardListener();
 
-      const cadetDocRef = doc(db, "cadets", targetUid);
-
-      getDoc(cadetDocRef).then((snap) => {
-        if (!isSupersededByOtherDevice && snap.exists()) {
-          const d = snap.data() || {};
-          const tok = localStorage.getItem("phantom_session_token") || localToken || "";
-          applyDashboardCadetState({ ...d, email: d.email || authEmail || "" }, targetUid, tok);
-        }
-      }).catch(() => {});
+      const cadetDocRef = doc(db, "cadets", watchedDashboardUid);
 
       unsubscribeSnapshot = onSnapshot(cadetDocRef, (docSnap) => {
         if (isSupersededByOtherDevice) return;
         if (!docSnap.exists()) {
-          setDashboardHeaderStatus("Cadet Record Missing", authEmail || targetUid);
+          setDashboardHeaderStatus("Cadet Record Missing", watchedDashboardEmail || watchedDashboardUid);
           return;
         }
         const data = docSnap.data() || {};
         const currentStoredToken = localStorage.getItem("phantom_session_token") || localToken || "";
-        applyDashboardCadetState({ ...data, email: data.email || authEmail || "" }, targetUid, currentStoredToken);
+        applyDashboardCadetState({ ...data, email: data.email || watchedDashboardEmail || "" }, watchedDashboardUid, currentStoredToken);
       }, (err) => {
         console.warn("Cadet dashboard snapshot error:", err);
         setDashboardHeaderStatus("Sync Issue", err.code || "Retry refresh");
@@ -1799,12 +1938,16 @@
           localStorage.setItem("phantom_uid", firebaseUser.uid);
           if (firebaseUser.email) localStorage.setItem("phantom_user_email", firebaseUser.email);
         } catch (e) {}
-        startCadetDashboardListener(firebaseUser.uid, firebaseUser.email || "");
+        if (!unsubscribeSnapshot || watchedDashboardUid !== firebaseUser.uid) {
+          startCadetDashboardListener(firebaseUser.uid, firebaseUser.email || "");
+        }
       } else {
         const fallbackUid = localStorage.getItem("phantom_uid");
         const fallbackToken = localStorage.getItem("phantom_session_token");
         if (fallbackUid && fallbackToken) {
-          startCadetDashboardListener(fallbackUid, localStorage.getItem("phantom_user_email") || "");
+          if (!unsubscribeSnapshot || watchedDashboardUid !== fallbackUid) {
+            startCadetDashboardListener(fallbackUid, localStorage.getItem("phantom_user_email") || "");
+          }
         } else {
           window.location.href = "intro.html";
         }
@@ -1950,9 +2093,7 @@
 
     window.logoutCadet = async function() {
       const uidToClear = localStorage.getItem("phantom_uid") || localUid;
-      if (unsubscribeSnapshot) {
-        try { unsubscribeSnapshot(); } catch (e) {}
-      }
+      stopCadetDashboardListener();
       clearPendingConflictStorage();
       try {
         localStorage.removeItem("phantom_session_token");
