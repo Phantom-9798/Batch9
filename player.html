@@ -490,20 +490,134 @@
       text-overflow: ellipsis;
     }
 
+    /* SECURITY / LECTURE THUMBNAIL OVERLAY */
     .security-overlay {
       position: absolute;
-      top: 0; left: 0; width: 100%; height: 100%;
-      background: linear-gradient(rgba(0,0,0,0.88), rgba(20,0,0,0.95)), url('logo.jpeg');
-      background-size: cover; background-blend-mode: overlay;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 60; cursor: pointer; transition: opacity 0.3s ease;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(rgba(0, 0, 0, 0.88), rgba(20, 0, 0, 0.95)), url('logo.jpeg');
+      background-size: cover;
+      background-position: center;
+      background-blend-mode: overlay;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 98;
+      cursor: pointer;
+      transition: opacity 0.3s ease;
     }
-    .security-overlay.hidden { display: none !important; opacity: 0; pointer-events: none; }
-    .brand-title { color: #ff2222; font-family: "Black Ops One", cursive; font-size: 22px; text-shadow: 0 0 15px rgba(255,0,0,0.85); margin-bottom: 2px; }
-    .lecture-subtitle { color: #ffbb00; font-family: "Orbitron", sans-serif; font-size: 12px; font-weight: 900; margin-bottom: 2px; }
-    .trusted-text { color: #a3a3a3; font-size: 9px; font-family: monospace; }
-    .big-play-btn { width: 56px; height: 56px; background-color: #ff0000; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(255,0,0,0.95); }
-    .big-play-btn::after { content: ''; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 14px solid #ffffff; margin-left: 2px; }
+    .security-overlay.hidden {
+      display: none !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .brand-title {
+      color: #ff2222;
+      font-family: "Black Ops One", cursive;
+      font-size: 22px;
+      text-shadow: 0 0 15px rgba(255, 0, 0, 0.85);
+      margin-bottom: 2px;
+    }
+    .lecture-subtitle {
+      color: #ffbb00;
+      font-family: "Orbitron", sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+    .trusted-text {
+      color: #a3a3a3;
+      font-size: 9px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+    }
+    .big-play-btn {
+      width: 56px;
+      height: 56px;
+      background-color: #ff0000;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(255, 0, 0, 0.95);
+    }
+    .big-play-btn::after {
+      content: '';
+      width: 0;
+      height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      border-left: 14px solid #ffffff;
+      margin-left: 2px;
+    }
+
+    /* MOBILE-ONLY YOUTUBE FULLSCREEN GATE */
+    .mobile-yt-fs-gate {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 120;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.97) 0%, rgba(2, 6, 23, 0.99) 100%);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 16px;
+      text-align: center;
+      gap: 14px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .mobile-yt-fs-gate.active {
+      display: flex;
+    }
+    .mobile-yt-fs-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      max-width: 96%;
+    }
+    .mobile-yt-fs-heading {
+      font-family: "Orbitron", sans-serif;
+      font-size: clamp(14px, 4.2vw, 22px);
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fbbf24;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+    }
+    .mobile-yt-fs-icon-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 2px solid #fbbf24;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      font-size: 22px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.55);
+      transition: transform 0.16s ease, filter 0.16s ease;
+      flex-shrink: 0;
+    }
+    .mobile-yt-fs-icon-btn:active {
+      transform: scale(0.94);
+    }
+    .mobile-yt-fs-icon-btn:disabled,
+    .mobile-yt-fs-icon-btn.is-gate-locked {
+      opacity: 0.35 !important;
+      filter: grayscale(0.8) !important;
+      pointer-events: none !important;
+      cursor: not-allowed !important;
+    }
 
     .yt-fullscreen-gate-badge {
       display: none !important;
@@ -1296,11 +1410,18 @@
           <div class="video-viewport-box" id="videoViewportBox">
             <div class="top-half-block-shield" id="topHalfBlockShield" oncontextmenu="return false;"></div>
 
-            <div class="security-overlay hidden" id="securityOverlay" onclick="activateStream()">
+            <div class="security-overlay" id="securityOverlay" onclick="activateStream()">
               <div class="brand-title">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️</div>
               <div class="lecture-subtitle">⚡ PREMIUM LECTURE ⚡</div>
               <div class="trusted-text">SECURE • VERIFIED • TRUSTED • PROTECTED • RESTRICTED</div>
               <div class="big-play-btn mt-2"></div>
+            </div>
+
+            <div class="mobile-yt-fs-gate" id="mobileYtFullscreenGate" oncontextmenu="return false;">
+              <div class="mobile-yt-fs-row">
+                <div class="mobile-yt-fs-heading">ENTER FULLSCREEN MODE TO WATCH LECTURES</div>
+                <button type="button" class="mobile-yt-fs-icon-btn" id="mobileYtGateFsBtn" aria-label="Enter Fullscreen" title="Enter Fullscreen">⛶</button>
+              </div>
             </div>
 
             <div id="securityWatermark" class="phantom-watermark-layer">
@@ -1607,6 +1728,7 @@
     let hasEnteredFullscreenOnce = false;
     let isPlayerStageOpen = false;
     let isClosingPlayerStage = false;
+    let overlayShownForCurrentLoad = false;
 
     var PLAYER = {
       mode: "youtube",
@@ -1622,6 +1744,62 @@
       }
     };
 
+    // MOBILE DETECTION (ONLY FOR YOUTUBE FULLSCREEN RULE)
+    function isMobileDeviceForYtGate() {
+      if (window.innerWidth <= 768) return true;
+      if (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) return true;
+      return /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || "");
+    }
+
+    function pauseYouTubeNowForMobileGate() {
+      isPlaying = false;
+      updatePlayLabel();
+      syncCenterPauseOverlay();
+      if (isYouTubeSource && ytInstance && typeof ytInstance.pauseVideo === "function") {
+        try { ytInstance.pauseVideo(); } catch (e) {}
+      }
+    }
+
+    function syncMobileYouTubeFullscreenGate() {
+      var gateEl = document.getElementById("mobileYtFullscreenGate");
+      var gateBtn = document.getElementById("mobileYtGateFsBtn");
+      if (!gateEl) return;
+
+      var shouldEnforce = isPlayerStageOpen && !isClosingPlayerStage && isYouTubeSource && isMobileDeviceForYtGate();
+      if (!shouldEnforce) {
+        gateEl.classList.remove("active");
+        if (gateBtn) {
+          gateBtn.disabled = true;
+          gateBtn.classList.add("is-gate-locked");
+        }
+        return;
+      }
+
+      var inFs = isAnyFullscreen();
+      if (inFs) {
+        // Fullscreen active: unlock button & hide gate so lecture plays
+        gateEl.classList.remove("active");
+        if (gateBtn) {
+          gateBtn.disabled = false;
+          gateBtn.classList.remove("is-gate-locked");
+        }
+        triggerAutoPlayNow();
+      } else {
+        // Exited or not in fullscreen: pause lecture & show gate with active fullscreen icon button
+        gateEl.classList.add("active");
+        if (gateBtn) {
+          gateBtn.disabled = false;
+          gateBtn.classList.remove("is-gate-locked");
+        }
+        pauseYouTubeNowForMobileGate();
+      }
+    }
+
+    function isMobileYtGateBlockingPlayback() {
+      return !!(isPlayerStageOpen && !isClosingPlayerStage && isYouTubeSource && isMobileDeviceForYtGate() && !isAnyFullscreen());
+    }
+
+    // STUDENT-ONLY LOCAL COMPLETION SYSTEM (NO FIREBASE)
     const COMPLETED_MAP_KEY = "phantom_completed_lectures";
     const COMPLETED_KEYS_KEY = "phantom_completed_lecture_keys";
 
@@ -1631,13 +1809,21 @@
 
     function getLectureCompletionKeys(lec) {
       var item = lec || PLAYER.lecture || {};
-      var sq = String(item.squadron || getCurrentPlayerSquadron() || "cds").toLowerCase().trim();
+      var qp = new URLSearchParams(window.location.search);
+      var sq = String(item.squadron || qp.get("batch") || qp.get("squadron") || getCurrentPlayerSquadron() || "cds").toLowerCase().trim();
       var fullTitle = String(item.title || "").trim();
       var cleanTitle = stripBatchSuffix(fullTitle);
-      var subj = String(item.subject || new URLSearchParams(window.location.search).get("subject") || "").trim().toLowerCase();
+      var subj = String(item.subject || qp.get("subject") || "").trim().toLowerCase();
+      var rawLecId = String(item.rawLectureId || item.lecture_id || qp.get("lecture_id") || qp.get("id") || "").trim();
       var src = decodeConfusedPlayerJson(String(item.sourceJson || item.source || "").trim());
       var keys = [];
+
       if (item.id) keys.push(String(item.id));
+      if (rawLecId) {
+        keys.push(rawLecId);
+        keys.push(sq + "::" + rawLecId);
+      }
+
       [fullTitle.toLowerCase(), cleanTitle.toLowerCase()].forEach(function (t) {
         if (!t) return;
         keys.push(t);
@@ -1675,13 +1861,31 @@
     }
 
     function isLectureMarkedCompleted(lec) {
-      var keys = getLectureCompletionKeys(lec);
+      var item = lec || PLAYER.lecture || {};
+      var keys = getLectureCompletionKeys(item);
       var map = readCompletedMap();
       var keyList = readCompletedKeyList();
+
       for (var i = 0; i < keys.length; i++) {
         var k = keys[i];
         if (map[k] && map[k].completed) return true;
         if (keyList.indexOf(k) !== -1) return true;
+      }
+
+      var targetClean = stripBatchSuffix(item.title || "").toLowerCase();
+      var targetFull = String(item.title || "").trim().toLowerCase();
+      if (targetClean || targetFull) {
+        var vals = Object.keys(map);
+        for (var j = 0; j < vals.length; j++) {
+          var rec = map[vals[j]];
+          if (!rec || !rec.completed) continue;
+          var recClean = stripBatchSuffix(rec.cleanTitle || rec.title || "").toLowerCase();
+          var recFull = String(rec.title || "").trim().toLowerCase();
+          if ((targetClean && (recClean === targetClean || recFull === targetClean)) ||
+              (targetFull && (recClean === targetFull || recFull === targetFull))) {
+            return true;
+          }
+        }
       }
       return false;
     }
@@ -1699,16 +1903,18 @@
     }
 
     function broadcastLectureCompletion(lec, completed) {
-      var keys = getLectureCompletionKeys(lec);
-      var cleanTitle = stripBatchSuffix(lec.title);
-      var subj = String(lec.subject || new URLSearchParams(window.location.search).get("subject") || "").trim();
+      var item = lec || PLAYER.lecture || {};
+      var keys = getLectureCompletionKeys(item);
+      var cleanTitle = stripBatchSuffix(item.title);
+      var subj = String(item.subject || new URLSearchParams(window.location.search).get("subject") || "").trim();
       var payload = {
-        id: lec.id,
-        title: lec.title,
+        id: item.id,
+        lectureId: item.rawLectureId || item.id,
+        title: item.title,
         cleanTitle: cleanTitle,
         subject: subj,
-        source: decodeConfusedPlayerJson(lec.sourceJson || lec.source || ""),
-        squadron: lec.squadron,
+        source: decodeConfusedPlayerJson(item.sourceJson || item.source || ""),
+        squadron: item.squadron,
         completed: !!completed,
         keys: keys,
         updatedAt: Date.now()
@@ -1736,6 +1942,78 @@
           window.opener.postMessage({ type: "PHANTOM_LECTURE_COMPLETED", payload: payload }, "*");
         }
       } catch (e) {}
+    }
+
+    function applyExternalCompletionUpdate(rawPayload) {
+      if (!rawPayload || typeof rawPayload !== "object") return;
+      var p = rawPayload.payload && typeof rawPayload.payload === "object" ? rawPayload.payload : rawPayload;
+      var keys = Array.isArray(p.keys) ? p.keys.slice() : [];
+      var pTitle = String(p.title || p.cleanTitle || "").trim().toLowerCase();
+      var pClean = stripBatchSuffix(p.cleanTitle || p.title || "").toLowerCase();
+      var pSq = String(p.squadron || getCurrentPlayerSquadron() || "cds").toLowerCase().trim();
+      var pId = String(p.id || p.lectureId || "").trim();
+
+      if (pId) keys.push(pId);
+      [pTitle, pClean].forEach(function (t) {
+        if (!t) return;
+        keys.push(t);
+        keys.push(pSq + "::" + t);
+      });
+
+      var isCompleted = !!p.completed;
+      var map = readCompletedMap();
+      var keyList = readCompletedKeyList();
+
+      keys.forEach(function (k) {
+        if (!k) return;
+        if (isCompleted) {
+          map[k] = {
+            id: pId || k,
+            title: p.title || p.cleanTitle || PLAYER.lecture.title,
+            cleanTitle: stripBatchSuffix(p.cleanTitle || p.title || PLAYER.lecture.title),
+            squadron: pSq,
+            completed: true,
+            updatedAt: Date.now()
+          };
+          if (keyList.indexOf(k) === -1) keyList.push(k);
+        } else {
+          delete map[k];
+          keyList = keyList.filter(function (existing) { return existing !== k; });
+        }
+      });
+
+      var curKeys = getLectureCompletionKeys(PLAYER.lecture);
+      var curClean = stripBatchSuffix(PLAYER.lecture.title || "").toLowerCase();
+      var curFull = String(PLAYER.lecture.title || "").trim().toLowerCase();
+      var matchesCurrent = keys.some(function (k) { return curKeys.indexOf(k) !== -1; }) ||
+        (pClean && (pClean === curClean || pClean === curFull)) ||
+        (pTitle && (pTitle === curClean || pTitle === curFull));
+
+      if (matchesCurrent) {
+        curKeys.forEach(function (ck) {
+          if (isCompleted) {
+            map[ck] = {
+              id: PLAYER.lecture.id,
+              title: PLAYER.lecture.title,
+              cleanTitle: stripBatchSuffix(PLAYER.lecture.title),
+              squadron: PLAYER.lecture.squadron,
+              completed: true,
+              updatedAt: Date.now()
+            };
+            if (keyList.indexOf(ck) === -1) keyList.push(ck);
+          } else {
+            delete map[ck];
+            keyList = keyList.filter(function (existing) { return existing !== ck; });
+          }
+        });
+      }
+
+      try {
+        localStorage.setItem(COMPLETED_MAP_KEY, JSON.stringify(map));
+        localStorage.setItem(COMPLETED_KEYS_KEY, JSON.stringify(keyList));
+      } catch (e) {}
+
+      syncMarkCompletedButtonUI();
     }
 
     window.toggleLectureCompleted = function () {
@@ -1770,6 +2048,63 @@
       syncMarkCompletedButtonUI();
       broadcastLectureCompletion(lec, nextState);
     };
+
+    function bindCompletionListeners() {
+      window.addEventListener("storage", function (e) {
+        if (!e) return;
+        if (e.key === COMPLETED_MAP_KEY || e.key === COMPLETED_KEYS_KEY) {
+          syncMarkCompletedButtonUI();
+        } else if (e.key === "phantom_last_completion_sync" && e.newValue) {
+          try {
+            applyExternalCompletionUpdate(JSON.parse(e.newValue));
+          } catch (err) {}
+        }
+      });
+
+      window.addEventListener("message", function (e) {
+        var data = e && e.data;
+        if (!data) return;
+        if (typeof data === "string") {
+          try { data = JSON.parse(data); } catch (err) { return; }
+        }
+        if (data && (data.type === "PHANTOM_LECTURE_COMPLETED" || data.type === "PHANTOM_COMPLETION_SYNC")) {
+          applyExternalCompletionUpdate(data.payload || data);
+        }
+      });
+
+      try {
+        if ("BroadcastChannel" in window) {
+          var incomingBc = new BroadcastChannel("phantom_completion_channel");
+          incomingBc.onmessage = function (ev) {
+            var msg = ev && ev.data;
+            if (!msg) return;
+            if (msg.type === "PHANTOM_LECTURE_COMPLETED" || msg.type === "PHANTOM_COMPLETION_SYNC") {
+              applyExternalCompletionUpdate(msg.payload || msg);
+            }
+          };
+        }
+      } catch (e) {}
+
+      window.addEventListener("focus", syncMarkCompletedButtonUI);
+      window.addEventListener("pageshow", syncMarkCompletedButtonUI);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) syncMarkCompletedButtonUI();
+      });
+    }
+
+    function showSecurityThumbnailOverlay() {
+      var ov = document.getElementById("securityOverlay");
+      if (!ov) return;
+      ov.classList.remove("hidden");
+      ov.style.display = "flex";
+    }
+
+    function hideSecurityThumbnailOverlay() {
+      var ov = document.getElementById("securityOverlay");
+      if (!ov) return;
+      ov.classList.add("hidden");
+      ov.style.display = "none";
+    }
 
     // CENTER PAUSE / PLAY ICON SYNCED WITH PLAY STATE & BOTTOM PW BAR
     function syncCenterPauseOverlay() {
@@ -1872,11 +2207,11 @@
 
     function triggerAutoPlayNow() {
       if (!isPlayerStageOpen || isClosingPlayerStage) return;
-      var ov = document.getElementById("securityOverlay");
-      if (ov) {
-        ov.classList.add("hidden");
-        ov.style.display = "none";
+      if (isMobileYtGateBlockingPlayback()) {
+        pauseYouTubeNowForMobileGate();
+        return;
       }
+      hideSecurityThumbnailOverlay();
       if (isDirectArchiveVideo) {
         const vid = document.getElementById("archiveVideo");
         if (vid) vid.play().catch(function () {});
@@ -1894,6 +2229,7 @@
       isPlayerStageOpen = false;
       hasEnteredFullscreenOnce = false;
       isPlaying = false;
+      syncMobileYouTubeFullscreenGate();
       syncCenterPauseOverlay();
       if (timerSync) {
         clearInterval(timerSync);
@@ -2087,6 +2423,7 @@
       if (popoutLock) {
         popoutLock.classList.toggle("active", mode === "gdrive");
       }
+      syncMobileYouTubeFullscreenGate();
       syncCenterPauseOverlay();
     }
 
@@ -2132,6 +2469,10 @@
     function seekBy10SecondsSmooth(deltaSec) {
       var step = Number(deltaSec) || 0;
       if (!step) return;
+      if (isMobileYtGateBlockingPlayback()) {
+        pauseYouTubeNowForMobileGate();
+        return;
+      }
 
       if (isGDriveEmbed && PLAYER.gdriveId) {
         gdriveVirtualSeekSec = Math.max(0, gdriveVirtualSeekSec + step);
@@ -2418,6 +2759,7 @@
       hasEnteredFullscreenOnce = false;
       videoHasStarted = false;
       isPlaying = false;
+      overlayShownForCurrentLoad = false;
       syncCenterPauseOverlay();
 
       const activeSquadron = getCurrentPlayerSquadron();
@@ -2448,6 +2790,7 @@
 
       PLAYER.lecture = {
         id: btoa(unescape(encodeURIComponent(activeSquadron + "_" + decodedTitle + "_" + (lectureId || "yt")))).slice(0, 24),
+        rawLectureId: lectureId || "",
         title: decodedTitle,
         sourceJson: encodedJson,
         squadron: activeSquadron
@@ -2456,12 +2799,7 @@
 
       isWatchingDownloadedLecture = false;
       syncDownloadedLectureLabels();
-
-      const ovReset = document.getElementById("securityOverlay");
-      if (ovReset) {
-        ovReset.classList.add("hidden");
-        ovReset.style.display = "none";
-      }
+      showSecurityThumbnailOverlay();
 
       const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
@@ -2502,6 +2840,10 @@
         if (gdFrameEl) {
           gdFrameEl.addEventListener("load", () => {
             markVideoStarted();
+            if (!overlayShownForCurrentLoad) {
+              overlayShownForCurrentLoad = true;
+              showSecurityThumbnailOverlay();
+            }
           });
         }
         attachGDrivePopoutShield(document.getElementById("gdrivePopoutLock"));
@@ -2583,6 +2925,10 @@
           });
           archVid.addEventListener("canplay", () => {
             if (!videoHasStarted) markVideoStarted();
+            if (!overlayShownForCurrentLoad) {
+              overlayShownForCurrentLoad = true;
+              showSecurityThumbnailOverlay();
+            }
           });
           archVid.addEventListener("playing", () => {
             markVideoStarted();
@@ -2628,7 +2974,7 @@
         }
         startTimerSync();
       }
-      // 3. YOUTUBE FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
+      // 3. YOUTUBE FRAME (MOBILE FULLSCREEN ENFORCED + SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -2695,7 +3041,7 @@
             host: "https://www.youtube-nocookie.com",
             videoId: PLAYER.ytId,
             playerVars: {
-              autoplay: 1,
+              autoplay: isMobileYtGateBlockingPlayback() ? 0 : 1,
               controls: 0,
               disablekb: 1,
               fs: 0,
@@ -2711,12 +3057,25 @@
               onReady: (ev) => {
                 PLAYER.isReady = true;
                 startTimerSync();
-                try {
-                  applyHighestAvailableYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
-                  ytInstance.playVideo();
-                } catch (err) {}
+                syncMobileYouTubeFullscreenGate();
+                if (!isMobileYtGateBlockingPlayback()) {
+                  try {
+                    applyHighestAvailableYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
+                    ytInstance.playVideo();
+                  } catch (err) {}
+                } else {
+                  pauseYouTubeNowForMobileGate();
+                }
+                if (!overlayShownForCurrentLoad) {
+                  overlayShownForCurrentLoad = true;
+                  showSecurityThumbnailOverlay();
+                }
               },
               onStateChange: (e) => {
+                if (isMobileYtGateBlockingPlayback() && (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING)) {
+                  pauseYouTubeNowForMobileGate();
+                  return;
+                }
                 if (e.data === YT.PlayerState.PLAYING) {
                   applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
@@ -2735,7 +3094,11 @@
                   isPlaying = false;
                   updatePlayLabel();
                   syncCenterPauseOverlay();
-                  if (isPlayerStageOpen && !isClosingPlayerStage) {
+                  if (!overlayShownForCurrentLoad) {
+                    overlayShownForCurrentLoad = true;
+                    showSecurityThumbnailOverlay();
+                  }
+                  if (isPlayerStageOpen && !isClosingPlayerStage && !isMobileYtGateBlockingPlayback()) {
                     try {
                       applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                       ytInstance.playVideo();
@@ -2763,6 +3126,7 @@
       }
 
       bindCenterButtonDirectClick();
+      syncMobileYouTubeFullscreenGate();
       refreshCurrentDownloadButtonState();
     }
 
@@ -2775,10 +3139,25 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+      bindCompletionListeners();
       syncMarkCompletedButtonUI();
       bindCenterButtonDirectClick();
       attachTopHalfShield(document.getElementById("topHalfBlockShield"));
       bindSeekTrackInteraction(document.getElementById("seekTrackBar"));
+
+      var gateFsBtn = document.getElementById("mobileYtGateFsBtn");
+      if (gateFsBtn && !gateFsBtn.dataset.boundGateFs) {
+        gateFsBtn.dataset.boundGateFs = "1";
+        gateFsBtn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (gateFsBtn.disabled || gateFsBtn.classList.contains("is-gate-locked")) return;
+          toggleTacticalFullscreen();
+        });
+      }
+
+      window.addEventListener("resize", syncMobileYouTubeFullscreenGate, { passive: true });
+      syncMobileYouTubeFullscreenGate();
 
       const screenEl = document.getElementById("phantomConsoleScreen");
       if (screenEl) {
@@ -2883,6 +3262,11 @@
     }
 
     function activateStream() {
+      hideSecurityThumbnailOverlay();
+      if (isMobileYtGateBlockingPlayback()) {
+        syncMobileYouTubeFullscreenGate();
+        return;
+      }
       triggerAutoPlayNow();
       if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
@@ -2929,6 +3313,7 @@
         console.warn("Fullscreen request was not accepted by the browser:", error);
       }
       syncFullscreenButtons(isAnyFullscreen());
+      syncMobileYouTubeFullscreenGate();
     }
 
     function handleUnifiedFullscreenChange() {
@@ -2956,7 +3341,11 @@
         if (screen) screen.classList.remove("fs-idle");
         syncFullscreenButtons(false);
         syncYouTubeFullscreenGateUI();
+        if (isYouTubeSource && isMobileDeviceForYtGate()) {
+          pauseYouTubeNowForMobileGate();
+        }
       }
+      syncMobileYouTubeFullscreenGate();
     }
 
     document.addEventListener("fullscreenchange", handleUnifiedFullscreenChange);
@@ -2992,6 +3381,10 @@
         return;
       }
       if (!isYouTubeSource || !ytInstance) return;
+      if (isMobileYtGateBlockingPlayback()) {
+        syncMobileYouTubeFullscreenGate();
+        return;
+      }
       var curState = typeof ytInstance.getPlayerState === "function" ? ytInstance.getPlayerState() : null;
       var shouldPause = isPlaying || curState === YT.PlayerState.PLAYING;
       if (shouldPause) {
@@ -3012,6 +3405,10 @@
 
     function seekVideoTrack(e) {
       if (isGDriveEmbed) return;
+      if (isMobileYtGateBlockingPlayback()) {
+        syncMobileYouTubeFullscreenGate();
+        return;
+      }
       var trackEl = e.currentTarget || document.getElementById("ytPwTrack") || document.getElementById("arcPwTrack") || document.getElementById("seekTrackBar");
       if (!trackEl) return;
       var rect = trackEl.getBoundingClientRect();
@@ -3052,6 +3449,9 @@
       if (timerSync) clearInterval(timerSync);
       timerSync = setInterval(() => {
         if (!isPlayerStageOpen) return;
+        if (isMobileYtGateBlockingPlayback()) {
+          pauseYouTubeNowForMobileGate();
+        }
         if (isDirectArchiveVideo) {
           const vid = document.getElementById("archiveVideo");
           if (vid && vid.duration > 0) {
