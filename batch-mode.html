@@ -50,7 +50,7 @@
       localStorage.setItem("phantom_active_squadron", targetBatch);
     } catch (e) {}
 
-    // --- CACHE HELPERS ---
+    // --- CACHE HELPERS (1 HOUR TTL) ---
     const PHANTOM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
     function readSessionCache(key, allowExpired = false) {
