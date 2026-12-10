@@ -102,7 +102,7 @@
     window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
     window.__tpJsonToStreamUrl = normalizeJsonToStreamingUrl;
 
-    const LECTURE_CACHE_TTL_MS = 45 * 60 * 1000;
+    const LECTURE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
@@ -545,7 +545,7 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v2_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v3_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
     function readValidLectureCache(cacheKey) {
@@ -666,24 +666,76 @@
       `;
     }
 
-    async function fetchFilteredCurriculumDocs(curriculumRef, batchKey) {
-      const sqVariants = Array.from(new Set([batchKey, batchKey.toUpperCase()]));
+    async function fetchFilteredCurriculumDocs(curriculumRef, batchKey, subjectName) {
+      const sqVariants = Array.from(new Set([batchKey, batchKey.toUpperCase()])).filter(Boolean);
+      const cleanSubj = String(subjectName || "").trim();
+      const subjVariants = Array.from(new Set([
+        cleanSubj,
+        cleanSubj.toLowerCase(),
+        cleanSubj.toUpperCase()
+      ])).filter(Boolean);
+
       const byId = new Map();
 
-      for (let i = 0; i < sqVariants.length; i++) {
-        const snap = await getDocs(query(curriculumRef, where("squadron", "==", sqVariants[i])));
-        snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
-        if (byId.size > 0) break;
-      }
-
-      if (byId.size === 0) {
-        for (let i = 0; i < sqVariants.length; i++) {
-          const snap = await getDocs(query(curriculumRef, where("batch", "==", sqVariants[i])));
-          snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
-          if (byId.size > 0) break;
+      // 1. Primary targeted query: squadron + subject
+      for (let i = 0; i < sqVariants.length && byId.size === 0; i++) {
+        for (let j = 0; j < subjVariants.length; j++) {
+          try {
+            const snap = await getDocs(
+              query(
+                curriculumRef,
+                where("squadron", "==", sqVariants[i]),
+                where("subject", "==", subjVariants[j])
+              )
+            );
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
         }
       }
 
+      // 2. Safe fallback: batch + subject
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length && byId.size === 0; i++) {
+          for (let j = 0; j < subjVariants.length; j++) {
+            try {
+              const snap = await getDocs(
+                query(
+                  curriculumRef,
+                  where("batch", "==", sqVariants[i]),
+                  where("subject", "==", subjVariants[j])
+                )
+              );
+              snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
+              if (byId.size > 0) break;
+            } catch (_) {}
+          }
+        }
+      }
+
+      // 3. Safe fallback: squadron only (handles different subject casing or category field)
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length; i++) {
+          try {
+            const snap = await getDocs(query(curriculumRef, where("squadron", "==", sqVariants[i])));
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      // 4. Safe fallback: batch only
+      if (byId.size === 0) {
+        for (let i = 0; i < sqVariants.length; i++) {
+          try {
+            const snap = await getDocs(query(curriculumRef, where("batch", "==", sqVariants[i])));
+            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
+            if (byId.size > 0) break;
+          } catch (_) {}
+        }
+      }
+
+      // 5. Final safe fallback: full collection if field structure differs
       if (byId.size === 0) {
         const fullSnap = await getDocs(curriculumRef);
         fullSnap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
@@ -714,7 +766,7 @@
 
       const curriculumRef = collection(db, "tactical_curriculum");
 
-      fetchFilteredCurriculumDocs(curriculumRef, currentBatch).then((list) => {
+      fetchFilteredCurriculumDocs(curriculumRef, currentBatch, currentSubject).then((list) => {
         processSnapshotDocs(list, cacheKey);
       }).catch((err) => {
         console.warn("Curriculum getDocs error:", err);
