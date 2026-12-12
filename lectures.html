@@ -102,7 +102,7 @@
     window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
     window.__tpJsonToStreamUrl = normalizeJsonToStreamingUrl;
 
-    const LECTURE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+    const LECTURE_CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
@@ -545,7 +545,7 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v3_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v4_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
     function readValidLectureCache(cacheKey) {
@@ -733,12 +733,6 @@
             if (byId.size > 0) break;
           } catch (_) {}
         }
-      }
-
-      // 5. Final safe fallback: full collection if field structure differs
-      if (byId.size === 0) {
-        const fullSnap = await getDocs(curriculumRef);
-        fullSnap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
       }
 
       return Array.from(byId.values());
