@@ -816,8 +816,8 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    const FREE_LECTURES_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
-    const TESTS_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+    const FREE_LECTURES_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+    const TESTS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
     function readLocalCache(key, ttlMs) {
       try {
@@ -1465,7 +1465,7 @@
       const container = document.getElementById("freeLecturesListContainer");
       if (!container) return;
 
-      const cacheKey = `tp_free_lec_cache_v2_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
+      const cacheKey = `tp_free_lec_cache_v3_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
       const cached = readLocalCache(cacheKey, FREE_LECTURES_CACHE_TTL_MS);
       if (cached) {
         renderFreeLecturesListItems(container, cached, subjectName, batchId);
@@ -1792,7 +1792,7 @@
       document.getElementById("mockListView").classList.remove("hidden");
 
       let container = document.getElementById("mockItemsContainer");
-      const testsCacheKey = `tp_tests_cache_v2_${normalizeMatchStr(currentExam)}_${normalizeMatchStr(currentSection)}`;
+      const testsCacheKey = `tp_tests_cache_v3_${normalizeMatchStr(currentExam)}_${normalizeMatchStr(currentSection)}`;
       const cachedTests = readLocalCache(testsCacheKey, TESTS_CACHE_TTL_MS);
       if (cachedTests) {
         renderMockItemsList(container, cachedTests);
