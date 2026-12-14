@@ -68,7 +68,6 @@ footer {
 /* Main surfaces */
 .armor-card, .armor-panel, .armor-panel-compact,
 .armor-panel > div,
-#sidebarDrawer,
 #watchHoursModal > div, #paidAuthModal > div, #phantomWhatsAppModal > div,
 #rulesPosterOverlay > div, .modal-content {
   background: #0a1b2b !important;
@@ -101,9 +100,24 @@ footer {
 
 /* Sidebar / navigation */
 #sidebarDrawer {
+  position: fixed !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 288px !important;
+  max-width: 85vw !important;
+  transform: translateX(-100%) !important;
+  transition: transform .2s ease !important;
+  z-index: 60 !important;
   background: #081522 !important;
   border-right: 1px solid var(--tp-line-strong) !important;
   box-shadow: 12px 0 32px rgba(0, 0, 0, .42) !important;
+}
+#sidebarDrawer.is-open {
+  transform: translateX(0) !important;
+}
+#sidebarOverlay {
+  z-index: 55 !important;
 }
 #sidebarDrawer nav button, #sidebarDrawer nav a {
   border-radius: 12px !important;
