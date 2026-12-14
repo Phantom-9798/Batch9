@@ -42,6 +42,19 @@
       user-select: none;
     }
 
+    /* Sidebar closed/open state fix */
+    #sidebarDrawer {
+      transform: translateX(-100%) !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      transition: transform 0.25s ease, visibility 0.25s ease !important;
+    }
+    #sidebarDrawer.is-open {
+      transform: translateX(0) !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
     #starBubbleCanvas {
       position: fixed;
       top: 0;
@@ -232,6 +245,14 @@
           e.stopPropagation();
           return false;
         }
+        if (e.key === 'Escape') {
+          const drawer = document.getElementById('sidebarDrawer');
+          if (drawer && drawer.classList.contains('is-open')) {
+            drawer.classList.remove('is-open');
+            const overlay = document.getElementById('sidebarOverlay');
+            if (overlay) overlay.classList.add('hidden');
+          }
+        }
       });
     })();
 
@@ -293,8 +314,8 @@
   </div>
 
   <!-- SIDEBAR NAVIGATION DRAWER -->
-  <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden backdrop-blur-sm transition-opacity"></div>
-  <aside id="sidebarDrawer" class="fixed top-0 left-0 w-72 sm:w-80 h-full bg-neutral-950 border-r-2 border-amber-400/50 z-50 transition-all duration-300 flex flex-col justify-between shadow-[10px_0_40px_rgba(0,0,0,0.9)]">
+  <div id="sidebarOverlay" onclick="closeSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden backdrop-blur-sm transition-opacity"></div>
+  <aside id="sidebarDrawer" class="fixed top-0 left-0 w-72 sm:w-80 h-full bg-neutral-950 border-r-2 border-amber-400/50 z-50 flex flex-col justify-between shadow-[10px_0_40px_rgba(0,0,0,0.9)]">
     <div>
       <div class="p-5 bg-neutral-900 border-b border-neutral-800 flex items-center gap-3.5 relative overflow-hidden">
         <div class="absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-amber-400"></div>
@@ -306,25 +327,25 @@
         </div>
       </div>
       <nav class="p-3 space-y-1.5 font-orbitron text-xs">
-        <button onclick="showHomeView(); toggleSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-amber-400/10 text-amber-300 border border-amber-400/30 font-bold tracking-wider transition text-left cursor-pointer phantom-btn">
+        <button type="button" onclick="showHomeView(); closeSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-amber-400/10 text-amber-300 border border-amber-400/30 font-bold tracking-wider transition text-left cursor-pointer phantom-btn">
           <span>🏠</span> HOME
         </button>
-        <button onclick="showWatchHoursModal(); toggleSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
+        <button type="button" onclick="showWatchHoursModal(); closeSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
           <span>⏱️</span> MY WATCH HOURS
         </button>
-        <button onclick="showTestSeriesView(); toggleSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
+        <button type="button" onclick="showTestSeriesView(); closeSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
           <span>📝</span> TEST SERIES
         </button>
-        <button onclick="showPaidAuthModal(); toggleSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
+        <button type="button" onclick="showPaidAuthModal(); closeSidebar();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-neutral-300 hover:bg-neutral-900 hover:text-white transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
           <span>🪙</span> GET PAID AUTHORIZATION
         </button>
         
         <div class="pt-2 pb-1 border-t border-neutral-900 my-2"></div>
 
-        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider phantom-btn">
+        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" onclick="closeSidebar()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>📢</span> WHATSAPP CHANNEL
         </a>
-        <a href="https://t.me/Teamphantom97_bot" target="_blank" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider phantom-btn">
+        <a href="https://t.me/Teamphantom97_bot" target="_blank" onclick="closeSidebar()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>⚠️</span> REPORT PROBLEM
         </a>
       </nav>
@@ -334,7 +355,7 @@
       <div class="text-center font-orbitron text-[10px] text-amber-400/80 tracking-widest uppercase">
         DEV BY TEAM PHANTOM
       </div>
-      <button onclick="window.logoutCadet()" class="w-full py-3 rounded-xl bg-red-950/60 border border-red-500/50 hover:bg-red-900/60 text-red-300 font-orbitron font-bold text-xs uppercase tracking-widest transition flex items-center justify-center gap-2 cursor-pointer phantom-btn">
+      <button type="button" onclick="closeSidebar(); window.logoutCadet();" class="w-full py-3 rounded-xl bg-red-950/60 border border-red-500/50 hover:bg-red-900/60 text-red-300 font-orbitron font-bold text-xs uppercase tracking-widest transition flex items-center justify-center gap-2 cursor-pointer phantom-btn">
         <span>🔒</span> LOG OUT
       </button>
     </div>
@@ -453,7 +474,7 @@
   <header class="w-full pt-6 pb-4 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-30">
     <div class="w-full flex items-center justify-between gap-4">
       <div class="flex items-center gap-4">
-        <button onclick="toggleSidebar()" class="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-amber-400/60 flex items-center justify-center text-amber-400 text-xl transition cursor-pointer phantom-btn">☰</button>
+        <button type="button" onclick="toggleSidebar()" class="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-amber-400/60 flex items-center justify-center text-amber-400 text-xl transition cursor-pointer phantom-btn">☰</button>
         <div class="relative w-12 h-12 rounded-xl bg-black border border-amber-400/80 p-1 flex items-center justify-center overflow-hidden">
           <img src="logo.jpeg" alt="Team Phantom Logo" class="w-full h-full object-cover rounded-lg" onerror="this.src='https://via.placeholder.com/150/000000/ffd700?text=PHANTOM';">
         </div>
@@ -1698,26 +1719,38 @@
       }
     };
 
-    window.toggleSidebar = function() {
+    window.openSidebar = function() {
       const drawer = document.getElementById('sidebarDrawer');
       const overlay = document.getElementById('sidebarOverlay');
-      if (!drawer || !overlay) return;
-      const isOpen = drawer.classList.contains('is-open');
-      if (isOpen) {
-        drawer.classList.remove('is-open');
-        overlay.classList.add('hidden');
+      if (drawer) drawer.classList.add('is-open');
+      if (overlay) overlay.classList.remove('hidden');
+    };
+
+    window.closeSidebar = function() {
+      const drawer = document.getElementById('sidebarDrawer');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (drawer) drawer.classList.remove('is-open');
+      if (overlay) overlay.classList.add('hidden');
+    };
+
+    window.toggleSidebar = function() {
+      const drawer = document.getElementById('sidebarDrawer');
+      if (!drawer) return;
+      if (drawer.classList.contains('is-open')) {
+        window.closeSidebar();
       } else {
-        drawer.classList.add('is-open');
-        overlay.classList.remove('hidden');
+        window.openSidebar();
       }
     };
 
     window.showHomeView = function() {
+      window.closeSidebar();
       document.getElementById("batchModeMainView").classList.remove("hidden");
       document.getElementById("testSeriesContainer").classList.add("hidden");
     }
 
     window.showWatchHoursModal = function() {
+      window.closeSidebar();
       const modal = document.getElementById("watchHoursModal");
       const disp = document.getElementById("modalWatchTimeDisplay");
       const totalSecs = parseInt(localStorage.getItem("phantom_daily_seconds") || "0");
@@ -1729,6 +1762,7 @@
     }
 
     window.showTestSeriesView = function() {
+      window.closeSidebar();
       document.getElementById("batchModeMainView").classList.add("hidden");
       document.getElementById("testSeriesContainer").classList.remove("hidden");
       document.getElementById("testDashboardView").classList.remove("hidden");
