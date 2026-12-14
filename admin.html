@@ -102,6 +102,7 @@
     .tab-btn.active-extractor { color: #c084fc; border-bottom-color: #c084fc; }
     .tab-btn.active-uploader { color: #60a5fa; border-bottom-color: #60a5fa; }
     .tab-btn.active-manager { color: #f87171; border-bottom-color: #f87171; }
+    .tab-btn.active-expiry { color: #f59e0b; border-bottom-color: #f59e0b; }
     
     .action-btn {
       width: 100%;
@@ -121,6 +122,39 @@
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
     @media(max-width: 768px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+    .expiry-card {
+      background: #000;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .revoke-batch-btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      background: rgba(127, 29, 29, 0.35);
+      color: #fca5a5;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .revoke-batch-btn:hover:not(:disabled) {
+      background: #dc2626;
+      color: #fff;
+    }
+    .revoke-batch-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -164,6 +198,7 @@
         <button id="extractorTabBtn" onclick="switchMode('extractor')" class="tab-btn">[3] EXTRACTOR</button>
         <button id="uploaderTabBtn" onclick="switchMode('uploader')" class="tab-btn">[4] TEST UPLOADER</button>
         <button id="managerTabBtn" onclick="switchMode('manager')" class="tab-btn">[5] PURGE MANAGER</button>
+        <button id="expiryTabBtn" onclick="switchMode('expiry')" class="tab-btn">[6] BATCH EXPIRY & MIGRATION</button>
       </div>
 
       <!-- ================= MODE 1: SINGLE LECTURE ================= -->
@@ -405,6 +440,87 @@
         </button>
       </div>
 
+      <!-- ================= MODE 6: BATCH EXPIRY & MIGRATION ================= -->
+      <div id="expirySection" class="hidden">
+        <div style="background: rgba(120, 53, 15, 0.25); border: 1px solid rgba(245, 158, 11, 0.4); padding: 16px; border-radius: 10px; margin-bottom: 18px;">
+          <h3 class="font-orbitron" style="font-size: 14px; color: #fbbf24; margin: 0 0 6px 0;">⏳ BATCH EXPIRY & COMBO ARRAY MIGRATION</h3>
+          <p style="font-size: 12px; color: #cbd5e1; margin: 0; line-height: 1.5;">
+            1. पहले पुराने <b>"combo"</b> वाले कैडेट्स को <b>cds-math, cds-kilo, afcat, capf</b> के अलग-अलग आइटम्स में माइग्रेट करें।<br>
+            2. किसी भी बैच के <b>Delete / Revoke</b> बटन पर क्लिक करने पर उन सभी कैडेट्स के <code>allowedBatches</code> से सिर्फ़ वही बैच हट जाएगा (ताकि ज़रूरत पड़ने पर बाद में वापस ऐड किया जा सके)।
+          </p>
+        </div>
+
+        <!-- Step 1: Migrate old "combo" to individual batch items -->
+        <div style="background: #000; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+          <div style="font-family: 'Orbitron', sans-serif; font-size: 12px; color: #34d399; font-weight: bold; margin-bottom: 4px;">
+            STEP 1: CONVERT OLD "combo" TO [cds-math, cds-kilo, afcat, capf]
+          </div>
+          <div style="font-size: 12px; color: #94a3b8; font-family: monospace; margin-bottom: 10px;">
+            Removes "combo" and adds individual batch keys so each batch can be removed independently.
+          </div>
+          <button onclick="migrateComboToIndividualBatches()" id="migrateComboBtn" class="action-btn" style="background: #fbbf24; color: #000; margin-top: 0;">
+            MIGRATE OLD "combo" CADETS NOW (ONE-TIME)
+          </button>
+        </div>
+
+        <!-- Step 2: Individual Batch Expiry Schedule & Revoke Controls -->
+        <div>
+          <div style="font-family: 'Orbitron', sans-serif; font-size: 12px; color: #f87171; font-weight: bold; margin-bottom: 10px;">
+            STEP 2: BATCH EXPIRY SCHEDULE & MANUAL REVOKE
+          </div>
+
+          <div class="expiry-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">afcat (AFCAT)</div>
+              <div style="font-family: monospace; font-size: 12px; color: #fbbf24;">Scheduled Expiry: 4 February, 12:01 AM</div>
+            </div>
+            <button onclick="revokeBatchFromAllCadets('afcat', '4 February, 12:01 AM', this)" class="revoke-batch-btn">
+              DELETE "afcat" ACCESS
+            </button>
+          </div>
+
+          <div class="expiry-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-math (CDS Mathematics)</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+            </div>
+            <button onclick="revokeBatchFromAllCadets('cds-math', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
+              DELETE "cds-math" ACCESS
+            </button>
+          </div>
+
+          <div class="expiry-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-kilo (CDS OTA)</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+            </div>
+            <button onclick="revokeBatchFromAllCadets('cds-kilo', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
+              DELETE "cds-kilo" ACCESS
+            </button>
+          </div>
+
+          <div class="expiry-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">nda (NDA)</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+            </div>
+            <button onclick="revokeBatchFromAllCadets('nda', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
+              DELETE "nda" ACCESS
+            </button>
+          </div>
+
+          <div class="expiry-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">capf (CAPF)</div>
+              <div style="font-family: monospace; font-size: 12px; color: #60a5fa;">Scheduled Expiry: 8 July, 12:01 AM</div>
+            </div>
+            <button onclick="revokeBatchFromAllCadets('capf', '8 July, 12:01 AM', this)" class="revoke-batch-btn">
+              DELETE "capf" ACCESS
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div id="statusMessage" class="hidden" style="margin-top: 16px; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px;"></div>
 
     </div>
@@ -418,7 +534,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, query, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, query, where, getDocs, updateDoc, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -552,6 +668,8 @@
         "Governance", "Answer Writing"
       ]
     };
+
+    const COMBO_BATCH_ITEMS = ["cds-math", "cds-kilo", "afcat", "capf"];
 
     function populateSubjectDropdown(selectEl, squadron, includeAnyOption = false) {
       if (!selectEl) return;
@@ -707,24 +825,28 @@
       const extractorSec = document.getElementById("extractorSection");
       const uploaderSec = document.getElementById("uploaderSection");
       const managerSec = document.getElementById("managerSection");
+      const expirySec = document.getElementById("expirySection");
       
       const sBtn = document.getElementById("singleTabBtn");
       const bBtn = document.getElementById("bulkTabBtn");
       const eBtn = document.getElementById("extractorTabBtn");
       const uBtn = document.getElementById("uploaderTabBtn");
       const mBtn = document.getElementById("managerTabBtn");
+      const xBtn = document.getElementById("expiryTabBtn");
 
       singleSec.classList.add("hidden");
       bulkSec.classList.add("hidden");
       extractorSec.classList.add("hidden");
       uploaderSec.classList.add("hidden");
       managerSec.classList.add("hidden");
+      expirySec.classList.add("hidden");
       
       sBtn.className = "tab-btn";
       bBtn.className = "tab-btn";
       eBtn.className = "tab-btn";
       uBtn.className = "tab-btn";
       mBtn.className = "tab-btn";
+      xBtn.className = "tab-btn";
 
       if (mode === 'single') {
         singleSec.classList.remove("hidden");
@@ -742,6 +864,9 @@
       } else if (mode === 'manager') {
         managerSec.classList.remove("hidden");
         mBtn.className = "tab-btn active-manager";
+      } else if (mode === 'expiry') {
+        expirySec.classList.remove("hidden");
+        xBtn.className = "tab-btn active-expiry";
       }
     };
 
@@ -1027,6 +1152,123 @@
       } finally {
         btn.innerText = "WIPE SELECTED DATA FROM FIRESTORE";
         btn.disabled = false;
+      }
+    };
+
+    // =========================================================
+    // ONE-TIME MIGRATION: OLD "combo" -> INDIVIDUAL 4 BATCHES
+    // =========================================================
+    window.migrateComboToIndividualBatches = async () => {
+      if (!confirm('Convert all cadets with "combo" into individual batches [cds-math, cds-kilo, afcat, capf] and remove "combo"?')) {
+        return;
+      }
+
+      const btn = document.getElementById("migrateComboBtn");
+      const originalText = btn.innerText;
+      btn.innerText = "MIGRATING...";
+      btn.disabled = true;
+
+      try {
+        const q = query(
+          collection(db, "cadets"),
+          where("allowedBatches", "array-contains", "combo")
+        );
+        const snap = await getDocs(q);
+
+        if (snap.empty) {
+          showStatus('[MIGRATION] No cadets found with "combo".', true);
+          return;
+        }
+
+        let updatedCount = 0;
+        const docs = snap.docs;
+
+        for (let i = 0; i < docs.length; i += 400) {
+          const batch = writeBatch(db);
+          const chunk = docs.slice(i, i + 400);
+
+          chunk.forEach((docSnap) => {
+            const data = docSnap.data() || {};
+            const current = Array.isArray(data.allowedBatches)
+              ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
+              : [];
+
+            const withoutCombo = current.filter(b => b !== "combo" && b !== "");
+            const merged = Array.from(new Set([...withoutCombo, ...COMBO_BATCH_ITEMS]));
+
+            batch.update(doc(db, "cadets", docSnap.id), {
+              allowedBatches: merged,
+              isComboPlan: true
+            });
+            updatedCount++;
+          });
+
+          await batch.commit();
+        }
+
+        showStatus(`[MIGRATION SUCCESS] Updated ${updatedCount} cadet(s) to individual batches [${COMBO_BATCH_ITEMS.join(", ")}].`, true);
+      } catch (err) {
+        showStatus(`[MIGRATION FAILURE] ${err.message}`, false);
+      } finally {
+        btn.innerText = originalText;
+        btn.disabled = false;
+      }
+    };
+
+    // =========================================================
+    // REVOKE SINGLE BATCH ITEM FROM ALL CADETS' allowedBatches
+    // =========================================================
+    window.revokeBatchFromAllCadets = async (batchKey, scheduleLabel, btnEl) => {
+      const cleanBatch = String(batchKey || "").toLowerCase().trim();
+      if (!cleanBatch) return;
+
+      if (!confirm(`Remove "${cleanBatch}" from allowedBatches for ALL cadets who currently have it? (Scheduled expiry: ${scheduleLabel})`)) {
+        return;
+      }
+
+      const prevText = btnEl ? btnEl.innerText : "";
+      if (btnEl) {
+        btnEl.innerText = "REMOVING...";
+        btnEl.disabled = true;
+      }
+
+      try {
+        const q = query(
+          collection(db, "cadets"),
+          where("allowedBatches", "array-contains", cleanBatch)
+        );
+        const snap = await getDocs(q);
+
+        if (snap.empty) {
+          showStatus(`[EXPIRY] No cadets found with "${cleanBatch}" in allowedBatches.`, true);
+          return;
+        }
+
+        let removedCount = 0;
+        const docs = snap.docs;
+
+        for (let i = 0; i < docs.length; i += 400) {
+          const batch = writeBatch(db);
+          const chunk = docs.slice(i, i + 400);
+
+          chunk.forEach((docSnap) => {
+            batch.update(doc(db, "cadets", docSnap.id), {
+              allowedBatches: arrayRemove(cleanBatch)
+            });
+            removedCount++;
+          });
+
+          await batch.commit();
+        }
+
+        showStatus(`[EXPIRY SUCCESS] Removed "${cleanBatch}" from ${removedCount} cadet(s).`, true);
+      } catch (err) {
+        showStatus(`[EXPIRY FAILURE] ${err.message}`, false);
+      } finally {
+        if (btnEl) {
+          btnEl.innerText = prevText;
+          btnEl.disabled = false;
+        }
       }
     };
   </script>
