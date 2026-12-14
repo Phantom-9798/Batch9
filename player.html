@@ -1600,6 +1600,32 @@
       for (var i = 0; i < n; i++) s += TP_PLAYER_NOISE[Math.floor(Math.random() * TP_PLAYER_NOISE.length)];
       return s;
     }
+
+    // CLOAK / UNCLOAK HELPER: Keeps raw IDs out of plain script state and decodes only when mounting player
+    function cloakStreamToken(plainStr) {
+      var s = String(plainStr || "");
+      try {
+        var b64 = btoa(unescape(encodeURIComponent(s))).split("").reverse().join("");
+        return "tp#" + Math.floor(1000 + Math.random() * 9000) + "!" + b64 + "~" + tpRandomNoise(10);
+      } catch (e) {
+        return s;
+      }
+    }
+
+    function uncloakStreamToken(cloakedVal) {
+      var raw = String(cloakedVal || "").trim();
+      if (!raw.startsWith("tp#")) return raw;
+      try {
+        var bangIdx = raw.indexOf("!");
+        var tildeIdx = raw.lastIndexOf("~");
+        if (bangIdx === -1 || tildeIdx <= bangIdx) return raw;
+        var rev = raw.slice(bangIdx + 1, tildeIdx).split("").reverse().join("");
+        return decodeURIComponent(escape(atob(rev)));
+      } catch (e) {
+        return raw;
+      }
+    }
+
     function encodeConfusedPlayerJson(plainStr) {
       var str = String(plainStr || "");
       var salt = Math.floor(100000 + Math.random() * 899999);
@@ -2520,7 +2546,7 @@
         }
         try {
           window.dispatchEvent(new CustomEvent("phantom:gdriveSeek10", {
-            detail: { delta: step, virtualSec: gdriveVirtualSeekSec, fileId: PLAYER.gdriveId }
+            detail: { delta: step, virtualSec: gdriveVirtualSeekSec, fileId: uncloakStreamToken(PLAYER.gdriveId) }
           }));
         } catch (e) {}
         triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
@@ -2859,8 +2885,9 @@
         isGDriveEmbed = true;
         isYouTubeSource = false;
         PLAYER.mode = "gdrive";
-        PLAYER.gdriveId = gdriveId;
-        var gdrivePreviewUrl = "https://drive.google.com/file/d/" + encodeURIComponent(gdriveId) + "/preview";
+        PLAYER.gdriveId = cloakStreamToken(gdriveId);
+        var resolvedDriveId = uncloakStreamToken(PLAYER.gdriveId);
+        var gdrivePreviewUrl = "https://drive.google.com/file/d/" + encodeURIComponent(resolvedDriveId) + "/preview";
         PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(gdrivePreviewUrl);
         applyScreenLockForMode("gdrive");
         applySourceButtonPermissions("gdrive");
@@ -3029,8 +3056,9 @@
         isGDriveEmbed = false;
         isYouTubeSource = true;
         PLAYER.mode = "youtube";
-        PLAYER.ytId = ytId;
-        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(PLAYER.ytId || "");
+        PLAYER.ytId = cloakStreamToken(ytId);
+        var resolvedYtId = uncloakStreamToken(PLAYER.ytId);
+        PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(resolvedYtId || "");
         applyScreenLockForMode("youtube");
         applySourceButtonPermissions("youtube");
         playerRoot.innerHTML = `
@@ -3086,9 +3114,10 @@
               ytInstance.destroy();
             }
           } catch (e) {}
+          var activeVidId = uncloakStreamToken(PLAYER.ytId);
           ytInstance = new YT.Player("ytPlayerFrame", {
             host: "https://www.youtube-nocookie.com",
-            videoId: PLAYER.ytId,
+            videoId: activeVidId,
             playerVars: {
               autoplay: isMobileYtGateBlockingPlayback() ? 0 : 1,
               controls: 0,
@@ -3714,8 +3743,9 @@
       var currentSquadron = getCurrentPlayerSquadron();
       var plainSource = convertJsonSourceToPlayableUrl(PLAYER.lecture.sourceJson || "", PLAYER.lecture.dummyJson || "");
       var fetchTargetUrl = "";
-      if (isGDriveEmbed && PLAYER.gdriveId) {
-        fetchTargetUrl = "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(PLAYER.gdriveId);
+      var activeDriveId = uncloakStreamToken(PLAYER.gdriveId);
+      if (isGDriveEmbed && activeDriveId) {
+        fetchTargetUrl = "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(activeDriveId);
       } else if (plainSource) {
         fetchTargetUrl = plainSource;
       }
