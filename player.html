@@ -1615,13 +1615,42 @@
         letterStream: parts.join(",")
       });
     }
-    function decodeConfusedPlayerJson(rawVal) {
+
+    function parseDummyMetaObject(dummyRaw) {
+      if (!dummyRaw) return null;
+      if (typeof dummyRaw === "object" && Array.isArray(dummyRaw.pos)) {
+        return dummyRaw;
+      }
+      var str = String(dummyRaw).trim();
+      if (!str.startsWith("{")) return null;
+      try {
+        var obj = JSON.parse(str);
+        return obj && Array.isArray(obj.pos) ? obj : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function decodeConfusedPlayerJson(rawVal, dummyRaw) {
       var str = String(rawVal || "").trim();
       if (!str.startsWith("{")) return str;
       try {
         var parsed = JSON.parse(str);
         if (!parsed || typeof parsed.letterStream !== "string") return str;
-        var tokens = parsed.letterStream.split(",");
+
+        var sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
+        var tokens = parsed.letterStream.split(sep);
+        var meta = parseDummyMetaObject(dummyRaw);
+
+        // New ~4,400-word scattered payload with dummyUrl { pos: [...] }
+        if (meta && Array.isArray(meta.pos) && meta.pos.length > 0) {
+          var posDecoded = meta.pos.map(function (idx) {
+            return (typeof idx === "number" && idx >= 0 && idx < tokens.length) ? tokens[idx] : "";
+          }).join("");
+          if (posDecoded) return posDecoded;
+        }
+
+        // Backward-compatible legacy stream decoding for older uploaded lectures
         var out = [];
         for (var i = 0; i < tokens.length; i++) {
           if (typeof tokens[i] === "string" && tokens[i].length === 1) {
@@ -1697,8 +1726,8 @@
       return u;
     }
 
-    function convertJsonSourceToPlayableUrl(rawInput) {
-      var decoded = decodeConfusedPlayerJson(rawInput || "").trim();
+    function convertJsonSourceToPlayableUrl(rawInput, dummyRaw) {
+      var decoded = decodeConfusedPlayerJson(rawInput || "", dummyRaw).trim();
       if (!decoded || decoded === "#") return "";
       try {
         decoded = decodeURIComponent(decoded);
@@ -1740,6 +1769,7 @@
         id: "lec_" + Date.now(),
         title: "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE",
         sourceJson: "",
+        dummyJson: "",
         squadron: getCurrentPlayerSquadron()
       }
     };
@@ -1777,7 +1807,6 @@
 
       var inFs = isAnyFullscreen();
       if (inFs) {
-        // Fullscreen active: unlock button & hide gate so lecture plays
         gateEl.classList.remove("active");
         if (gateBtn) {
           gateBtn.disabled = false;
@@ -1785,7 +1814,6 @@
         }
         triggerAutoPlayNow();
       } else {
-        // Exited or not in fullscreen: pause lecture & show gate with active fullscreen icon button
         gateEl.classList.add("active");
         if (gateBtn) {
           gateBtn.disabled = false;
@@ -1815,7 +1843,7 @@
       var cleanTitle = stripBatchSuffix(fullTitle);
       var subj = String(item.subject || qp.get("subject") || "").trim().toLowerCase();
       var rawLecId = String(item.rawLectureId || item.lecture_id || qp.get("lecture_id") || qp.get("id") || "").trim();
-      var src = decodeConfusedPlayerJson(String(item.sourceJson || item.source || "").trim());
+      var src = decodeConfusedPlayerJson(String(item.sourceJson || item.source || "").trim(), item.dummyJson || "");
       var keys = [];
 
       if (item.id) keys.push(String(item.id));
@@ -1913,7 +1941,7 @@
         title: item.title,
         cleanTitle: cleanTitle,
         subject: subj,
-        source: decodeConfusedPlayerJson(item.sourceJson || item.source || ""),
+        source: decodeConfusedPlayerJson(item.sourceJson || item.source || "", item.dummyJson || ""),
         squadron: item.squadron,
         completed: !!completed,
         keys: keys,
@@ -2106,7 +2134,6 @@
       ov.style.display = "none";
     }
 
-    // CENTER PAUSE / PLAY ICON SYNCED WITH PLAY STATE & BOTTOM PW BAR
     function syncCenterPauseOverlay() {
       var ov = document.getElementById("pwCenterPauseOverlay");
       if (!ov) return;
@@ -2465,7 +2492,6 @@
       refreshCurrentDownloadButtonState();
     }
 
-    // SMOOTH 10s SEEK HELPER (KEEPS PLAYBACK RUNNING IF IT WAS PLAYING)
     function seekBy10SecondsSmooth(deltaSec) {
       var step = Number(deltaSec) || 0;
       if (!step) return;
@@ -2636,7 +2662,6 @@
       });
     }
 
-    // RELIABLE SINGLE CLICK (PLAY/PAUSE) + DOUBLE CLICK/TAP (-10s LEFT / +10s RIGHT)
     function bindPwGestureAndHud(containerId, gestureId) {
       var hudTimer = null;
       var wakeHud = function () {
@@ -2740,11 +2765,19 @@
       }
     }
 
-    async function initPlayerWithSource(rawVideo, rawTitle, lectureId) {
+    async function initPlayerWithSource(rawVideo, rawTitle, lectureId, rawDummyJson) {
+      var dummyInput = rawDummyJson || "";
+      if (!dummyInput) {
+        try {
+          var qpCur = new URLSearchParams(window.location.search);
+          dummyInput = qpCur.get("dummy") || qpCur.get("dummyUrl") || sessionStorage.getItem("phantom_current_dummy") || "";
+        } catch (e) {}
+      }
+
       const encodedJson = rawVideo && String(rawVideo).trim().startsWith("{")
         ? String(rawVideo).trim()
         : encodeConfusedPlayerJson(rawVideo || "");
-      const finalVideo = convertJsonSourceToPlayableUrl(encodedJson);
+      const finalVideo = convertJsonSourceToPlayableUrl(encodedJson, dummyInput);
 
       if (isSourceBlockedForSecurity(rawVideo) || isSourceBlockedForSecurity(encodedJson) || isSourceBlockedForSecurity(finalVideo)) {
         forceBlankAndExitBlockedPlayer();
@@ -2767,6 +2800,7 @@
 
       try {
         sessionStorage.removeItem("phantom_current_video");
+        sessionStorage.removeItem("phantom_current_dummy");
       } catch (e) {}
 
       let decodedTitle = finalTitle;
@@ -2793,6 +2827,7 @@
         rawLectureId: lectureId || "",
         title: decodedTitle,
         sourceJson: encodedJson,
+        dummyJson: dummyInput,
         squadron: activeSquadron
       };
       syncMarkCompletedButtonUI();
@@ -2804,7 +2839,7 @@
       const ytId = extractPlayerYouTubeId(finalVideo);
       const gdriveId = !ytId ? extractGoogleDriveId(finalVideo) : null;
 
-      // 1. GOOGLE DRIVE FRAME (UNTOUCHED LAYOUT)
+      // 1. GOOGLE DRIVE FRAME
       if (gdriveId) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = true;
@@ -2850,7 +2885,7 @@
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveLeftTapZone"), "left");
         bindGDriveEdgeDoubleTap(document.getElementById("gdriveRightTapZone"), "right");
       }
-      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME (SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
+      // 2. INTERNET ARCHIVE / DIRECT MP4 FRAME
       else if (!ytId && isArchiveSource(finalVideo)) {
         isDirectArchiveVideo = true;
         isGDriveEmbed = false;
@@ -2974,7 +3009,7 @@
         }
         startTimerSync();
       }
-      // 3. YOUTUBE FRAME (MOBILE FULLSCREEN ENFORCED + SINGLE CLICK PLAY/PAUSE + DOUBLE CLICK/TAP ±10s)
+      // 3. YOUTUBE FRAME
       else {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
@@ -3130,12 +3165,12 @@
       refreshCurrentDownloadButtonState();
     }
 
-    window.openInPageTacticalPlayer = async function (videoId, title, lectureId) {
+    window.openInPageTacticalPlayer = async function (videoId, title, lectureId, dummyJson) {
       if (isSourceBlockedForSecurity(videoId)) {
         forceBlankAndExitBlockedPlayer();
         return;
       }
-      await initPlayerWithSource(videoId, title, lectureId);
+      await initPlayerWithSource(videoId, title, lectureId, dummyJson);
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -3649,7 +3684,7 @@
       statusEl.innerText = "Download started — saving to ☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ Portal...";
 
       var currentSquadron = getCurrentPlayerSquadron();
-      var plainSource = convertJsonSourceToPlayableUrl(PLAYER.lecture.sourceJson || "");
+      var plainSource = convertJsonSourceToPlayableUrl(PLAYER.lecture.sourceJson || "", PLAYER.lecture.dummyJson || "");
       var fetchTargetUrl = "";
       if (isGDriveEmbed && PLAYER.gdriveId) {
         fetchTargetUrl = "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(PLAYER.gdriveId);
@@ -3754,15 +3789,19 @@
     document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const urlVideo = urlParams.get("video") || urlParams.get("v") || urlParams.get("stream") || urlParams.get("link") || urlParams.get("file_id");
+      const urlDummy = urlParams.get("dummy") || urlParams.get("dummyUrl") || "";
       const urlLectureId = urlParams.get("lecture_id") || urlParams.get("id") || "";
       const urlTitle = urlParams.get("title");
       const storedVideo = sessionStorage.getItem("phantom_current_video");
+      const storedDummy = sessionStorage.getItem("phantom_current_dummy") || "";
       const storedTitle = sessionStorage.getItem("phantom_current_title");
       const rawInput = urlVideo || storedVideo || "";
+      const rawDummy = urlDummy || storedDummy || "";
       const finalTitle = urlTitle || storedTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
 
       try {
         sessionStorage.removeItem("phantom_current_video");
+        sessionStorage.removeItem("phantom_current_dummy");
       } catch (e) {}
 
       if (isSourceBlockedForSecurity(rawInput)) {
@@ -3771,7 +3810,7 @@
       }
 
       if (rawInput) {
-        await initPlayerWithSource(rawInput, finalTitle, urlLectureId);
+        await initPlayerWithSource(rawInput, finalTitle, urlLectureId, rawDummy);
       }
 
       const isOfflineMode = urlParams.get("offline") === "1";
