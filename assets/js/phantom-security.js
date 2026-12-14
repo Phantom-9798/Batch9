@@ -1,12 +1,14 @@
 (() => {
   'use strict';
 
+  const THREAT_MESSAGE = 'Developer tools detected. Baap se hosiyari nhi bete';
+
   let securityTriggered = false;
   let networkBlocked = false;
   window.__phantomAllowNavigation = false;
 
-  const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
   const NativeXHR = typeof window.XMLHttpRequest === 'function' ? window.XMLHttpRequest : null;
+  const nativeAlert = typeof window.alert === 'function' ? window.alert.bind(window) : null;
 
   window.phantomNavigate = function (url) {
     window.__phantomAllowNavigation = true;
@@ -16,9 +18,7 @@
   function clearConsoleSafe() {
     try {
       console.clear();
-    } catch (err) {
-      // Ignore console clear restrictions
-    }
+    } catch (err) {}
   }
 
   function isAuthEntryPage() {
@@ -35,51 +35,113 @@
     }
   }
 
-  function pauseAllMediaImmediately() {
+  function showThreatNotification(reasonText) {
+    const msg = reasonText || THREAT_MESSAGE;
+
     try {
-      const videos = document.querySelectorAll('video, audio');
-      videos.forEach((mediaEl) => {
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification('TEAM PHANTOM', {
+          body: msg,
+          silent: false
+        });
+      }
+    } catch (err) {}
+
+    try {
+      const banner = document.createElement('div');
+      banner.id = 'phantomSecurityAlertBanner';
+      banner.textContent = msg;
+      banner.style.cssText = [
+        'position:fixed',
+        'top:0',
+        'left:0',
+        'right:0',
+        'z-index:2147483647',
+        'background:#7f1d1d',
+        'color:#ffffff',
+        'font-family:monospace',
+        'font-size:15px',
+        'font-weight:900',
+        'padding:14px 18px',
+        'text-align:center',
+        'border-bottom:2px solid #f87171',
+        'box-shadow:0 8px 30px rgba(0,0,0,0.9)'
+      ].join(';');
+      if (document.body || document.documentElement) {
+        (document.body || document.documentElement).appendChild(banner);
+      }
+    } catch (err) {}
+
+    try {
+      if (nativeAlert) {
+        nativeAlert(msg);
+      }
+    } catch (err) {}
+  }
+
+  function killAllMediaAndFramesNow() {
+    try {
+      const mediaEls = document.querySelectorAll('video, audio');
+      mediaEls.forEach((el) => {
         try {
-          if (typeof mediaEl.pause === 'function') {
-            mediaEl.pause();
-          }
-          mediaEl.muted = true;
-          mediaEl.src = '';
-          mediaEl.removeAttribute('src');
-          if (typeof mediaEl.load === 'function') {
-            mediaEl.load();
-          }
+          if (typeof el.pause === 'function') el.pause();
+          el.muted = true;
+          el.currentTime = 0;
+          el.src = '';
+          el.removeAttribute('src');
+          if (typeof el.load === 'function') el.load();
+          el.remove();
         } catch (err) {}
       });
     } catch (err) {}
 
     try {
-      const iframes = document.querySelectorAll('iframe');
-      iframes.forEach((frameEl) => {
+      const frames = document.querySelectorAll('iframe');
+      frames.forEach((frame) => {
         try {
-          if (frameEl.contentWindow && typeof frameEl.contentWindow.postMessage === 'function') {
-            frameEl.contentWindow.postMessage(
+          if (frame.contentWindow && typeof frame.contentWindow.postMessage === 'function') {
+            frame.contentWindow.postMessage(
               JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
               '*'
             );
-            frameEl.contentWindow.postMessage(
+            frame.contentWindow.postMessage(
               JSON.stringify({ event: 'command', func: 'stopVideo', args: [] }),
               '*'
             );
           }
-          frameEl.src = 'about:blank';
-          frameEl.removeAttribute('src');
+          frame.src = 'about:blank';
+          frame.removeAttribute('src');
+          frame.remove();
+        } catch (err) {}
+      });
+    } catch (err) {}
+
+    try {
+      const playerRoots = document.querySelectorAll(
+        '#playerRoot, #ytPlayerFrame, #archiveVideo, #phantomConsoleScreen, #phantomInPagePlayerStage'
+      );
+      playerRoots.forEach((node) => {
+        try {
+          if (node.id === 'playerRoot' || node.id === 'ytPlayerFrame') {
+            node.innerHTML = '';
+          } else {
+            node.remove();
+          }
         } catch (err) {}
       });
     } catch (err) {}
   }
 
-  function blockNetworkAndClearView() {
+  function lockDownNetworkAndStorage() {
     networkBlocked = true;
 
     try {
       window.fetch = function () {
-        return Promise.reject(new Error('Network blocked by security protocol'));
+        return Promise.reject(new Error('Blocked by security protocol'));
       };
     } catch (err) {}
 
@@ -98,7 +160,23 @@
       } catch (err) {}
     }
 
-    pauseAllMediaImmediately();
+    try {
+      if (navigator && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon = function () {
+          return false;
+        };
+      }
+    } catch (err) {}
+
+    try {
+      if (typeof window.EventSource === 'function') {
+        window.EventSource = function () {
+          throw new Error('Blocked by security protocol');
+        };
+      }
+    } catch (err) {}
+
+    killAllMediaAndFramesNow();
 
     try {
       if (typeof window.stop === 'function') {
@@ -107,33 +185,36 @@
     } catch (err) {}
 
     clearConsoleSafe();
+
     try {
       localStorage.removeItem('phantom_session_token');
       localStorage.removeItem('phantom_uid');
+      localStorage.removeItem('phantom_user_email');
       localStorage.clear();
       sessionStorage.clear();
-    } catch (err) {
-      // Ignore storage access errors
-    }
+    } catch (err) {}
+
     try {
       if (document.body) {
         document.body.innerHTML = '';
+        document.body.style.background = '#000000';
       }
-    } catch (err) {
-      // Ignore DOM clear errors
-    }
+    } catch (err) {}
+
     clearConsoleSafe();
   }
 
   function redirectToLoginPage() {
     window.__phantomAllowNavigation = true;
     clearConsoleSafe();
+
     if (isAuthEntryPage()) {
       try {
         window.location.reload();
       } catch (err) {}
       return;
     }
+
     try {
       window.location.replace('login.html');
     } catch (err) {
@@ -145,11 +226,12 @@
     }
   }
 
-  function autoLogoutOnThreat() {
+  function autoLogoutOnThreat(reasonText) {
     if (securityTriggered) return;
     securityTriggered = true;
-    pauseAllMediaImmediately();
-    blockNetworkAndClearView();
+    killAllMediaAndFramesNow();
+    showThreatNotification(reasonText || THREAT_MESSAGE);
+    lockDownNetworkAndStorage();
     redirectToLoginPage();
   }
 
@@ -230,7 +312,7 @@
         event.preventDefault();
         event.stopPropagation();
         if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-        autoLogoutOnThreat();
+        autoLogoutOnThreat(THREAT_MESSAGE);
         return false;
       }
     },
@@ -254,8 +336,8 @@
     const start = performance.now();
     debugger;
     const elapsed = performance.now() - start;
-    if (elapsed > 50) {
-      autoLogoutOnThreat();
+    if (elapsed > 45) {
+      autoLogoutOnThreat(THREAT_MESSAGE);
     }
   }
 
@@ -263,16 +345,16 @@
     if (securityTriggered) return;
 
     if (detectDownloaderInjection()) {
-      autoLogoutOnThreat();
+      autoLogoutOnThreat(THREAT_MESSAGE);
       return;
     }
 
     runDebuggerTrap();
-  }, 350);
+  }, 250);
 
   setInterval(() => {
     if (!securityTriggered) {
       clearConsoleSafe();
     }
-  }, 1200);
+  }, 1000);
 })();
