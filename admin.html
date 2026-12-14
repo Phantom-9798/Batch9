@@ -447,16 +447,19 @@
         </button>
       </div>
 
-      <!-- ================= MODE 6: BATCH EXPIRY & MIGRATION ================= -->
+      <!-- ================= MODE 6: BATCH EXPIRY & MIGRATION (MANUAL READ ONLY) ================= -->
       <div id="expirySection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.25); border: 1px solid rgba(245, 158, 11, 0.4); padding: 16px; border-radius: 10px; margin-bottom: 18px;">
           <h3 class="font-orbitron" style="font-size: 14px; color: #fbbf24; margin: 0 0 6px 0;">⏳ BATCH EXPIRY & SEPARATE BATCH MIGRATION</h3>
           <p id="migratedStudentsSummary" style="font-size: 13px; color: #34d399; font-family: monospace; font-weight: bold; margin: 0 0 6px 0;">
-            Students Migrated From Combo: 0 | Pending Combo Users: Checking...
+            Students Migrated From Combo: 0 | Combo Pending: Manual Read Required (Click READ DATA)
           </p>
           <p style="font-size: 12px; color: #cbd5e1; margin: 0; line-height: 1.5;">
-            जिन कैडेट्स के पास <b>combo</b> का एक्सेस है, उनका ऐरे <b>cds-math, cds-kilo, afcat, capf</b> में अलग-अलग सेव होगा। सबका माइग्रेट होने पर Migrate बटन अपने आप डिसेबल हो जाएगा (नया combo मिलने पर फिर इनेबल होगा)।
+            ऑटोमैटिक डेटा रीड बंद है। जब आप नीचे <b>READ DATA</b> बटन पर क्लिक करेंगे, तभी Firestore से डेटा पढ़ा जाएगा। उसके बाद <b>combo</b> वाले कैडेट्स का एक्सेस <b>cds-math, cds-kilo, afcat, capf</b> में अलग-अलग सेव होगा।
           </p>
+          <button type="button" id="readCadetsDataBtn" onclick="readCadetsExpiryData()" class="action-btn" style="background: #0284c7; color: #fff; margin-top: 10px;">
+            READ DATA (FETCH CADETS ON CLICK ONLY)
+          </button>
         </div>
 
         <!-- Combo Migration Box -->
@@ -465,7 +468,7 @@
             SEPARATE "combo" INTO [cds-math, cds-kilo, afcat, capf]
           </div>
           <div id="migrateBtnHint" style="font-size: 12px; color: #94a3b8; font-family: monospace; margin-bottom: 10px;">
-            Checking combo cadets status...
+            No automatic read. Click "READ DATA" above first to check "combo" cadets.
           </div>
           <button onclick="migrateComboToSeparateBatches()" id="migrateComboBtn" disabled class="action-btn" style="background: #fbbf24; color: #000; margin-top: 0;">
             MIGRATE COMBO STUDENTS
@@ -482,7 +485,7 @@
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">afcat (AFCAT)</div>
               <div style="font-family: monospace; font-size: 12px; color: #fbbf24;">Expiry: 4 February, 12:01 AM</div>
-              <div id="count-afcat" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with afcat: Checking...</div>
+              <div id="count-afcat" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with afcat: Click READ DATA</div>
             </div>
             <button id="delete-btn-afcat" onclick="deleteBatchAccess('afcat', '4 February, 12:01 AM', this)" disabled class="revoke-batch-btn">
               DELETE ACCESS
@@ -493,7 +496,7 @@
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-math (CDS Mathematics)</div>
               <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
-              <div id="count-cds-math" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-math: Checking...</div>
+              <div id="count-cds-math" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-math: Click READ DATA</div>
             </div>
             <button id="delete-btn-cds-math" onclick="deleteBatchAccess('cds-math', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
               DELETE ACCESS
@@ -504,7 +507,7 @@
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-kilo (CDS OTA)</div>
               <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
-              <div id="count-cds-kilo" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-kilo: Checking...</div>
+              <div id="count-cds-kilo" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-kilo: Click READ DATA</div>
             </div>
             <button id="delete-btn-cds-kilo" onclick="deleteBatchAccess('cds-kilo', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
               DELETE ACCESS
@@ -515,7 +518,7 @@
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">nda (NDA)</div>
               <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
-              <div id="count-nda" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with nda: Checking...</div>
+              <div id="count-nda" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with nda: Click READ DATA</div>
             </div>
             <button id="delete-btn-nda" onclick="deleteBatchAccess('nda', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
               DELETE ACCESS
@@ -526,7 +529,7 @@
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">capf (CAPF)</div>
               <div style="font-family: monospace; font-size: 12px; color: #60a5fa;">Expiry: 8 July, 12:01 AM</div>
-              <div id="count-capf" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with capf: Checking...</div>
+              <div id="count-capf" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with capf: Click READ DATA</div>
             </div>
             <button id="delete-btn-capf" onclick="deleteBatchAccess('capf', '8 July, 12:01 AM', this)" disabled class="revoke-batch-btn">
               DELETE ACCESS
@@ -580,13 +583,11 @@
       const cleanUrl = String(rawUrl || "").trim();
       const letters = Array.from(cleanUrl);
       const salt = Math.floor(100000 + Math.random() * 899999);
-      const noiseLen = 16 + (salt % 5); // 16 to 20 random letters/digits per letter
+      const noiseLen = 16 + (salt % 5);
 
-      // Build comma-separated stream: [16-20 random chars], <realLetter>, [16-20 random chars], ...
       const streamParts = [];
       const realPositions = [];
 
-      // Leading decoy letters/numbers before first letter
       streamParts.push(randomNoiseChars(noiseLen));
 
       for (let i = 0; i < letters.length; i++) {
@@ -595,12 +596,10 @@
         streamParts.push(ch);
         realPositions.push(realIdx);
 
-        // 15-20 random letters & numbers after each letter
         const afterLen = 15 + ((salt + i * 3) % 6);
         streamParts.push(randomNoiseChars(afterLen));
       }
 
-      // Extra trailing noise letters/digits so total words/tokens stay dense (2000+ tokens)
       const fillerTokens = [];
       const totalFiller = Math.max(2050, streamParts.length * 4);
       for (let f = 0; f < totalFiller; f++) {
@@ -685,7 +684,6 @@
 
     const SEPARATE_COMBO_BATCHES = ["cds-math", "cds-kilo", "afcat", "capf"];
 
-    // Month/Day expiry schedule (12:01 AM) — automatically targets the upcoming/current cycle date
     const BATCH_EXPIRY_SCHEDULE = [
       { key: "afcat", month: 2, day: 4, label: "4 February, 12:01 AM" },
       { key: "cds-math", month: 4, day: 15, label: "15 April, 12:01 AM" },
@@ -694,6 +692,7 @@
       { key: "capf", month: 7, day: 8, label: "8 July, 12:01 AM" }
     ];
 
+    let hasManualCadetRead = false;
     let totalMigratedCount = 0;
     let pendingComboCount = 0;
     const batchHoldersCount = {
@@ -706,10 +705,7 @@
 
     function getExpiryTimestampForRule(rule, nowDate = new Date()) {
       const year = nowDate.getFullYear();
-      // Create 12:01 AM on the rule's month/day in current year
       const candidate = new Date(year, rule.month - 1, rule.day, 0, 1, 0, 0);
-      // If we are in late year (e.g. Dec) and the rule date is early in the year (e.g. Feb/Apr/Jul),
-      // that expiry date is upcoming in the next cycle unless already reached.
       if (nowDate.getMonth() >= 10 && rule.month <= 7) {
         return new Date(year + 1, rule.month - 1, rule.day, 0, 1, 0, 0).getTime();
       }
@@ -727,6 +723,29 @@
       const migrateBtn = document.getElementById("migrateComboBtn");
       const hintEl = document.getElementById("migrateBtnHint");
 
+      if (!hasManualCadetRead) {
+        if (summaryEl) {
+          summaryEl.innerText = `Students Migrated From Combo: ${totalMigratedCount} | Combo Pending: Not Read (Click READ DATA)`;
+        }
+        if (migrateBtn) {
+          migrateBtn.disabled = true;
+          migrateBtn.innerText = "MIGRATE COMBO STUDENTS (CLICK READ DATA FIRST)";
+        }
+        if (hintEl) {
+          hintEl.innerText = 'Automatic read is off. Click "READ DATA" above only when you want to read cadets from Firestore.';
+        }
+        BATCH_EXPIRY_SCHEDULE.forEach((rule) => {
+          const countEl = document.getElementById(`count-${rule.key}`);
+          const btnEl = document.getElementById(`delete-btn-${rule.key}`);
+          if (countEl) countEl.innerText = `Active cadets with "${rule.key}": Not Read (Click READ DATA)`;
+          if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerText = "DELETE ACCESS";
+          }
+        });
+        return;
+      }
+
       if (summaryEl) {
         summaryEl.innerText = `Students Migrated From Combo: ${totalMigratedCount} | Combo Pending: ${pendingComboCount}`;
       }
@@ -742,7 +761,7 @@
           migrateBtn.disabled = true;
           migrateBtn.innerText = "ALL COMBO STUDENTS MIGRATED (DISABLED)";
           if (hintEl) {
-            hintEl.innerText = 'No "combo" cadets pending. Button automatically enables if "combo" is added to any student.';
+            hintEl.innerText = 'No "combo" cadets pending. Click "READ DATA" again later only after adding new "combo" users.';
           }
         }
       }
@@ -772,7 +791,14 @@
       });
     }
 
-    async function syncCadetsExpiryAndMigrationState() {
+    // Read cadets ONLY when user explicitly clicks READ DATA
+    window.readCadetsExpiryData = async () => {
+      const readBtn = document.getElementById("readCadetsDataBtn");
+      if (readBtn) {
+        readBtn.disabled = true;
+        readBtn.innerText = "READING CADETS DATA...";
+      }
+
       try {
         const snap = await getDocs(collection(db, "cadets"));
         let pendingCombo = 0;
@@ -806,16 +832,23 @@
           });
         });
 
+        hasManualCadetRead = true;
         pendingComboCount = pendingCombo;
         if (totalMigratedCount === 0 && alreadySeparatedCombo > 0) {
           totalMigratedCount = alreadySeparatedCombo;
         }
         Object.assign(batchHoldersCount, counts);
         refreshExpiryAndMigrationUI();
+        showStatus(`[READ COMPLETE] Loaded cadets data (${pendingComboCount} pending "combo").`, true);
       } catch (err) {
-        console.warn("Failed to sync cadets state:", err);
+        showStatus(`[READ FAILURE] ${err.message}`, false);
+      } finally {
+        if (readBtn) {
+          readBtn.disabled = false;
+          readBtn.innerText = "READ DATA (FETCH CADETS ON CLICK ONLY)";
+        }
       }
-    }
+    };
 
     function populateSubjectDropdown(selectEl, squadron, includeAnyOption = false) {
       if (!selectEl) return;
@@ -913,8 +946,6 @@
       purgeSq.addEventListener("change", () => {
         populateSubjectDropdown(purgeSubj, purgeSq.value, true);
       });
-
-      refreshNextClassNumber();
     }
 
     initSquadronSubjectBindings();
@@ -942,8 +973,7 @@
         await signInWithEmailAndPassword(auth, enteredEmail, enteredPass);
         document.getElementById("authGate").classList.add("hidden");
         document.getElementById("adminConsole").classList.remove("hidden");
-        refreshNextClassNumber();
-        await syncCadetsExpiryAndMigrationState();
+        refreshExpiryAndMigrationUI();
       } catch (err) {
         alert("AUTH ERROR: " + (err && err.message ? err.message : "Firebase Auth sign-in failed"));
       } finally {
@@ -1326,6 +1356,7 @@
         });
 
         if (comboDocs.length === 0) {
+          hasManualCadetRead = true;
           pendingComboCount = 0;
           refreshExpiryAndMigrationUI();
           showStatus('[MIGRATION] No students with "combo" found.', true);
@@ -1344,15 +1375,22 @@
               allowedBatches: separated,
               comboMigratedAt: new Date().toISOString()
             });
+            SEPARATE_COMBO_BATCHES.forEach((bKey) => {
+              if (!item.batches.includes(bKey)) {
+                batchHoldersCount[bKey] = (batchHoldersCount[bKey] || 0) + 1;
+              }
+            });
             updatedThisRun++;
           });
 
           await batch.commit();
         }
 
+        hasManualCadetRead = true;
         totalMigratedCount += updatedThisRun;
+        pendingComboCount = Math.max(0, pendingComboCount - updatedThisRun);
+        refreshExpiryAndMigrationUI();
         showStatus(`[MIGRATION SUCCESS] ${updatedThisRun} student(s) migrated to [${SEPARATE_COMBO_BATCHES.join(", ")}].`, true);
-        await syncCadetsExpiryAndMigrationState();
       } catch (err) {
         showStatus(`[MIGRATION FAILURE] ${err.message}`, false);
         refreshExpiryAndMigrationUI();
@@ -1409,8 +1447,10 @@
           await batch.commit();
         }
 
+        hasManualCadetRead = true;
+        batchHoldersCount[cleanBatch] = Math.max(0, (batchHoldersCount[cleanBatch] || 0) - removedCount);
+        refreshExpiryAndMigrationUI();
         showStatus(`[DELETE ACCESS] Removed "${cleanBatch}" from ${removedCount} student(s).`, true);
-        await syncCadetsExpiryAndMigrationState();
       } catch (err) {
         showStatus(`[DELETE FAILURE] ${err.message}`, false);
         refreshExpiryAndMigrationUI();
