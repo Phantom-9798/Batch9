@@ -35,52 +35,28 @@
     }
   }
 
-  function showThreatNotification(reasonText) {
-    const msg = reasonText || THREAT_MESSAGE;
-
+  function isLikelyDesktopBrowser() {
     try {
-      if (
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
-      ) {
-        new Notification('TEAM PHANTOM', {
-          body: msg,
-          silent: false
-        });
-      }
-    } catch (err) {}
+      const ua = String(navigator.userAgent || '');
+      const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+      const isCoarsePointer =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      return !isMobileUa && !isCoarsePointer;
+    } catch (err) {
+      return true;
+    }
+  }
 
+  function hasDockedDevToolsSizeDelta() {
+    if (!isLikelyDesktopBrowser()) return false;
     try {
-      const banner = document.createElement('div');
-      banner.id = 'phantomSecurityAlertBanner';
-      banner.textContent = msg;
-      banner.style.cssText = [
-        'position:fixed',
-        'top:0',
-        'left:0',
-        'right:0',
-        'z-index:2147483647',
-        'background:#7f1d1d',
-        'color:#ffffff',
-        'font-family:monospace',
-        'font-size:15px',
-        'font-weight:900',
-        'padding:14px 18px',
-        'text-align:center',
-        'border-bottom:2px solid #f87171',
-        'box-shadow:0 8px 30px rgba(0,0,0,0.9)'
-      ].join(';');
-      if (document.body || document.documentElement) {
-        (document.body || document.documentElement).appendChild(banner);
-      }
-    } catch (err) {}
-
-    try {
-      if (nativeAlert) {
-        nativeAlert(msg);
-      }
-    } catch (err) {}
+      const widthDelta = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
+      const heightDelta = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
+      return widthDelta > 180 || heightDelta > 220;
+    } catch (err) {
+      return false;
+    }
   }
 
   function killAllMediaAndFramesNow() {
@@ -184,8 +160,6 @@
       }
     } catch (err) {}
 
-    clearConsoleSafe();
-
     try {
       localStorage.removeItem('phantom_session_token');
       localStorage.removeItem('phantom_uid');
@@ -200,13 +174,10 @@
         document.body.style.background = '#000000';
       }
     } catch (err) {}
-
-    clearConsoleSafe();
   }
 
   function redirectToLoginPage() {
     window.__phantomAllowNavigation = true;
-    clearConsoleSafe();
 
     if (isAuthEntryPage()) {
       try {
@@ -229,10 +200,33 @@
   function autoLogoutOnThreat(reasonText) {
     if (securityTriggered) return;
     securityTriggered = true;
+
+    const msg = reasonText || THREAT_MESSAGE;
+
     killAllMediaAndFramesNow();
-    showThreatNotification(reasonText || THREAT_MESSAGE);
     lockDownNetworkAndStorage();
+
+    try {
+      if (nativeAlert) {
+        nativeAlert(msg);
+      }
+    } catch (err) {}
+
     redirectToLoginPage();
+  }
+
+  function runConsoleGetterProbe() {
+    if (securityTriggered) return;
+    try {
+      const probe = {};
+      Object.defineProperty(probe, 'id', {
+        get() {
+          autoLogoutOnThreat(THREAT_MESSAGE);
+          return '';
+        }
+      });
+      console.debug(probe);
+    } catch (err) {}
   }
 
   const nativeOpen = window.open.bind(window);
@@ -319,6 +313,12 @@
     true
   );
 
+  window.addEventListener('resize', () => {
+    if (!securityTriggered && hasDockedDevToolsSizeDelta()) {
+      autoLogoutOnThreat(THREAT_MESSAGE);
+    }
+  });
+
   function detectDownloaderInjection() {
     try {
       return Boolean(
@@ -336,7 +336,7 @@
     const start = performance.now();
     debugger;
     const elapsed = performance.now() - start;
-    if (elapsed > 45) {
+    if (elapsed > 35) {
       autoLogoutOnThreat(THREAT_MESSAGE);
     }
   }
@@ -349,6 +349,12 @@
       return;
     }
 
+    if (hasDockedDevToolsSizeDelta()) {
+      autoLogoutOnThreat(THREAT_MESSAGE);
+      return;
+    }
+
+    runConsoleGetterProbe();
     runDebuggerTrap();
   }, 250);
 
