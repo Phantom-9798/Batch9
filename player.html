@@ -1618,13 +1618,15 @@
 
     function parseDummyMetaObject(dummyRaw) {
       if (!dummyRaw) return null;
+      if (Array.isArray(dummyRaw)) return { pos: dummyRaw };
       if (typeof dummyRaw === "object" && Array.isArray(dummyRaw.pos)) {
         return dummyRaw;
       }
       var str = String(dummyRaw).trim();
-      if (!str.startsWith("{")) return null;
+      if (!str.startsWith("{") && !str.startsWith("[")) return null;
       try {
         var obj = JSON.parse(str);
+        if (Array.isArray(obj)) return { pos: obj };
         return obj && Array.isArray(obj.pos) ? obj : null;
       } catch (e) {
         return null;
@@ -1641,14 +1643,14 @@
 
         var sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
         var tokens = parsed.letterStream.split(sep);
-        var meta = parseDummyMetaObject(dummyRaw || parsed.dummyUrl || parsed.pos);
+        var meta = parseDummyMetaObject(dummyRaw || parsed.dummyUrl || parsed.dummy || parsed.pos);
 
         // New ~4,400-word scattered payload with dummyUrl { pos: [...] }
         if (meta && Array.isArray(meta.pos) && meta.pos.length > 0) {
           var posDecoded = meta.pos.map(function (idx) {
             var nIdx = Number(idx);
             return (Number.isInteger(nIdx) && nIdx >= 0 && nIdx < tokens.length) ? tokens[nIdx] : "";
-          }).join("");
+          }).join("").trim();
           if (posDecoded) return posDecoded;
         }
 
@@ -1659,7 +1661,7 @@
             out.push(tokens[i]);
           }
         }
-        return out.join("") || str;
+        return out.join("").trim() || str;
       } catch (e) {
         return str;
       }
@@ -1729,7 +1731,11 @@
     }
 
     function convertJsonSourceToPlayableUrl(rawInput, dummyRaw) {
-      var decoded = decodeConfusedPlayerJson(rawInput || "", dummyRaw).trim();
+      var trimmedRaw = String(rawInput || "").trim();
+      if (!trimmedRaw || trimmedRaw === "#") return "";
+      var decoded = trimmedRaw.startsWith("{")
+        ? decodeConfusedPlayerJson(trimmedRaw, dummyRaw).trim()
+        : trimmedRaw;
       if (!decoded || decoded === "#") return "";
       try {
         if (/^https?%3A/i.test(decoded)) {
@@ -2778,10 +2784,14 @@
         } catch (e) {}
       }
 
-      const encodedJson = rawVideo && String(rawVideo).trim().startsWith("{")
-        ? String(rawVideo).trim()
-        : encodeConfusedPlayerJson(rawVideo || "");
-      const finalVideo = convertJsonSourceToPlayableUrl(encodedJson, dummyInput);
+      var trimmedRaw = String(rawVideo || "").trim();
+      var isRawJsonPayload = trimmedRaw.startsWith("{");
+      const encodedJson = isRawJsonPayload
+        ? trimmedRaw
+        : encodeConfusedPlayerJson(trimmedRaw);
+      const finalVideo = isRawJsonPayload
+        ? convertJsonSourceToPlayableUrl(trimmedRaw, dummyInput)
+        : convertJsonSourceToPlayableUrl(trimmedRaw, "");
 
       if (isSourceBlockedForSecurity(rawVideo) || isSourceBlockedForSecurity(encodedJson) || isSourceBlockedForSecurity(finalVideo)) {
         forceBlankAndExitBlockedPlayer();
