@@ -42,24 +42,29 @@ body::before, body::after, #starBubbleCanvas, #tpStarfield,
   display: none !important;
 }
 
-/* Upward Bright Golden Stars (Lightweight CSS transform only, auto-injected cleanly) */
+/* Upward Bright Golden Stars (Lightweight CSS transform only) */
 .tp-golden-stars-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  display: block !important;
 }
 
 .tp-golden-star {
-  position: absolute;
-  bottom: -16px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffbe0 0%, #ffd54f 55%, rgba(255, 193, 7, 0) 100%);
-  box-shadow: 0 0 6px rgba(255, 215, 79, 0.85);
-  opacity: 0;
-  will-change: transform, opacity;
-  animation: tpStarRise linear infinite;
+  position: absolute !important;
+  bottom: -16px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, #fffbe0 0%, #ffd54f 58%, rgba(255, 193, 7, 0) 100%) !important;
+  box-shadow: 0 0 6px rgba(255, 215, 79, 0.85) !important;
+  opacity: 0 !important;
+  will-change: transform, opacity !important;
+  animation-name: tpStarRise !important;
+  animation-timing-function: linear !important;
+  animation-iteration-count: infinite !important;
 }
 
 @keyframes tpStarRise {
@@ -321,9 +326,9 @@ body:has(#batchTitle) [onclick="window.selectMode('recorded')"] > button {
 }
 body:has(#batchTitle) [onclick="window.selectMode('recorded')"] h3 { color: #f8fafc !important; }
 
-/* Welcome Popup Distinct Button Colors */
+/* Welcome Popup Distinct Button Colors (Emerald Green vs Royal Blue) */
 #phantomWhatsAppModal a[href*="whatsapp"] {
-  background: linear-gradient(110deg, #059669 0%, #10b981 100%) !important;
+  background: linear-gradient(110deg, #047857 0%, #10b981 100%) !important;
   color: #ecfdf5 !important;
   border: 1px solid #34d399 !important;
 }
@@ -334,7 +339,7 @@ body:has(#batchTitle) [onclick="window.selectMode('recorded')"] h3 { color: #f8f
 }
 #phantomWhatsAppModal button[onclick*="closePhantomModal"] {
   background: linear-gradient(110deg, #1d4ed8 0%, #0284c7 100%) !important;
-  color: #f0f9ff !important;
+  color: #eff6ff !important;
   border: 1px solid #38bdf8 !important;
 }
 #phantomWhatsAppModal button[onclick*="closePhantomModal"]:hover {
