@@ -65,6 +65,22 @@
       return "";
     };
 
+    // PURGE ALL OLD LECTURE CACHES SO UPDATED FIRESTORE LECTURES LOAD IMMEDIATELY
+    (function purgeStaleLectureCaches() {
+      try {
+        [localStorage, sessionStorage].forEach((store) => {
+          const keysToDelete = [];
+          for (let i = 0; i < store.length; i++) {
+            const k = store.key(i);
+            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v6_")) {
+              keysToDelete.push(k);
+            }
+          }
+          keysToDelete.forEach((k) => store.removeItem(k));
+        });
+      } catch (e) {}
+    })();
+
     function parseDummyPosArray(dummyRaw) {
       if (!dummyRaw) return null;
       if (typeof dummyRaw === "object" && Array.isArray(dummyRaw.pos)) {
@@ -82,23 +98,26 @@
 
     function decodeCharChainUrl(rawVal, dummyRaw) {
       const str = String(rawVal || "").trim();
-      if (!str.startsWith("{")) return str;
+      if (!str || !str.startsWith("{")) return str;
       try {
         const parsed = JSON.parse(str);
         if (!parsed || typeof parsed.letterStream !== "string") return str;
 
         const sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
         const tokens = parsed.letterStream.split(sep);
-        const posArr = parseDummyPosArray(dummyRaw);
+        const posArr = parseDummyPosArray(dummyRaw || parsed.dummyUrl || parsed.pos);
 
         if (posArr && posArr.length > 0) {
           const posDecoded = posArr
-            .map((idx) => (typeof idx === "number" && idx >= 0 && idx < tokens.length ? tokens[idx] : ""))
+            .map((idx) => {
+              const numIdx = Number(idx);
+              return Number.isInteger(numIdx) && numIdx >= 0 && numIdx < tokens.length ? tokens[numIdx] : "";
+            })
             .join("");
           if (posDecoded) return posDecoded;
         }
 
-        // Legacy fallback for older uploaded lectures
+        // Legacy fallback for older uploaded lectures (single-char tokens)
         const extracted = [];
         for (let i = 0; i < tokens.length; i++) {
           const tok = tokens[i];
@@ -113,8 +132,13 @@
     }
 
     function normalizeJsonToStreamingUrl(rawVal, dummyRaw) {
-      const decoded = decodeCharChainUrl(rawVal, dummyRaw).trim();
+      let decoded = decodeCharChainUrl(rawVal, dummyRaw).trim();
       if (!decoded || decoded === "#") return "";
+      try {
+        if (/^https?%3A/i.test(decoded)) {
+          decoded = decodeURIComponent(decoded);
+        }
+      } catch (e) {}
       const detailsMatch = decoded.match(/archive\.org\/(?:details|embed)\/([^\/?#]+)(?:\/(.*))?/i);
       if (detailsMatch && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
         const itemId = detailsMatch[1];
@@ -572,7 +596,7 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v5_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v6_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
     function readValidLectureCache(cacheKey) {
@@ -638,7 +662,9 @@
         if (normTargetMode && docMode && docMode !== normTargetMode && docMode !== "both" && docMode !== "all") return;
 
         const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || "").trim();
-        const dummyUrl = typeof d.dummyUrl === "string" ? d.dummyUrl.trim() : "";
+        const dummyUrl = typeof d.dummyUrl === "string"
+          ? d.dummyUrl.trim()
+          : (d.dummyUrl && typeof d.dummyUrl === "object" ? JSON.stringify(d.dummyUrl) : "");
         const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
         const dedupeKey = (vUrl || rawTitle.toLowerCase() || docId);
         if (seenKeys.has(dedupeKey)) return;
@@ -917,7 +943,7 @@
         if (navigated) return;
       }
 
-      if (!streamUrl || streamUrl === "#") {
+      if (!streamUrl || streamUrl === "#" || streamUrl.startsWith("{")) {
         alert("It will be uploaded very soon.");
         return;
       }
