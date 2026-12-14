@@ -596,8 +596,7 @@
       const normalizedAllowed = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      const isCombo = normalizedAllowed.includes('combo');
-      if (!isCombo && !normalizedAllowed.includes(batchToCheck)) {
+      if (!normalizedAllowed.includes(batchToCheck)) {
         alert("ACCESS DENIED: You are not authorized for this specific squadron.");
         window.location.href = "classroom.html";
         return false;
@@ -614,8 +613,7 @@
       const normalizedAllowed = Array.isArray(allowedBatches)
         ? allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      const isCombo = normalizedAllowed.includes('combo');
-      if (!isCombo && !normalizedAllowed.includes(currentBatchParam)) {
+      if (!normalizedAllowed.includes(currentBatchParam)) {
         alert("ACCESS DENIED: You are not authorized for this specific squadron.");
         window.location.href = "classroom.html";
         return;
