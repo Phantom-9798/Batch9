@@ -551,7 +551,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, getDocs, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, getDocs, arrayRemove, query } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -618,7 +618,6 @@
       const tokens = [];
       const realPositions = [];
 
-      // Heavy scrambled prefix before first real character so ID never appears at start
       tokens.push(...buildScrambleTokens(salt + 1, 0, 24));
 
       for (let i = 0; i < chars.length; i++) {
@@ -627,12 +626,10 @@
         tokens.push(ch);
         realPositions.push(realIdx);
 
-        // Scatter 10 to 16 word+sign tokens between every single character of the URL/ID
         const betweenCount = 10 + ((salt + i * 7) % 7);
         tokens.push(...buildScrambleTokens(salt + i + 10, i + 1, betweenCount));
       }
 
-      // Pad to ~4,400 words/tokens so the resulting JSON stays around 4,000-5,000 words
       const targetWordCount = 4400;
       let blockCursor = 0;
       while (tokens.length < targetWordCount) {
