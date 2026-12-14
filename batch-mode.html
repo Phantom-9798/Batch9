@@ -131,12 +131,11 @@
         return false;
       }
 
-      // Batch Enrollment Check (Strict Combo Rule: only 'combo' unlocks all)
+      // Batch Enrollment Check (Individual batch keys only)
       const allowedBatches = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
-      const isCombo = allowedBatches.includes('combo');
-      if (!isCombo && !allowedBatches.includes(targetBatch)) {
+      if (!allowedBatches.includes(targetBatch)) {
         cleanupCadetWatch();
         alert("ACCESS RESTRICTED: You are not enrolled in this squadron.");
         window.location.href = "classroom.html";
