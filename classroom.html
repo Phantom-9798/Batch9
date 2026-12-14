@@ -294,7 +294,7 @@
 
   <!-- SIDEBAR NAVIGATION DRAWER -->
   <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden backdrop-blur-sm transition-opacity"></div>
-  <aside id="sidebarDrawer" class="fixed top-0 left-[-300px] w-72 sm:w-80 h-full bg-neutral-950 border-r-2 border-amber-400/50 z-50 transition-all duration-300 flex flex-col justify-between shadow-[10px_0_40px_rgba(0,0,0,0.9)]">
+  <aside id="sidebarDrawer" class="fixed top-0 left-0 w-72 sm:w-80 h-full bg-neutral-950 border-r-2 border-amber-400/50 z-50 transition-all duration-300 flex flex-col justify-between shadow-[10px_0_40px_rgba(0,0,0,0.9)]">
     <div>
       <div class="p-5 bg-neutral-900 border-b border-neutral-800 flex items-center gap-3.5 relative overflow-hidden">
         <div class="absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-amber-400"></div>
@@ -1702,12 +1702,12 @@
       const drawer = document.getElementById('sidebarDrawer');
       const overlay = document.getElementById('sidebarOverlay');
       if (!drawer || !overlay) return;
-      const isOpen = drawer.style.left === '0px';
+      const isOpen = drawer.classList.contains('is-open');
       if (isOpen) {
-        drawer.style.left = '-300px';
+        drawer.classList.remove('is-open');
         overlay.classList.add('hidden');
       } else {
-        drawer.style.left = '0px';
+        drawer.classList.add('is-open');
         overlay.classList.remove('hidden');
       }
     };
@@ -1883,7 +1883,7 @@
         : [];
       const allowedSet = new Set(allowed);
       const batchesList = ["cds-math", "cds-kilo", "nda", "afcat", "capf"];
-      const hasPaidAccessAny = batchesList.some(b => allowedSet.has(b));
+      const hasPaidAccessAny = batchesList.some(b => isBatchUnlockedFromAllowedSet(b, allowedSet));
 
       const paidSection = document.getElementById("paidSquadronsSection");
       const telegramContainer = document.getElementById("telegramNotificationContainer");
@@ -1896,7 +1896,7 @@
           paidSection.style.display = "block";
         }
         batchesList.forEach(batchId => {
-          const hasAccess = allowedSet.has(batchId);
+          const hasAccess = isBatchUnlockedFromAllowedSet(batchId, allowedSet);
           applyPaidBatchAccess(batchId, hasAccess);
         });
       } else {
@@ -2010,8 +2010,7 @@
       ];
 
       const allowedSet = new Set(Array.isArray(allowed) ? allowed : []);
-      // Only show groups whose exact key is present in allowedBatches
-      const userGroups = allGroups.filter(g => allowedSet.has(g.id));
+      let userGroups = allGroups.filter(g => isBatchUnlockedFromAllowedSet(g.id, allowedSet));
       if (userGroups.length === 0) {
         container.innerHTML = "";
         return;
