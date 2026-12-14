@@ -117,6 +117,10 @@
       transition: 0.2s;
       margin-top: 10px;
     }
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .hidden { display: none !important; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
@@ -152,8 +156,11 @@
       color: #fff;
     }
     .revoke-batch-btn:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: not-allowed;
+      background: #0f172a;
+      border-color: #334155;
+      color: #64748b;
     }
   </style>
 </head>
@@ -443,79 +450,86 @@
       <!-- ================= MODE 6: BATCH EXPIRY & MIGRATION ================= -->
       <div id="expirySection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.25); border: 1px solid rgba(245, 158, 11, 0.4); padding: 16px; border-radius: 10px; margin-bottom: 18px;">
-          <h3 class="font-orbitron" style="font-size: 14px; color: #fbbf24; margin: 0 0 6px 0;">⏳ BATCH EXPIRY & COMBO ARRAY MIGRATION</h3>
+          <h3 class="font-orbitron" style="font-size: 14px; color: #fbbf24; margin: 0 0 6px 0;">⏳ BATCH EXPIRY & SEPARATE BATCH MIGRATION</h3>
+          <p id="migratedStudentsSummary" style="font-size: 13px; color: #34d399; font-family: monospace; font-weight: bold; margin: 0 0 6px 0;">
+            Students Migrated From Combo: 0 | Pending Combo Users: Checking...
+          </p>
           <p style="font-size: 12px; color: #cbd5e1; margin: 0; line-height: 1.5;">
-            1. पहले पुराने <b>"combo"</b> वाले कैडेट्स को <b>cds-math, cds-kilo, afcat, capf</b> के अलग-अलग आइटम्स में माइग्रेट करें।<br>
-            2. किसी भी बैच के <b>Delete / Revoke</b> बटन पर क्लिक करने पर उन सभी कैडेट्स के <code>allowedBatches</code> से सिर्फ़ वही बैच हट जाएगा (ताकि ज़रूरत पड़ने पर बाद में वापस ऐड किया जा सके)।
+            जिन कैडेट्स के पास <b>combo</b> का एक्सेस है, उनका ऐरे <b>cds-math, cds-kilo, afcat, capf</b> में अलग-अलग सेव होगा। सबका माइग्रेट होने पर Migrate बटन अपने आप डिसेबल हो जाएगा (नया combo मिलने पर फिर इनेबल होगा)।
           </p>
         </div>
 
-        <!-- Step 1: Migrate old "combo" to individual batch items -->
+        <!-- Combo Migration Box -->
         <div style="background: #000; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
           <div style="font-family: 'Orbitron', sans-serif; font-size: 12px; color: #34d399; font-weight: bold; margin-bottom: 4px;">
-            STEP 1: CONVERT OLD "combo" TO [cds-math, cds-kilo, afcat, capf]
+            SEPARATE "combo" INTO [cds-math, cds-kilo, afcat, capf]
           </div>
-          <div style="font-size: 12px; color: #94a3b8; font-family: monospace; margin-bottom: 10px;">
-            Removes "combo" and adds individual batch keys so each batch can be removed independently.
+          <div id="migrateBtnHint" style="font-size: 12px; color: #94a3b8; font-family: monospace; margin-bottom: 10px;">
+            Checking combo cadets status...
           </div>
-          <button onclick="migrateComboToIndividualBatches()" id="migrateComboBtn" class="action-btn" style="background: #fbbf24; color: #000; margin-top: 0;">
-            MIGRATE OLD "combo" CADETS NOW (ONE-TIME)
+          <button onclick="migrateComboToSeparateBatches()" id="migrateComboBtn" disabled class="action-btn" style="background: #fbbf24; color: #000; margin-top: 0;">
+            MIGRATE COMBO STUDENTS
           </button>
         </div>
 
-        <!-- Step 2: Individual Batch Expiry Schedule & Revoke Controls -->
+        <!-- Individual Batch Expiry Schedule & Delete Access Controls -->
         <div>
           <div style="font-family: 'Orbitron', sans-serif; font-size: 12px; color: #f87171; font-weight: bold; margin-bottom: 10px;">
-            STEP 2: BATCH EXPIRY SCHEDULE & MANUAL REVOKE
+            BATCH EXPIRY DATES (12:01 AM) & DELETE ACCESS
           </div>
 
           <div class="expiry-card">
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">afcat (AFCAT)</div>
-              <div style="font-family: monospace; font-size: 12px; color: #fbbf24;">Scheduled Expiry: 4 February, 12:01 AM</div>
+              <div style="font-family: monospace; font-size: 12px; color: #fbbf24;">Expiry: 4 February, 12:01 AM</div>
+              <div id="count-afcat" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with afcat: Checking...</div>
             </div>
-            <button onclick="revokeBatchFromAllCadets('afcat', '4 February, 12:01 AM', this)" class="revoke-batch-btn">
-              DELETE "afcat" ACCESS
+            <button id="delete-btn-afcat" onclick="deleteBatchAccess('afcat', '4 February, 12:01 AM', this)" disabled class="revoke-batch-btn">
+              DELETE ACCESS
             </button>
           </div>
 
           <div class="expiry-card">
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-math (CDS Mathematics)</div>
-              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
+              <div id="count-cds-math" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-math: Checking...</div>
             </div>
-            <button onclick="revokeBatchFromAllCadets('cds-math', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
-              DELETE "cds-math" ACCESS
+            <button id="delete-btn-cds-math" onclick="deleteBatchAccess('cds-math', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
+              DELETE ACCESS
             </button>
           </div>
 
           <div class="expiry-card">
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">cds-kilo (CDS OTA)</div>
-              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
+              <div id="count-cds-kilo" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with cds-kilo: Checking...</div>
             </div>
-            <button onclick="revokeBatchFromAllCadets('cds-kilo', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
-              DELETE "cds-kilo" ACCESS
+            <button id="delete-btn-cds-kilo" onclick="deleteBatchAccess('cds-kilo', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
+              DELETE ACCESS
             </button>
           </div>
 
           <div class="expiry-card">
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">nda (NDA)</div>
-              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Scheduled Expiry: 15 April, 12:01 AM</div>
+              <div style="font-family: monospace; font-size: 12px; color: #34d399;">Expiry: 15 April, 12:01 AM</div>
+              <div id="count-nda" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with nda: Checking...</div>
             </div>
-            <button onclick="revokeBatchFromAllCadets('nda', '15 April, 12:01 AM', this)" class="revoke-batch-btn">
-              DELETE "nda" ACCESS
+            <button id="delete-btn-nda" onclick="deleteBatchAccess('nda', '15 April, 12:01 AM', this)" disabled class="revoke-batch-btn">
+              DELETE ACCESS
             </button>
           </div>
 
           <div class="expiry-card">
             <div>
               <div style="font-family: 'Orbitron', sans-serif; font-size: 13px; color: #fff; font-weight: bold;">capf (CAPF)</div>
-              <div style="font-family: monospace; font-size: 12px; color: #60a5fa;">Scheduled Expiry: 8 July, 12:01 AM</div>
+              <div style="font-family: monospace; font-size: 12px; color: #60a5fa;">Expiry: 8 July, 12:01 AM</div>
+              <div id="count-capf" style="font-family: monospace; font-size: 11px; color: #94a3b8;">Active cadets with capf: Checking...</div>
             </div>
-            <button onclick="revokeBatchFromAllCadets('capf', '8 July, 12:01 AM', this)" class="revoke-batch-btn">
-              DELETE "capf" ACCESS
+            <button id="delete-btn-capf" onclick="deleteBatchAccess('capf', '8 July, 12:01 AM', this)" disabled class="revoke-batch-btn">
+              DELETE ACCESS
             </button>
           </div>
         </div>
@@ -534,7 +548,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, query, where, getDocs, updateDoc, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, writeBatch, doc, serverTimestamp, getDocs, arrayRemove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD3RVHxAfzduyURhBYafmDKyUjVdUQXYtk",
@@ -669,7 +683,139 @@
       ]
     };
 
-    const COMBO_BATCH_ITEMS = ["cds-math", "cds-kilo", "afcat", "capf"];
+    const SEPARATE_COMBO_BATCHES = ["cds-math", "cds-kilo", "afcat", "capf"];
+
+    // Month/Day expiry schedule (12:01 AM) — automatically targets the upcoming/current cycle date
+    const BATCH_EXPIRY_SCHEDULE = [
+      { key: "afcat", month: 2, day: 4, label: "4 February, 12:01 AM" },
+      { key: "cds-math", month: 4, day: 15, label: "15 April, 12:01 AM" },
+      { key: "cds-kilo", month: 4, day: 15, label: "15 April, 12:01 AM" },
+      { key: "nda", month: 4, day: 15, label: "15 April, 12:01 AM" },
+      { key: "capf", month: 7, day: 8, label: "8 July, 12:01 AM" }
+    ];
+
+    let totalMigratedCount = 0;
+    let pendingComboCount = 0;
+    const batchHoldersCount = {
+      "afcat": 0,
+      "cds-math": 0,
+      "cds-kilo": 0,
+      "nda": 0,
+      "capf": 0
+    };
+
+    function getExpiryTimestampForRule(rule, nowDate = new Date()) {
+      const year = nowDate.getFullYear();
+      // Create 12:01 AM on the rule's month/day in current year
+      const candidate = new Date(year, rule.month - 1, rule.day, 0, 1, 0, 0);
+      // If we are in late year (e.g. Dec) and the rule date is early in the year (e.g. Feb/Apr/Jul),
+      // that expiry date is upcoming in the next cycle unless already reached.
+      if (nowDate.getMonth() >= 10 && rule.month <= 7) {
+        return new Date(year + 1, rule.month - 1, rule.day, 0, 1, 0, 0).getTime();
+      }
+      return candidate.getTime();
+    }
+
+    function isBatchExpiryReached(batchKey, nowDate = new Date()) {
+      const rule = BATCH_EXPIRY_SCHEDULE.find(r => r.key === batchKey);
+      if (!rule) return false;
+      return nowDate.getTime() >= getExpiryTimestampForRule(rule, nowDate);
+    }
+
+    function refreshExpiryAndMigrationUI() {
+      const summaryEl = document.getElementById("migratedStudentsSummary");
+      const migrateBtn = document.getElementById("migrateComboBtn");
+      const hintEl = document.getElementById("migrateBtnHint");
+
+      if (summaryEl) {
+        summaryEl.innerText = `Students Migrated From Combo: ${totalMigratedCount} | Combo Pending: ${pendingComboCount}`;
+      }
+
+      if (migrateBtn) {
+        if (pendingComboCount > 0) {
+          migrateBtn.disabled = false;
+          migrateBtn.innerText = `MIGRATE COMBO STUDENTS (${pendingComboCount} FOUND)`;
+          if (hintEl) {
+            hintEl.innerText = `${pendingComboCount} student(s) currently have "combo". Click to separate into [cds-math, cds-kilo, afcat, capf].`;
+          }
+        } else {
+          migrateBtn.disabled = true;
+          migrateBtn.innerText = "ALL COMBO STUDENTS MIGRATED (DISABLED)";
+          if (hintEl) {
+            hintEl.innerText = 'No "combo" cadets pending. Button automatically enables if "combo" is added to any student.';
+          }
+        }
+      }
+
+      const now = new Date();
+      BATCH_EXPIRY_SCHEDULE.forEach((rule) => {
+        const countEl = document.getElementById(`count-${rule.key}`);
+        const btnEl = document.getElementById(`delete-btn-${rule.key}`);
+        const holders = batchHoldersCount[rule.key] || 0;
+        const dateReached = isBatchExpiryReached(rule.key, now);
+
+        if (countEl) {
+          countEl.innerText = `Students with "${rule.key}": ${holders} | Expiry Reached: ${dateReached ? "YES" : "NO (Unlocks " + rule.label + ")"}`;
+        }
+
+        if (btnEl) {
+          const canDeleteNow = dateReached && holders > 0;
+          btnEl.disabled = !canDeleteNow;
+          if (!dateReached) {
+            btnEl.innerText = `LOCKED UNTIL ${rule.label.toUpperCase()}`;
+          } else if (holders === 0) {
+            btnEl.innerText = "ALL DELETED (DISABLED)";
+          } else {
+            btnEl.innerText = `DELETE ACCESS (${holders})`;
+          }
+        }
+      });
+    }
+
+    async function syncCadetsExpiryAndMigrationState() {
+      try {
+        const snap = await getDocs(collection(db, "cadets"));
+        let pendingCombo = 0;
+        let alreadySeparatedCombo = 0;
+        const counts = {
+          "afcat": 0,
+          "cds-math": 0,
+          "cds-kilo": 0,
+          "nda": 0,
+          "capf": 0
+        };
+
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() || {};
+          const batches = Array.isArray(d.allowedBatches)
+            ? d.allowedBatches.map(b => String(b).toLowerCase().trim())
+            : [];
+          const uniqueBatches = new Set(batches);
+
+          if (uniqueBatches.has("combo")) {
+            pendingCombo++;
+          } else if (
+            d.comboMigratedAt ||
+            SEPARATE_COMBO_BATCHES.every(b => uniqueBatches.has(b))
+          ) {
+            alreadySeparatedCombo++;
+          }
+
+          Object.keys(counts).forEach((k) => {
+            if (uniqueBatches.has(k)) counts[k]++;
+          });
+        });
+
+        pendingComboCount = pendingCombo;
+        if (totalMigratedCount === 0 && alreadySeparatedCombo > 0) {
+          totalMigratedCount = alreadySeparatedCombo;
+        }
+        Object.assign(batchHoldersCount, counts);
+        refreshExpiryAndMigrationUI();
+      } catch (err) {
+        console.warn("Failed to sync cadets state:", err);
+      }
+    }
 
     function populateSubjectDropdown(selectEl, squadron, includeAnyOption = false) {
       if (!selectEl) return;
@@ -797,6 +943,7 @@
         document.getElementById("authGate").classList.add("hidden");
         document.getElementById("adminConsole").classList.remove("hidden");
         refreshNextClassNumber();
+        await syncCadetsExpiryAndMigrationState();
       } catch (err) {
         alert("AUTH ERROR: " + (err && err.message ? err.message : "Firebase Auth sign-in failed"));
       } finally {
@@ -867,6 +1014,7 @@
       } else if (mode === 'expiry') {
         expirySec.classList.remove("hidden");
         xBtn.className = "tab-btn active-expiry";
+        refreshExpiryAndMigrationUI();
       }
     };
 
@@ -1156,119 +1304,116 @@
     };
 
     // =========================================================
-    // ONE-TIME MIGRATION: OLD "combo" -> INDIVIDUAL 4 BATCHES
+    // MIGRATE ONLY "combo" STUDENTS TO SEPARATE BATCH ITEMS
     // =========================================================
-    window.migrateComboToIndividualBatches = async () => {
-      if (!confirm('Convert all cadets with "combo" into individual batches [cds-math, cds-kilo, afcat, capf] and remove "combo"?')) {
-        return;
-      }
-
+    window.migrateComboToSeparateBatches = async () => {
       const btn = document.getElementById("migrateComboBtn");
-      const originalText = btn.innerText;
-      btn.innerText = "MIGRATING...";
       btn.disabled = true;
+      btn.innerText = "MIGRATING...";
 
       try {
-        const q = query(
-          collection(db, "cadets"),
-          where("allowedBatches", "array-contains", "combo")
-        );
-        const snap = await getDocs(q);
+        const snap = await getDocs(collection(db, "cadets"));
+        const comboDocs = [];
 
-        if (snap.empty) {
-          showStatus('[MIGRATION] No cadets found with "combo".', true);
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() || {};
+          const batches = Array.isArray(d.allowedBatches)
+            ? d.allowedBatches.map(b => String(b).toLowerCase().trim())
+            : [];
+          if (batches.includes("combo")) {
+            comboDocs.push({ ref: docSnap.ref, batches });
+          }
+        });
+
+        if (comboDocs.length === 0) {
+          pendingComboCount = 0;
+          refreshExpiryAndMigrationUI();
+          showStatus('[MIGRATION] No students with "combo" found.', true);
           return;
         }
 
-        let updatedCount = 0;
-        const docs = snap.docs;
-
-        for (let i = 0; i < docs.length; i += 400) {
+        let updatedThisRun = 0;
+        for (let i = 0; i < comboDocs.length; i += 400) {
           const batch = writeBatch(db);
-          const chunk = docs.slice(i, i + 400);
+          const chunk = comboDocs.slice(i, i + 400);
 
-          chunk.forEach((docSnap) => {
-            const data = docSnap.data() || {};
-            const current = Array.isArray(data.allowedBatches)
-              ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
-              : [];
-
-            const withoutCombo = current.filter(b => b !== "combo" && b !== "");
-            const merged = Array.from(new Set([...withoutCombo, ...COMBO_BATCH_ITEMS]));
-
-            batch.update(doc(db, "cadets", docSnap.id), {
-              allowedBatches: merged,
-              isComboPlan: true
+          chunk.forEach((item) => {
+            const withoutCombo = item.batches.filter(b => b !== "combo" && b !== "");
+            const separated = Array.from(new Set([...withoutCombo, ...SEPARATE_COMBO_BATCHES]));
+            batch.update(item.ref, {
+              allowedBatches: separated,
+              comboMigratedAt: new Date().toISOString()
             });
-            updatedCount++;
+            updatedThisRun++;
           });
 
           await batch.commit();
         }
 
-        showStatus(`[MIGRATION SUCCESS] Updated ${updatedCount} cadet(s) to individual batches [${COMBO_BATCH_ITEMS.join(", ")}].`, true);
+        totalMigratedCount += updatedThisRun;
+        showStatus(`[MIGRATION SUCCESS] ${updatedThisRun} student(s) migrated to [${SEPARATE_COMBO_BATCHES.join(", ")}].`, true);
+        await syncCadetsExpiryAndMigrationState();
       } catch (err) {
         showStatus(`[MIGRATION FAILURE] ${err.message}`, false);
-      } finally {
-        btn.innerText = originalText;
-        btn.disabled = false;
+        refreshExpiryAndMigrationUI();
       }
     };
 
     // =========================================================
-    // REVOKE SINGLE BATCH ITEM FROM ALL CADETS' allowedBatches
+    // DELETE SINGLE BATCH ACCESS FROM ALL HOLDERS ON/AFTER EXPIRY
     // =========================================================
-    window.revokeBatchFromAllCadets = async (batchKey, scheduleLabel, btnEl) => {
+    window.deleteBatchAccess = async (batchKey, scheduleLabel) => {
       const cleanBatch = String(batchKey || "").toLowerCase().trim();
       if (!cleanBatch) return;
 
-      if (!confirm(`Remove "${cleanBatch}" from allowedBatches for ALL cadets who currently have it? (Scheduled expiry: ${scheduleLabel})`)) {
+      if (!isBatchExpiryReached(cleanBatch)) {
+        alert(`"${cleanBatch}" expiry (${scheduleLabel}) has not arrived yet.`);
+        refreshExpiryAndMigrationUI();
         return;
       }
 
-      const prevText = btnEl ? btnEl.innerText : "";
+      if (!confirm(`Delete "${cleanBatch}" from allowedBatches for all students who have it?`)) {
+        return;
+      }
+
+      const btnEl = document.getElementById(`delete-btn-${cleanBatch}`);
       if (btnEl) {
-        btnEl.innerText = "REMOVING...";
         btnEl.disabled = true;
+        btnEl.innerText = "DELETING...";
       }
 
       try {
-        const q = query(
-          collection(db, "cadets"),
-          where("allowedBatches", "array-contains", cleanBatch)
-        );
-        const snap = await getDocs(q);
+        const snap = await getDocs(collection(db, "cadets"));
+        const targetRefs = [];
 
-        if (snap.empty) {
-          showStatus(`[EXPIRY] No cadets found with "${cleanBatch}" in allowedBatches.`, true);
-          return;
-        }
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() || {};
+          const batches = Array.isArray(d.allowedBatches)
+            ? d.allowedBatches.map(b => String(b).toLowerCase().trim())
+            : [];
+          if (batches.includes(cleanBatch)) {
+            targetRefs.push(docSnap.ref);
+          }
+        });
 
         let removedCount = 0;
-        const docs = snap.docs;
-
-        for (let i = 0; i < docs.length; i += 400) {
+        for (let i = 0; i < targetRefs.length; i += 400) {
           const batch = writeBatch(db);
-          const chunk = docs.slice(i, i + 400);
-
-          chunk.forEach((docSnap) => {
-            batch.update(doc(db, "cadets", docSnap.id), {
+          const chunk = targetRefs.slice(i, i + 400);
+          chunk.forEach((ref) => {
+            batch.update(ref, {
               allowedBatches: arrayRemove(cleanBatch)
             });
             removedCount++;
           });
-
           await batch.commit();
         }
 
-        showStatus(`[EXPIRY SUCCESS] Removed "${cleanBatch}" from ${removedCount} cadet(s).`, true);
+        showStatus(`[DELETE ACCESS] Removed "${cleanBatch}" from ${removedCount} student(s).`, true);
+        await syncCadetsExpiryAndMigrationState();
       } catch (err) {
-        showStatus(`[EXPIRY FAILURE] ${err.message}`, false);
-      } finally {
-        if (btnEl) {
-          btnEl.innerText = prevText;
-          btnEl.disabled = false;
-        }
+        showStatus(`[DELETE FAILURE] ${err.message}`, false);
+        refreshExpiryAndMigrationUI();
       }
     };
   </script>
