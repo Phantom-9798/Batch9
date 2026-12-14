@@ -42,6 +42,43 @@ body::before, body::after, #starBubbleCanvas, #tpStarfield,
   display: none !important;
 }
 
+/* Upward Bright Golden Stars (Lightweight CSS transform only, auto-injected cleanly) */
+.tp-golden-stars-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tp-golden-star {
+  position: absolute;
+  bottom: -16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0%, #ffd54f 55%, rgba(255, 193, 7, 0) 100%);
+  box-shadow: 0 0 6px rgba(255, 215, 79, 0.85);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: tpStarRise linear infinite;
+}
+
+@keyframes tpStarRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--tp-drift, 14px), -108vh, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
 /* Type system */
 h1, h2, h3, h4, .font-orbitron, .font-stencil {
   font-family: 'Barlow Condensed', 'Rajdhani', sans-serif !important;
@@ -284,6 +321,28 @@ body:has(#batchTitle) [onclick="window.selectMode('recorded')"] > button {
 }
 body:has(#batchTitle) [onclick="window.selectMode('recorded')"] h3 { color: #f8fafc !important; }
 
+/* Welcome Popup Distinct Button Colors */
+#phantomWhatsAppModal a[href*="whatsapp"] {
+  background: linear-gradient(110deg, #059669 0%, #10b981 100%) !important;
+  color: #ecfdf5 !important;
+  border: 1px solid #34d399 !important;
+}
+#phantomWhatsAppModal a[href*="whatsapp"]:hover {
+  background: linear-gradient(110deg, #10b981 0%, #34d399 100%) !important;
+  color: #022c22 !important;
+  border-color: #6ee7b7 !important;
+}
+#phantomWhatsAppModal button[onclick*="closePhantomModal"] {
+  background: linear-gradient(110deg, #1d4ed8 0%, #0284c7 100%) !important;
+  color: #f0f9ff !important;
+  border: 1px solid #38bdf8 !important;
+}
+#phantomWhatsAppModal button[onclick*="closePhantomModal"]:hover {
+  background: linear-gradient(110deg, #2563eb 0%, #0ea5e9 100%) !important;
+  color: #ffffff !important;
+  border-color: #7dd3fc !important;
+}
+
 /* Lecture controls & completion buttons */
 .tp-watch-btn {
   background: linear-gradient(135deg, #1764d8, #123f9c) !important;
@@ -427,5 +486,11 @@ body:has(#subjectsContainer) #subjectsContainer > .subject-square-tile:nth-child
   #phantomInPagePlayerStage > header { padding: 9px 10px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tp-golden-star {
+    animation: none !important;
+    opacity: 0.55;
+    bottom: auto;
+    top: 25%;
+  }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
