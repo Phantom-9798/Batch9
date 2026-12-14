@@ -818,14 +818,11 @@
 
     const FREE_LECTURES_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
     const TESTS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-    const COMBO_INCLUDED_BATCHES = ["cds-math", "cds-kilo", "afcat", "capf"];
 
-    function isBatchUnlockedForCadet(batchId, allowedSet, isCombo) {
+    function isBatchUnlockedFromAllowedSet(batchId, allowedSet) {
       const normalizedBatch = String(batchId || "").toLowerCase().trim();
       if (!normalizedBatch) return false;
-      if (allowedSet.has(normalizedBatch)) return true;
-      if (normalizedBatch === "nda") return false;
-      return Boolean(isCombo && COMBO_INCLUDED_BATCHES.includes(normalizedBatch));
+      return allowedSet.has(normalizedBatch);
     }
 
     function readLocalCache(key, ttlMs) {
@@ -1885,9 +1882,8 @@
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
       const allowedSet = new Set(allowed);
-      const isCombo = allowedSet.has("combo");
       const batchesList = ["cds-math", "cds-kilo", "nda", "afcat", "capf"];
-      let hasPaidAccessAny = batchesList.some(b => isBatchUnlockedForCadet(b, allowedSet, isCombo));
+      const hasPaidAccessAny = batchesList.some(b => isBatchUnlockedFromAllowedSet(b, allowedSet));
 
       const paidSection = document.getElementById("paidSquadronsSection");
       const telegramContainer = document.getElementById("telegramNotificationContainer");
@@ -1900,7 +1896,7 @@
           paidSection.style.display = "block";
         }
         batchesList.forEach(batchId => {
-          const hasAccess = isBatchUnlockedForCadet(batchId, allowedSet, isCombo);
+          const hasAccess = isBatchUnlockedFromAllowedSet(batchId, allowedSet);
           applyPaidBatchAccess(batchId, hasAccess);
         });
       } else {
@@ -1911,7 +1907,7 @@
       }
 
       const clickedGroups = Array.isArray(data.clickedGroups) ? data.clickedGroups : [];
-      renderTelegramNotification(allowed, isCombo, uid, clickedGroups);
+      renderTelegramNotification(allowed, uid, clickedGroups);
       return true;
     }
 
@@ -2000,7 +1996,7 @@
       "capf": "https://t.me/+JmGvA3F25WY1YjA9"
     };
 
-    window.renderTelegramNotification = function(allowed, isCombo, userId, clickedGroups) {
+    window.renderTelegramNotification = function(allowed, userId, clickedGroups) {
       const container = document.getElementById("telegramNotificationContainer");
       if (!container) return;
 
@@ -2014,7 +2010,7 @@
       ];
 
       const allowedSet = new Set(Array.isArray(allowed) ? allowed : []);
-      let userGroups = allGroups.filter(g => isBatchUnlockedForCadet(g.id, allowedSet, isCombo));
+      let userGroups = allGroups.filter(g => isBatchUnlockedFromAllowedSet(g.id, allowedSet));
       if (userGroups.length === 0) {
         container.innerHTML = "";
         return;
