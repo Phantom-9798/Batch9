@@ -5,6 +5,8 @@
 
   let securityTriggered = false;
   let networkBlocked = false;
+  let lastInnerWidth = 0;
+  let lastInnerHeight = 0;
   window.__phantomAllowNavigation = false;
 
   const NativeXHR = typeof window.XMLHttpRequest === 'function' ? window.XMLHttpRequest : null;
@@ -42,7 +44,8 @@
       const isCoarsePointer =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-      return !isMobileUa && !isCoarsePointer;
+      const hasTouchPoints = typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1;
+      return !isMobileUa && !isCoarsePointer && !hasTouchPoints;
     } catch (err) {
       return true;
     }
@@ -51,9 +54,24 @@
   function hasDockedDevToolsSizeDelta() {
     if (!isLikelyDesktopBrowser()) return false;
     try {
-      const widthDelta = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));
-      const heightDelta = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));
-      return widthDelta > 180 || heightDelta > 220;
+      const outerW = window.outerWidth || 0;
+      const outerH = window.outerHeight || 0;
+      const innerW = window.innerWidth || 0;
+      const innerH = window.innerHeight || 0;
+
+      if (outerW <= 0 || outerH <= 0 || innerW <= 0 || innerH <= 0) {
+        return false;
+      }
+
+      const widthDelta = outerW - innerW;
+      const heightDelta = outerH - innerH;
+
+      // Typical desktop browser chrome (address bar + bookmarks/tabs) is usually < 180px vertically
+      // and near 0-30px horizontally; docked DevTools creates a larger gap.
+      const dockedRightOrLeft = widthDelta > 210 && widthDelta < outerW * 0.75;
+      const dockedBottomOrTop = heightDelta > 240 && heightDelta < outerH * 0.75;
+
+      return dockedRightOrLeft || dockedBottomOrTop;
     } catch (err) {
       return false;
     }
@@ -229,6 +247,48 @@
     } catch (err) {}
   }
 
+  function isDevToolsOrBlockedShortcut(event) {
+    if (!event) return false;
+    const key = String(event.key || '').toUpperCase();
+    const code = String(event.code || '').toUpperCase();
+
+    if (event.key === 'F12' || code === 'F12') {
+      return true;
+    }
+
+    const ctrl = !!event.ctrlKey;
+    const meta = !!event.metaKey;
+    const alt = !!event.altKey;
+    const shift = !!event.shiftKey;
+
+    // Windows / Linux: Ctrl+Shift+I / J / C / K
+    if (ctrl && shift && !alt && ['I', 'J', 'C', 'K'].includes(key)) {
+      return true;
+    }
+
+    // Windows / Linux: Ctrl+U / S / P
+    if (ctrl && !shift && !alt && ['U', 'S', 'P'].includes(key)) {
+      return true;
+    }
+
+    // macOS (Chrome, Edge, Brave, Firefox, Safari): Cmd+Option+I / J / C / U / B
+    if (meta && alt && !ctrl && ['I', 'J', 'C', 'U', 'B'].includes(key)) {
+      return true;
+    }
+
+    // macOS: Cmd+Shift+I / J / C
+    if (meta && shift && !ctrl && !alt && ['I', 'J', 'C'].includes(key)) {
+      return true;
+    }
+
+    // macOS: Cmd+S / P
+    if (meta && !ctrl && !alt && !shift && ['S', 'P'].includes(key)) {
+      return true;
+    }
+
+    return false;
+  }
+
   const nativeOpen = window.open.bind(window);
   window.__phantomOpenExternalTab = function (url) {
     if (networkBlocked || securityTriggered) return null;
@@ -295,14 +355,7 @@
   document.addEventListener(
     'keydown',
     (event) => {
-      const key = (event.key || '').toUpperCase();
-      const ctrlOrMeta = event.ctrlKey || event.metaKey;
-      const isBlockedShortcut =
-        event.key === 'F12' ||
-        (ctrlOrMeta && event.shiftKey && ['I', 'J', 'C', 'K'].includes(key)) ||
-        (ctrlOrMeta && ['U', 'S', 'P'].includes(key));
-
-      if (isBlockedShortcut) {
+      if (isDevToolsOrBlockedShortcut(event)) {
         event.preventDefault();
         event.stopPropagation();
         if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
@@ -313,8 +366,21 @@
     true
   );
 
+  lastInnerWidth = window.innerWidth || 0;
+  lastInnerHeight = window.innerHeight || 0;
+
   window.addEventListener('resize', () => {
-    if (!securityTriggered && hasDockedDevToolsSizeDelta()) {
+    if (securityTriggered) return;
+    const curW = window.innerWidth || 0;
+    const curH = window.innerHeight || 0;
+    const sharpDesktopShrink =
+      isLikelyDesktopBrowser() &&
+      ((lastInnerWidth > 0 && lastInnerWidth - curW > 200) ||
+        (lastInnerHeight > 0 && lastInnerHeight - curH > 230));
+    lastInnerWidth = curW;
+    lastInnerHeight = curH;
+
+    if (hasDockedDevToolsSizeDelta() || sharpDesktopShrink) {
       autoLogoutOnThreat(THREAT_MESSAGE);
     }
   });
@@ -356,7 +422,7 @@
 
     runConsoleGetterProbe();
     runDebuggerTrap();
-  }, 250);
+  }, 200);
 
   setInterval(() => {
     if (!securityTriggered) {
