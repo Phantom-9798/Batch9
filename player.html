@@ -1633,6 +1633,7 @@
 
     function decodeConfusedPlayerJson(rawVal, dummyRaw) {
       var str = String(rawVal || "").trim();
+      if (!str) return "";
       if (!str.startsWith("{")) return str;
       try {
         var parsed = JSON.parse(str);
@@ -1640,12 +1641,13 @@
 
         var sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
         var tokens = parsed.letterStream.split(sep);
-        var meta = parseDummyMetaObject(dummyRaw);
+        var meta = parseDummyMetaObject(dummyRaw || parsed.dummyUrl || parsed.pos);
 
         // New ~4,400-word scattered payload with dummyUrl { pos: [...] }
         if (meta && Array.isArray(meta.pos) && meta.pos.length > 0) {
           var posDecoded = meta.pos.map(function (idx) {
-            return (typeof idx === "number" && idx >= 0 && idx < tokens.length) ? tokens[idx] : "";
+            var nIdx = Number(idx);
+            return (Number.isInteger(nIdx) && nIdx >= 0 && nIdx < tokens.length) ? tokens[nIdx] : "";
           }).join("");
           if (posDecoded) return posDecoded;
         }
@@ -1730,7 +1732,9 @@
       var decoded = decodeConfusedPlayerJson(rawInput || "", dummyRaw).trim();
       if (!decoded || decoded === "#") return "";
       try {
-        decoded = decodeURIComponent(decoded);
+        if (/^https?%3A/i.test(decoded)) {
+          decoded = decodeURIComponent(decoded);
+        }
       } catch (e) {}
       if (!decoded || decoded === "#") return "";
       if (/archive\.org\/(?:details|embed)\//i.test(decoded) && !/\.(mp4|webm|ogg)(\?|$)/i.test(decoded)) {
@@ -3010,12 +3014,12 @@
         startTimerSync();
       }
       // 3. YOUTUBE FRAME
-      else {
+      else if (ytId) {
         isDirectArchiveVideo = false;
         isGDriveEmbed = false;
         isYouTubeSource = true;
         PLAYER.mode = "youtube";
-        PLAYER.ytId = ytId || finalVideo;
+        PLAYER.ytId = ytId;
         PLAYER.lecture.sourceJson = encodeConfusedPlayerJson(PLAYER.ytId || "");
         applyScreenLockForMode("youtube");
         applySourceButtonPermissions("youtube");
@@ -3158,6 +3162,20 @@
         if (window.YT && window.YT.Player) {
           mountYouTubePlayer();
         }
+      }
+      // 4. UNRECOGNIZED OR INCOMPLETE SOURCE FALLBACK
+      else {
+        isDirectArchiveVideo = false;
+        isGDriveEmbed = false;
+        isYouTubeSource = false;
+        applyScreenLockForMode("none");
+        applySourceButtonPermissions("none");
+        playerRoot.innerHTML = `
+          <div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;background:#020617;color:#fbbf24;font-family:'Orbitron',sans-serif;">
+            <div style="font-size:14px;font-weight:900;margin-bottom:6px;">STREAM SOURCE UNAVAILABLE</div>
+            <div style="font-size:11px;color:#cbd5e1;font-family:monospace;">Could not resolve a valid YouTube, Drive, or Archive video source for this lecture.</div>
+          </div>
+        `;
       }
 
       bindCenterButtonDirectClick();
