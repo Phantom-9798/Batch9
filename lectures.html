@@ -72,7 +72,7 @@
           const keysToDelete = [];
           for (let i = 0; i < store.length; i++) {
             const k = store.key(i);
-            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v6_")) {
+            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v7_")) {
               keysToDelete.push(k);
             }
           }
@@ -83,13 +83,15 @@
 
     function parseDummyPosArray(dummyRaw) {
       if (!dummyRaw) return null;
+      if (Array.isArray(dummyRaw)) return dummyRaw;
       if (typeof dummyRaw === "object" && Array.isArray(dummyRaw.pos)) {
         return dummyRaw.pos;
       }
       const str = String(dummyRaw).trim();
-      if (!str.startsWith("{")) return null;
+      if (!str.startsWith("{") && !str.startsWith("[")) return null;
       try {
         const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) return parsed;
         return parsed && Array.isArray(parsed.pos) ? parsed.pos : null;
       } catch (e) {
         return null;
@@ -105,7 +107,7 @@
 
         const sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
         const tokens = parsed.letterStream.split(sep);
-        const posArr = parseDummyPosArray(dummyRaw || parsed.dummyUrl || parsed.pos);
+        const posArr = parseDummyPosArray(dummyRaw || parsed.dummyUrl || parsed.dummy || parsed.pos);
 
         if (posArr && posArr.length > 0) {
           const posDecoded = posArr
@@ -113,7 +115,8 @@
               const numIdx = Number(idx);
               return Number.isInteger(numIdx) && numIdx >= 0 && numIdx < tokens.length ? tokens[numIdx] : "";
             })
-            .join("");
+            .join("")
+            .trim();
           if (posDecoded) return posDecoded;
         }
 
@@ -125,7 +128,7 @@
             extracted.push(tok);
           }
         }
-        return extracted.join("") || str;
+        return extracted.join("").trim() || str;
       } catch (e) {
         return str;
       }
@@ -596,7 +599,7 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v6_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v7_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
     function readValidLectureCache(cacheKey) {
@@ -662,9 +665,10 @@
         if (normTargetMode && docMode && docMode !== normTargetMode && docMode !== "both" && docMode !== "all") return;
 
         const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || "").trim();
-        const dummyUrl = typeof d.dummyUrl === "string"
-          ? d.dummyUrl.trim()
-          : (d.dummyUrl && typeof d.dummyUrl === "object" ? JSON.stringify(d.dummyUrl) : "");
+        const rawDummyField = d.dummyUrl || d.dummy || d.dummyLink || d.pos || "";
+        const dummyUrl = typeof rawDummyField === "string"
+          ? rawDummyField.trim()
+          : (rawDummyField && typeof rawDummyField === "object" ? JSON.stringify(rawDummyField) : "");
         const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
         const dedupeKey = (vUrl || rawTitle.toLowerCase() || docId);
         if (seenKeys.has(dedupeKey)) return;
@@ -968,6 +972,7 @@
       if (resolvedLectureId) params.set("lecture_id", resolvedLectureId);
       if (lecKey) params.set("row_key", String(lecKey));
       if (cleanTitle) params.set("title", cleanTitle);
+      if (rawDummy && rawDummy.length < 1800) params.set("dummy", rawDummy);
 
       window.phantomNavigate("player.html?" + params.toString());
     };
