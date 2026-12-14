@@ -203,6 +203,91 @@ button[class*="bg-gradient-to-r"]:hover, .phantom-btn:hover {
 }
 button:active, .phantom-btn:active { transform: scale(.99); }
 
+/* Distinct Colors for "Back to Subjects" and Top/Navigation Buttons */
+[onclick*="backToFreeSubjectsGrid"],
+[onclick*="navigateBackToSubjects"],
+#backToModesBtn,
+[onclick*="returnToLecturesPage"],
+[onclick*="history.back"] {
+  background: linear-gradient(110deg, #0369a1 0%, #0284c7 100%) !important;
+  color: #e0f2fe !important;
+  border: 1px solid #38bdf8 !important;
+}
+[onclick*="backToFreeSubjectsGrid"]:hover,
+[onclick*="navigateBackToSubjects"]:hover,
+#backToModesBtn:hover,
+[onclick*="returnToLecturesPage"]:hover,
+[onclick*="history.back"]:hover {
+  background: linear-gradient(110deg, #0284c7 0%, #0ea5e9 100%) !important;
+  color: #ffffff !important;
+  border-color: #7dd3fc !important;
+}
+
+[onclick*="backToFreeModeSelection"],
+[onclick*="backToTestSection"] {
+  background: linear-gradient(110deg, #5b21b6 0%, #7c3aed 100%) !important;
+  color: #f3e8ff !important;
+  border: 1px solid #a78bfa !important;
+}
+[onclick*="backToFreeModeSelection"]:hover,
+[onclick*="backToTestSection"]:hover {
+  background: linear-gradient(110deg, #6d28d9 0%, #8b5cf6 100%) !important;
+  color: #ffffff !important;
+  border-color: #c4b5fd !important;
+}
+
+[onclick*="backToFreeDashboard"],
+[onclick*="backToTestDashboard"] {
+  background: linear-gradient(110deg, #b45309 0%, #d97706 100%) !important;
+  color: #fef3c7 !important;
+  border: 1px solid #fbbf24 !important;
+}
+[onclick*="backToFreeDashboard"]:hover,
+[onclick*="backToTestDashboard"]:hover {
+  background: linear-gradient(110deg, #d97706 0%, #f59e0b 100%) !important;
+  color: #ffffff !important;
+  border-color: #fde68a !important;
+}
+
+header button[onclick*="toggleSidebar"] {
+  background: linear-gradient(110deg, #0f766e 0%, #0d9488 100%) !important;
+  color: #ccfbf1 !important;
+  border: 1px solid #2dd4bf !important;
+}
+header button[onclick*="toggleSidebar"]:hover {
+  background: linear-gradient(110deg, #0d9488 0%, #14b8a6 100%) !important;
+  color: #ffffff !important;
+  border-color: #5eead4 !important;
+}
+
+header button[onclick*="logoutCadet"],
+header button[onclick*="terminateCadetSession"],
+#sidebarDrawer button[onclick*="logoutCadet"],
+#sidebarDrawer button[onclick*="terminateCadetSession"] {
+  background: linear-gradient(110deg, #991b1b 0%, #dc2626 100%) !important;
+  color: #fee2e2 !important;
+  border: 1px solid #f87171 !important;
+}
+header button[onclick*="logoutCadet"]:hover,
+header button[onclick*="terminateCadetSession"]:hover,
+#sidebarDrawer button[onclick*="logoutCadet"]:hover,
+#sidebarDrawer button[onclick*="terminateCadetSession"]:hover {
+  background: linear-gradient(110deg, #b91c1c 0%, #ef4444 100%) !important;
+  color: #ffffff !important;
+  border-color: #fca5a5 !important;
+}
+
+#myDownloadsTopBtn {
+  background: linear-gradient(110deg, #047857 0%, #059669 100%) !important;
+  color: #d1fae5 !important;
+  border: 1px solid #34d399 !important;
+}
+#myDownloadsTopBtn:hover {
+  background: linear-gradient(110deg, #059669 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border-color: #6ee7b7 !important;
+}
+
 .tp-click-glow {
   border-color: #ff4652 !important;
   outline: 1px solid rgba(255, 78, 88, .85) !important;
