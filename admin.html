@@ -567,55 +567,90 @@
     const db = getFirestore(app);
 
     // =========================================================
-    // LETTER-BY-LETTER + 15-20 RANDOM LETTERS/DIGITS + COMMA JSON
+    // ~4,000-5,000 WORD SCATTERED SIGN + WORD LINK OBFUSCATION
     // =========================================================
-    const TP_ALPHA_NUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    const TP_SCATTER_WORDS = [
+      "phantom", "tactical", "command", "radar", "vector", "signal", "squadron",
+      "beacon", "vault", "sector", "delta", "kilo", "falcon", "strike", "grid",
+      "node", "relay", "cipher", "orbit", "pulse", "shield", "matrix", "recon",
+      "outpost", "archive", "module", "header", "packet", "channel", "frequency",
+      "horizon", "bunker", "telemetry", "waypoint", "azimuth", "cadence"
+    ];
 
-    function randomNoiseChars(count) {
-      let out = "";
+    const TP_SCATTER_SIGNS = [
+      "#", "@", "$", "%", "^", "&", "*", "~", "+", "=", "|", "?", "/", "\\", ":", ";", "!"
+    ];
+
+    const TP_FILLER_PHRASES = [
+      "phantom_grid_alpha", "tactical_relay_beta", "signal_vector_gamma",
+      "sector_beacon_delta", "command_vault_echo", "squadron_node_foxtrot",
+      "radar_pulse_hotel", "orbit_shield_india", "recon_matrix_juliet",
+      "cipher_packet_kilo", "archive_channel_lima", "bunker_header_mike"
+    ];
+
+    function buildScrambleTokens(seed, idx, count) {
+      const tokens = [];
       for (let i = 0; i < count; i++) {
-        out += TP_ALPHA_NUM[Math.floor(Math.random() * TP_ALPHA_NUM.length)];
+        const n = Math.abs(seed * 37 + idx * 19 + i * 13 + Math.floor(Math.random() * 997));
+        const word = TP_SCATTER_WORDS[n % TP_SCATTER_WORDS.length];
+        const phrase = TP_FILLER_PHRASES[(n + i) % TP_FILLER_PHRASES.length];
+        const s1 = TP_SCATTER_SIGNS[(n + i) % TP_SCATTER_SIGNS.length];
+        const s2 = TP_SCATTER_SIGNS[(n * 3 + i * 5) % TP_SCATTER_SIGNS.length];
+        const s3 = TP_SCATTER_SIGNS[(n * 7 + i * 11) % TP_SCATTER_SIGNS.length];
+        const num = (n % 8999) + 1000;
+
+        if (i % 3 === 0) {
+          tokens.push(`${s1}${word}${s2}${num}${s3}`);
+        } else if (i % 3 === 1) {
+          tokens.push(`${s2}${phrase}${s1}${num}`);
+        } else {
+          tokens.push(`${s3}${num}${s1}${word}${s2}`);
+        }
       }
-      return out;
+      return tokens;
     }
 
     function buildObfuscatedLinkPayload(rawUrl) {
       const cleanUrl = String(rawUrl || "").trim();
-      const letters = Array.from(cleanUrl);
+      const chars = Array.from(cleanUrl);
       const salt = Math.floor(100000 + Math.random() * 899999);
-      const noiseLen = 16 + (salt % 5);
 
-      const streamParts = [];
+      const tokens = [];
       const realPositions = [];
 
-      streamParts.push(randomNoiseChars(noiseLen));
+      // Heavy scrambled prefix before first real character so ID never appears at start
+      tokens.push(...buildScrambleTokens(salt + 1, 0, 24));
 
-      for (let i = 0; i < letters.length; i++) {
-        const ch = letters[i];
-        const realIdx = streamParts.length;
-        streamParts.push(ch);
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const realIdx = tokens.length;
+        tokens.push(ch);
         realPositions.push(realIdx);
 
-        const afterLen = 15 + ((salt + i * 3) % 6);
-        streamParts.push(randomNoiseChars(afterLen));
+        // Scatter 10 to 16 word+sign tokens between every single character of the URL/ID
+        const betweenCount = 10 + ((salt + i * 7) % 7);
+        tokens.push(...buildScrambleTokens(salt + i + 10, i + 1, betweenCount));
       }
 
-      const fillerTokens = [];
-      const totalFiller = Math.max(2050, streamParts.length * 4);
-      for (let f = 0; f < totalFiller; f++) {
-        fillerTokens.push(randomNoiseChars(15 + ((salt + f) % 6)));
+      // Pad to ~4,400 words/tokens so the resulting JSON stays around 4,000-5,000 words
+      const targetWordCount = 4400;
+      let blockCursor = 0;
+      while (tokens.length < targetWordCount) {
+        const needed = Math.min(80, targetWordCount - tokens.length);
+        tokens.push(...buildScrambleTokens(salt + blockCursor * 23, blockCursor + 50, needed));
+        blockCursor++;
       }
 
       const payloadJsonObj = {
-        v: 3,
-        mode: "char-chain-comma",
+        v: 7,
+        mode: "scattered-word-sign-4500w",
         salt,
-        letterStream: streamParts.join(","),
-        fillerChain: fillerTokens.join(",")
+        letterStream: tokens.join(" "),
+        fillerChain: buildScrambleTokens(salt + 999, 999, 60).join(" ")
       };
 
       const dummyMetaObj = {
-        v: 3,
+        v: 7,
         salt,
         pos: realPositions
       };
@@ -638,8 +673,11 @@
         if (!p || typeof p.letterStream !== "string" || !d || !Array.isArray(d.pos)) {
           return rawStr;
         }
-        const parts = p.letterStream.split(",");
-        return d.pos.map((idx) => (typeof idx === "number" && idx >= 0 && idx < parts.length ? parts[idx] : "")).join("");
+        const sep = p.letterStream.includes(" ") ? " " : ",";
+        const parts = p.letterStream.split(sep);
+        return d.pos
+          .map((idx) => (typeof idx === "number" && idx >= 0 && idx < parts.length ? parts[idx] : ""))
+          .join("");
       } catch (e) {
         return rawStr;
       }
@@ -1137,7 +1175,7 @@
           accessTier,
           createdAt: serverTimestamp()
         });
-        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as char-chain JSON + dummyUrl to [${targetCollection.toUpperCase()}].`, true);
+        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].`, true);
         document.getElementById("titleInput").value = "";
         document.getElementById("urlInput").value = "";
         document.getElementById("descriptionInput").value = "";
@@ -1208,7 +1246,7 @@
         }
 
         if (batchCount > 0) await batch.commit();
-        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as char-chain JSON + dummyUrl to [${targetCollection.toUpperCase()}]!`, true);
+        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!`, true);
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
       } catch (e) {
