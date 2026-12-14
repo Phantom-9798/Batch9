@@ -1883,7 +1883,7 @@
         : [];
       const allowedSet = new Set(allowed);
       const batchesList = ["cds-math", "cds-kilo", "nda", "afcat", "capf"];
-      const hasPaidAccessAny = batchesList.some(b => isBatchUnlockedFromAllowedSet(b, allowedSet));
+      const hasPaidAccessAny = batchesList.some(b => allowedSet.has(b));
 
       const paidSection = document.getElementById("paidSquadronsSection");
       const telegramContainer = document.getElementById("telegramNotificationContainer");
@@ -1896,7 +1896,7 @@
           paidSection.style.display = "block";
         }
         batchesList.forEach(batchId => {
-          const hasAccess = isBatchUnlockedFromAllowedSet(batchId, allowedSet);
+          const hasAccess = allowedSet.has(batchId);
           applyPaidBatchAccess(batchId, hasAccess);
         });
       } else {
@@ -2010,7 +2010,8 @@
       ];
 
       const allowedSet = new Set(Array.isArray(allowed) ? allowed : []);
-      let userGroups = allGroups.filter(g => isBatchUnlockedFromAllowedSet(g.id, allowedSet));
+      // Only show groups whose exact key is present in allowedBatches
+      const userGroups = allGroups.filter(g => allowedSet.has(g.id));
       if (userGroups.length === 0) {
         container.innerHTML = "";
         return;
