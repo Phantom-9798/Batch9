@@ -17,6 +17,7 @@
   function activate(target){
     const el=target?.closest?.('button,a,[role="button"],.subject-square-tile,.lecture-rect-row,.armor-card,[data-clickable="true"]');
     if(!el) return;
+    if(el.tagName==='A'&&/^https?:\/\//i.test(el.getAttribute('href')||'')) return;
     el.classList.remove('tp-click-glow'); void el.offsetWidth; el.classList.add('tp-click-glow');
     clearTimeout(el._tpGlowTimer); el._tpGlowTimer=setTimeout(()=>el.classList.remove('tp-click-glow'),1250);
   }
