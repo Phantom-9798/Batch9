@@ -342,12 +342,12 @@
         
         <div class="pt-2 pb-1 border-t border-neutral-900 my-2"></div>
 
-        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); closeSidebar(); var url = 'https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a'; var w = window.open(url, '_blank', 'noopener,noreferrer'); if (!w) { window.location.href = url; }" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
+        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); const url=this.href; closeSidebar(); const w=window.open(url,'_blank','noopener,noreferrer'); if(!w){ window.location.assign(url); } return false;" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>📢</span> WHATSAPP CHANNEL
-        </button>
-        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); closeSidebar(); var url = 'https://t.me/Teamphantom97_bot'; var w = window.open(url, '_blank', 'noopener,noreferrer'); if (!w) { window.location.href = url; }" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider cursor-pointer phantom-btn">
+        </a>
+        <a href="https://t.me/Teamphantom97_bot" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); const url=this.href; closeSidebar(); const w=window.open(url,'_blank','noopener,noreferrer'); if(!w){ window.location.assign(url); } return false;" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>⚠️</span> REPORT PROBLEM
-        </button>
+        </a>
       </nav>
     </div>
     
@@ -809,10 +809,10 @@
         Stay updated with official defense examination notifications, class schedules, and tactical study materials. Join our official update channel.
       </p>
       <div class="space-y-3">
-        <button type="button" id="joinUpdateChannelLink" onclick="event.preventDefault(); event.stopPropagation(); var w = window.open('https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a', '_blank', 'noopener,noreferrer'); if (!w) { window.location.href = 'https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a'; }" class="block w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow-[0_0_20px_rgba(255,215,0,0.4)] cursor-pointer phantom-btn">
+        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation(); const w=window.open(this.href,'_blank','noopener,noreferrer'); if(!w){ window.location.assign(this.href); } return false;" class="block w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow-[0_0_20px_rgba(255,215,0,0.4)] phantom-btn">
           📱 JOIN UPDATES CHANNEL
-        </button>
-        <button type="button" onclick="closePhantomModal()" class="block w-full py-3.5 px-4 rounded-xl bg-neutral-900 border border-neutral-700 hover:border-amber-400/50 text-neutral-300 hover:text-white font-orbitron font-bold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
+        </a>
+        <button onclick="closePhantomModal()" class="block w-full py-3.5 px-4 rounded-xl bg-neutral-900 border border-neutral-700 hover:border-amber-400/50 text-neutral-300 hover:text-white font-orbitron font-bold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
           🚀 CONTINUE TO SITE
         </button>
       </div>
