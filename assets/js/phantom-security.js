@@ -289,6 +289,26 @@
     return false;
   }
 
+  function isAllowedCommunityUrl(rawUrl) {
+    if (!rawUrl) return false;
+    try {
+      const parsed = new URL(String(rawUrl).trim(), window.location.href);
+      const host = parsed.hostname.toLowerCase();
+      return (
+        host === 'whatsapp.com' ||
+        host.endsWith('.whatsapp.com') ||
+        host === 'wa.me' ||
+        host === 't.me' ||
+        host.endsWith('.t.me') ||
+        host === 'telegram.me' ||
+        host.endsWith('.telegram.me') ||
+        host === 'telegram.dog'
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   const nativeOpen = window.open.bind(window);
   window.__phantomOpenExternalTab = function (url) {
     if (networkBlocked || securityTriggered) return null;
@@ -315,7 +335,7 @@
 
   window.open = function (url) {
     if (networkBlocked || securityTriggered) return null;
-    if (window.__phantomAllowNavigation && url) {
+    if ((window.__phantomAllowNavigation || isAllowedCommunityUrl(url)) && url) {
       return window.__phantomOpenExternalTab(url);
     }
     return null;
@@ -328,6 +348,11 @@
       if (!linkEl) return;
       if (linkEl.dataset && linkEl.dataset.phantomAllowedExternal === '1') return;
       if (linkEl.closest && linkEl.closest('#paidAuthModal')) return;
+      const hrefVal = linkEl.getAttribute('href') || linkEl.href || '';
+      if (isAllowedCommunityUrl(hrefVal)) {
+        window.__phantomAllowNavigation = true;
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
@@ -340,6 +365,13 @@
     'auxclick',
     function (e) {
       const linkEl = e.target && e.target.closest ? e.target.closest("a[href], [target='_blank']") : null;
+      if (linkEl) {
+        const hrefVal = linkEl.getAttribute('href') || linkEl.href || '';
+        if (isAllowedCommunityUrl(hrefVal)) {
+          window.__phantomAllowNavigation = true;
+          return;
+        }
+      }
       if (linkEl || e.button === 1) {
         e.preventDefault();
         e.stopPropagation();
