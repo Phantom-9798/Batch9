@@ -342,16 +342,10 @@
         
         <div class="pt-2 pb-1 border-t border-neutral-900 my-2"></div>
 
-        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a"
-           target="_blank" rel="noopener noreferrer"
-           onclick="window.openPhantomLink('https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a'); window.closeSidebar(); return false;"
-           class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider phantom-btn">
+        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" onclick="closeSidebar()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-emerald-400 hover:bg-emerald-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>📢</span> WHATSAPP CHANNEL
         </a>
-        <a href="https://t.me/Teamphantom97_bot"
-           target="_blank" rel="noopener noreferrer"
-           onclick="window.openPhantomLink('https://t.me/Teamphantom97_bot'); window.closeSidebar(); return false;"
-           class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider phantom-btn">
+        <a href="https://t.me/Teamphantom97_bot" target="_blank" onclick="closeSidebar()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sky-400 hover:bg-sky-950/35 transition text-left font-bold tracking-wider phantom-btn">
           <span>⚠️</span> REPORT PROBLEM
         </a>
       </nav>
@@ -815,10 +809,7 @@
         Stay updated with official defense examination notifications, class schedules, and tactical study materials. Join our official update channel.
       </p>
       <div class="space-y-3">
-        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a"
-           target="_blank" rel="noopener noreferrer"
-           onclick="window.openPhantomLink('https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a'); return false;"
-           class="block w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow-[0_0_20px_rgba(255,215,0,0.4)] phantom-btn">
+        <a href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a" target="_blank" class="block w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow-[0_0_20px_rgba(255,215,0,0.4)] phantom-btn">
           📱 JOIN UPDATES CHANNEL
         </a>
         <button onclick="closePhantomModal()" class="block w-full py-3.5 px-4 rounded-xl bg-neutral-900 border border-neutral-700 hover:border-amber-400/50 text-neutral-300 hover:text-white font-orbitron font-bold text-xs uppercase tracking-wider transition cursor-pointer phantom-btn">
@@ -1718,20 +1709,6 @@
         }
       }
     }
-
-    // Open external links directly from the user's click.
-    // If the browser blocks a new tab, fall back to the same tab.
-    window.openPhantomLink = function(url) {
-      if (typeof url !== "string" || !/^https:\/\/(whatsapp\.com|t\.me)\//i.test(url)) {
-        console.warn("Blocked unsupported external link:", url);
-        return false;
-      }
-      const newTab = window.open(url, "_blank", "noopener,noreferrer");
-      if (!newTab) {
-        window.location.assign(url);
-      }
-      return true;
-    };
 
     window.closePhantomModal = function() {
       const modal = document.getElementById("phantomWhatsAppModal");
