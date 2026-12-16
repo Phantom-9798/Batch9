@@ -968,22 +968,6 @@
       background: #0f172a;
       color: #ffffff;
     }
-    .yt-pw-brightness-select {
-      background: rgba(15, 23, 42, 0.92);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      border-radius: 7px;
-      padding: 4px 8px;
-      font-family: "Orbitron", sans-serif;
-      font-size: 10px;
-      font-weight: 900;
-      cursor: pointer;
-      outline: none;
-    }
-    .yt-pw-brightness-select option {
-      background: #0f172a;
-      color: #ffffff;
-    }
     #phantomConsoleScreen.yt-mode .frame-locked-brand-tag,
     #phantomConsoleScreen.archive-mode .frame-locked-brand-tag {
       bottom: 66px !important;
@@ -1791,7 +1775,6 @@
 
     let ytInstance = null;
     let ytQualityLoopTimer = null;
-    let currentBrightnessPct = 100;
     let isPlaying = false;
     let videoHasStarted = false;
     let timerSync = null;
@@ -1825,45 +1808,6 @@
         squadron: getCurrentPlayerSquadron()
       }
     };
-
-    function applyVideoBrightness(pctVal) {
-      var parsed = parseInt(pctVal, 10);
-      if (isNaN(parsed)) parsed = 100;
-      parsed = Math.max(50, Math.min(200, parsed));
-      currentBrightnessPct = parsed;
-
-      var bFactor = parsed / 100;
-      var cFactor = 1;
-      var sFactor = 1;
-      if (parsed > 100) {
-        cFactor = 1 + Math.min(0.42, ((parsed - 100) / 100) * 0.65);
-        sFactor = 1 + Math.min(0.25, ((parsed - 100) / 100) * 0.35);
-      } else if (parsed < 100) {
-        cFactor = 1 + Math.min(0.12, ((100 - parsed) / 100) * 0.45);
-      }
-
-      var filterValue = "brightness(" + bFactor.toFixed(2) + ") contrast(" + cFactor.toFixed(2) + ") saturate(" + sFactor.toFixed(2) + ")";
-      var ytEl = document.getElementById("ytPlayerFrame");
-      if (ytEl) {
-        ytEl.style.filter = filterValue;
-      }
-      var archEl = document.getElementById("archiveVideo");
-      if (archEl) {
-        archEl.style.filter = filterValue;
-      }
-
-      var ytSel = document.getElementById("ytPwBrightnessSelect");
-      if (ytSel && String(ytSel.value) !== String(parsed)) {
-        ytSel.value = String(parsed);
-      }
-      var arcSel = document.getElementById("arcPwBrightnessSelect");
-      if (arcSel && String(arcSel.value) !== String(parsed)) {
-        arcSel.value = String(parsed);
-      }
-
-      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
-    }
 
     function isIPhoneOrIosWebKit() {
       var ua = String(navigator.userAgent || "");
@@ -2276,7 +2220,7 @@
       }
     }
 
-    function applyHighestAvailableYouTubeQuality(playerRef) {
+    function forceHighestYouTubeQuality(playerRef) {
       var targetPlayer = playerRef || ytInstance;
       if (!targetPlayer || typeof targetPlayer.setPlaybackQuality !== "function") return;
       var priorityOrder = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
@@ -2305,9 +2249,9 @@
       ytQualityLoopTimer = setInterval(function () {
         if (!isPlayerStageOpen || isClosingPlayerStage || !isYouTubeSource || !ytInstance) return;
         if (!document.hidden) {
-          applyHighestAvailableYouTubeQuality(ytInstance);
+          forceHighestYouTubeQuality(ytInstance);
         }
-      }, 3500);
+      }, 1500);
     }
 
     function stopYouTubeQualityLoop() {
@@ -2362,7 +2306,7 @@
         if (vid) vid.play().catch(function () {});
       } else if (isYouTubeSource && ytInstance && typeof ytInstance.playVideo === "function") {
         try {
-          applyHighestAvailableYouTubeQuality(ytInstance);
+          forceHighestYouTubeQuality(ytInstance);
           ytInstance.playVideo();
         } catch (e) {}
       }
@@ -2673,7 +2617,7 @@
         ytInstance.seekTo(targetYt, true);
         if (wasPlayingYt && typeof ytInstance.playVideo === "function") {
           try {
-            applyHighestAvailableYouTubeQuality(ytInstance);
+            forceHighestYouTubeQuality(ytInstance);
             ytInstance.playVideo();
           } catch (e) {}
         }
@@ -3062,14 +3006,6 @@
                     <option value="1.75">1.75x</option>
                     <option value="2">2x</option>
                   </select>
-                  <select id="arcPwBrightnessSelect" class="yt-pw-brightness-select" onchange="applyVideoBrightness(this.value)" title="Brightness">
-                    <option value="85">☀ 85%</option>
-                    <option value="100" selected>☀ 100%</option>
-                    <option value="115">☀ 115%</option>
-                    <option value="130">☀ 130%</option>
-                    <option value="145">☀ 145%</option>
-                    <option value="160">☀ 160%</option>
-                  </select>
                   <button type="button" class="yt-pw-btn" id="arcPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
                 </div>
               </div>
@@ -3077,7 +3013,6 @@
           </div>
         `;
 
-        applyVideoBrightness(currentBrightnessPct);
         bindSeekTrackInteraction(document.getElementById("arcPwTrack"));
         bindPwGestureAndHud("arcPwContainer", "arcPwGestureSurface");
 
@@ -3191,14 +3126,6 @@
                     <option value="1.75">1.75x</option>
                     <option value="2">2x</option>
                   </select>
-                  <select id="ytPwBrightnessSelect" class="yt-pw-brightness-select" onchange="applyVideoBrightness(this.value)" title="Brightness">
-                    <option value="85">☀ 85%</option>
-                    <option value="100" selected>☀ 100%</option>
-                    <option value="115">☀ 115%</option>
-                    <option value="130">☀ 130%</option>
-                    <option value="145">☀ 145%</option>
-                    <option value="160">☀ 160%</option>
-                  </select>
                   <button type="button" class="yt-pw-btn" id="ytPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
                 </div>
               </div>
@@ -3206,7 +3133,6 @@
           </div>
         `;
 
-        applyVideoBrightness(currentBrightnessPct);
         bindSeekTrackInteraction(document.getElementById("ytPwTrack"));
         bindPwGestureAndHud("ytPwContainer", "ytPwGestureSurface");
 
@@ -3237,13 +3163,12 @@
             events: {
               onReady: (ev) => {
                 PLAYER.isReady = true;
-                applyVideoBrightness(currentBrightnessPct);
                 startTimerSync();
                 startYouTubeQualityLoop();
                 syncMobileYouTubeFullscreenGate();
                 if (!isMobileYtGateBlockingPlayback()) {
                   try {
-                    applyHighestAvailableYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
+                    forceHighestYouTubeQuality(ev && ev.target ? ev.target : ytInstance);
                     ytInstance.playVideo();
                   } catch (err) {}
                 } else {
@@ -3259,9 +3184,10 @@
                   pauseYouTubeNowForMobileGate();
                   return;
                 }
+                if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING) {
+                  forceHighestYouTubeQuality(e && e.target ? e.target : ytInstance);
+                }
                 if (e.data === YT.PlayerState.PLAYING) {
-                  applyVideoBrightness(currentBrightnessPct);
-                  applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
                   isPlaying = true;
                   updatePlayLabel();
@@ -3284,7 +3210,7 @@
                   }
                   if (isPlayerStageOpen && !isClosingPlayerStage && !isMobileYtGateBlockingPlayback()) {
                     try {
-                      applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
+                      forceHighestYouTubeQuality(e && e.target ? e.target : ytInstance);
                       ytInstance.playVideo();
                     } catch (err) {}
                   }
@@ -3595,7 +3521,7 @@
         isPlaying = true;
         updatePlayLabel();
         syncCenterPauseOverlay();
-        applyHighestAvailableYouTubeQuality(ytInstance);
+        forceHighestYouTubeQuality(ytInstance);
         if (typeof ytInstance.playVideo === "function") ytInstance.playVideo();
       }
       if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
