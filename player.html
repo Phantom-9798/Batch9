@@ -968,6 +968,22 @@
       background: #0f172a;
       color: #ffffff;
     }
+    .yt-pw-brightness-select {
+      background: rgba(15, 23, 42, 0.92);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: "Orbitron", sans-serif;
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+      outline: none;
+    }
+    .yt-pw-brightness-select option {
+      background: #0f172a;
+      color: #ffffff;
+    }
     #phantomConsoleScreen.yt-mode .frame-locked-brand-tag,
     #phantomConsoleScreen.archive-mode .frame-locked-brand-tag {
       bottom: 66px !important;
@@ -1775,6 +1791,7 @@
 
     let ytInstance = null;
     let ytQualityLoopTimer = null;
+    let currentBrightnessPct = 100;
     let isPlaying = false;
     let videoHasStarted = false;
     let timerSync = null;
@@ -1809,7 +1826,35 @@
       }
     };
 
-    // SEPARATE IPHONE / IOS WEB-KIT CHECK SO IPHONE LECTURES PLAY SMOOTHLY WITHOUT FULLSCREEN BLOCK
+    function applyVideoBrightness(pctVal) {
+      var parsed = parseInt(pctVal, 10);
+      if (isNaN(parsed)) parsed = 100;
+      parsed = Math.max(50, Math.min(200, parsed));
+      currentBrightnessPct = parsed;
+
+      var filterValue = "brightness(" + (parsed / 100) + ")";
+      var ytEl = document.getElementById("ytPlayerFrame");
+      if (ytEl) {
+        ytEl.style.filter = filterValue;
+      }
+      var archEl = document.getElementById("archiveVideo");
+      if (archEl) {
+        archEl.style.filter = filterValue;
+      }
+
+      var ytSel = document.getElementById("ytPwBrightnessSelect");
+      if (ytSel && String(ytSel.value) !== String(parsed)) {
+        ytSel.value = String(parsed);
+      }
+      var arcSel = document.getElementById("arcPwBrightnessSelect");
+      if (arcSel && String(arcSel.value) !== String(parsed)) {
+        arcSel.value = String(parsed);
+      }
+
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
+    }
+
     function isIPhoneOrIosWebKit() {
       var ua = String(navigator.userAgent || "");
       var isIosUa = /iPhone|iPad|iPod/i.test(ua);
@@ -1817,7 +1862,6 @@
       return isIosUa || isMacTouch;
     }
 
-    // MOBILE DETECTION FOR NON-IPHONE DEVICES (KEEPS EXISTING MOBILE FULLSCREEN GATE INTACT)
     function isMobileDeviceForYtGate() {
       if (isIPhoneOrIosWebKit()) return false;
       if (window.innerWidth <= 768) return true;
@@ -3008,6 +3052,14 @@
                     <option value="1.75">1.75x</option>
                     <option value="2">2x</option>
                   </select>
+                  <select id="arcPwBrightnessSelect" class="yt-pw-brightness-select" onchange="applyVideoBrightness(this.value)" title="Brightness">
+                    <option value="85">☀ 85%</option>
+                    <option value="100" selected>☀ 100%</option>
+                    <option value="115">☀ 115%</option>
+                    <option value="130">☀ 130%</option>
+                    <option value="145">☀ 145%</option>
+                    <option value="160">☀ 160%</option>
+                  </select>
                   <button type="button" class="yt-pw-btn" id="arcPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
                 </div>
               </div>
@@ -3015,6 +3067,7 @@
           </div>
         `;
 
+        applyVideoBrightness(currentBrightnessPct);
         bindSeekTrackInteraction(document.getElementById("arcPwTrack"));
         bindPwGestureAndHud("arcPwContainer", "arcPwGestureSurface");
 
@@ -3128,6 +3181,14 @@
                     <option value="1.75">1.75x</option>
                     <option value="2">2x</option>
                   </select>
+                  <select id="ytPwBrightnessSelect" class="yt-pw-brightness-select" onchange="applyVideoBrightness(this.value)" title="Brightness">
+                    <option value="85">☀ 85%</option>
+                    <option value="100" selected>☀ 100%</option>
+                    <option value="115">☀ 115%</option>
+                    <option value="130">☀ 130%</option>
+                    <option value="145">☀ 145%</option>
+                    <option value="160">☀ 160%</option>
+                  </select>
                   <button type="button" class="yt-pw-btn" id="ytPwFsBtn" onclick="toggleTacticalFullscreen()" title="Fullscreen">⛶</button>
                 </div>
               </div>
@@ -3135,6 +3196,7 @@
           </div>
         `;
 
+        applyVideoBrightness(currentBrightnessPct);
         bindSeekTrackInteraction(document.getElementById("ytPwTrack"));
         bindPwGestureAndHud("ytPwContainer", "ytPwGestureSurface");
 
@@ -3165,6 +3227,7 @@
             events: {
               onReady: (ev) => {
                 PLAYER.isReady = true;
+                applyVideoBrightness(currentBrightnessPct);
                 startTimerSync();
                 startYouTubeQualityLoop();
                 syncMobileYouTubeFullscreenGate();
@@ -3187,6 +3250,7 @@
                   return;
                 }
                 if (e.data === YT.PlayerState.PLAYING) {
+                  applyVideoBrightness(currentBrightnessPct);
                   applyHighestAvailableYouTubeQuality(e && e.target ? e.target : ytInstance);
                   markVideoStarted();
                   isPlaying = true;
