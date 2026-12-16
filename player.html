@@ -1832,7 +1832,17 @@
       parsed = Math.max(50, Math.min(200, parsed));
       currentBrightnessPct = parsed;
 
-      var filterValue = "brightness(" + (parsed / 100) + ")";
+      var bFactor = parsed / 100;
+      var cFactor = 1;
+      var sFactor = 1;
+      if (parsed > 100) {
+        cFactor = 1 + Math.min(0.42, ((parsed - 100) / 100) * 0.65);
+        sFactor = 1 + Math.min(0.25, ((parsed - 100) / 100) * 0.35);
+      } else if (parsed < 100) {
+        cFactor = 1 + Math.min(0.12, ((100 - parsed) / 100) * 0.45);
+      }
+
+      var filterValue = "brightness(" + bFactor.toFixed(2) + ") contrast(" + cFactor.toFixed(2) + ") saturate(" + sFactor.toFixed(2) + ")";
       var ytEl = document.getElementById("ytPlayerFrame");
       if (ytEl) {
         ytEl.style.filter = filterValue;
