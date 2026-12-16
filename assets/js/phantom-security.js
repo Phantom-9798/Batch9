@@ -7,6 +7,7 @@
   let networkBlocked = false;
   let lastInnerWidth = 0;
   let lastInnerHeight = 0;
+  let lastObservedScriptCount = 0;
   window.__phantomAllowNavigation = false;
 
   const NativeXHR = typeof window.XMLHttpRequest === 'function' ? window.XMLHttpRequest : null;
@@ -32,6 +33,20 @@
         path === 'login.html' ||
         path === 'intro.html'
       );
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function isAppleMobileDevice() {
+    try {
+      const ua = String(navigator.userAgent || '');
+      const isIosUa = /iPhone|iPad|iPod/i.test(ua);
+      const isMacTouch =
+        navigator.platform === 'MacIntel' &&
+        typeof navigator.maxTouchPoints === 'number' &&
+        navigator.maxTouchPoints > 1;
+      return isIosUa || isMacTouch;
     } catch (err) {
       return false;
     }
@@ -400,6 +415,45 @@
 
   lastInnerWidth = window.innerWidth || 0;
   lastInnerHeight = window.innerHeight || 0;
+  try {
+    lastObservedScriptCount = document.querySelectorAll('script').length;
+  } catch (err) {}
+
+  // Strict iOS/iPadOS guard against unauthorized script/DOM inspection or tampering
+  if (isAppleMobileDevice()) {
+    try {
+      const iosObserver = new MutationObserver((mutations) => {
+        if (securityTriggered || window.__phantomAllowNavigation) return;
+        const curScripts = document.querySelectorAll('script').length;
+        if (curScripts > lastObservedScriptCount) {
+          autoLogoutOnThreat(THREAT_MESSAGE);
+          return;
+        }
+        lastObservedScriptCount = curScripts;
+
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === 'childList') {
+            for (let j = 0; j < m.addedNodes.length; j++) {
+              const node = m.addedNodes[j];
+              if (
+                node &&
+                node.nodeType === 1 &&
+                (node.tagName === 'SCRIPT' ||
+                  node.hasAttribute('data-eruda') ||
+                  node.hasAttribute('data-vconsole') ||
+                  /eruda|vconsole|inspector|devtools/i.test(String(node.id || '') + ' ' + String(node.className || '')))
+              ) {
+                autoLogoutOnThreat(THREAT_MESSAGE);
+                return;
+              }
+            }
+          }
+        }
+      });
+      iosObserver.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (err) {}
+  }
 
   window.addEventListener('resize', () => {
     if (securityTriggered) return;
@@ -431,10 +485,12 @@
 
   function runDebuggerTrap() {
     if (securityTriggered) return;
+    if (isAppleMobileDevice() && document.hidden) return;
+    const thresholdMs = isAppleMobileDevice() ? 120 : 35;
     const start = performance.now();
     debugger;
     const elapsed = performance.now() - start;
-    if (elapsed > 35) {
+    if (elapsed > thresholdMs) {
       autoLogoutOnThreat(THREAT_MESSAGE);
     }
   }
@@ -452,12 +508,14 @@
       return;
     }
 
-    runConsoleGetterProbe();
+    if (!isAppleMobileDevice()) {
+      runConsoleGetterProbe();
+    }
     runDebuggerTrap();
   }, 200);
 
   setInterval(() => {
-    if (!securityTriggered) {
+    if (!securityTriggered && !isAppleMobileDevice()) {
       clearConsoleSafe();
     }
   }, 1000);
