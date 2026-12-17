@@ -188,8 +188,7 @@
 
       <label for="ncertRawInput">QUESTIONS, 4 OPTIONS, ANSWER & EXPLANATION</label>
       <div class="format-hint">
-        Bilingual (<code>EN Q:</code> / <code>HI Q:</code>, <code>EN Exp:</code> / <code>HI Exp:</code>) ya simple numbered questions (<code>Q1.</code> / <code>1.</code>) dono yahan paste karo:<br/>
-        <code>Q1.</code> / <code>EN Q: ...</code> / <code>HI Q: ...</code> / <code>(1) ...</code>–<code>(4) ...</code> / <code>Ans: 1</code> / <code>EN Exp: ...</code> / <code>HI Exp: ...</code>
+        English और Hindi दोनों के लिए अलग-अलग या <code>/</code> के साथ सवाल, 4 विकल्प, <code>Ans:</code> और <code>EN Exp:</code> / <code>HI Exp:</code> पेस्ट करें। Match the Following अपने-आप Table में बनेगा और Statements साफ लाइन में दिखेंगे।
       </div>
       <textarea id="ncertRawInput" rows="13" spellcheck="false" placeholder="Paste questions, 4 options, Ans, and Explanation here..."></textarea>
 
@@ -290,8 +289,10 @@
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
         '        .result-tab.active { background:#2563eb; border-color:#38bdf8; color:#fff; }\n' +
         '        .language-hidden { display:none !important; }\n' +
-        '        table { border-collapse: collapse; max-width: 100%; margin: 15px 0; background: #000; }\n' +
-        '        table, th, td { border: 1px solid #334155; padding: 8px 12px; text-align: left; color: #e5e7eb; }\n' +
+        '        table { border-collapse: collapse; width: 100%; max-width: 720px; margin: 14px 0; background: #0f172a; }\n' +
+        '        table, th, td { border: 1px solid #475569; padding: 9px 12px; text-align: left; color: #e5e7eb; }\n' +
+        '        th { background: #1e293b; color: #38bdf8; font-family: "Orbitron", sans-serif; font-size: 13px; }\n' +
+        '        .stmt-line { display: block; margin: 6px 0; padding: 6px 10px; background: rgba(30,41,59,0.55); border-left: 3px solid #38bdf8; border-radius: 4px; }\n' +
         '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.q-header-bar{gap:8px;align-items:flex-start;flex-wrap:wrap}.marks-tag{font-size:10px}.option-btn{font-size:15px;padding:12px;margin:9px 0;line-height:1.4}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
         '    </style>\n' +
         '</head>\n' +
@@ -324,7 +325,7 @@
         '                <div id="passage-box" style="display:none;margin:0 0 18px;padding:16px;background:#111827;border:1px solid #38bdf8;border-left:4px solid #38bdf8;border-radius:8px;line-height:1.7;white-space:normal;"><div style="font-family:Orbitron;color:#38bdf8;font-size:13px;margin-bottom:8px;">COMPREHENSION PASSAGE</div><div id="passage-text"></div></div>\n' +
         '                <div style="margin-bottom: 15px;">\n' +
         '                    <div id="q-text-en" style="font-size: 17px; font-weight: 600; line-height: 1.6; margin-bottom: 8px;"></div>\n' +
-        '                    <div id="q-text-hn" style="font-size: 16px; color: #cbd5e1; line-height: 1.6;"></div>\n' +
+        '                    <div id="q-text-hn" style="font-size: 16px; color: #e2e8f0; font-weight: 600; line-height: 1.6;"></div>\n' +
         '                </div>\n' +
         '                <div id="options-box"></div>\n' +
         '                <div id="solution-box" class="solution-box">\n' +
@@ -498,34 +499,33 @@
         '            }\n' +
         '\n' +
         '            var q = questions[currentIndex];\n' +
-        '            document.getElementById("q-number").innerText = "Question " + (currentIndex + 1) + " of " + questions.length;\n' +
+        '            var isHindiMode = (!isEnglishSubject && currentLang === "hn");\n' +
+        '            document.getElementById("q-number").innerText = (isHindiMode ? "प्रश्न " : "Question ") + (currentIndex + 1) + (isHindiMode ? " / " : " of ") + questions.length;\n' +
         '            document.getElementById("pos-m").innerText = "+" + config.posMarks;\n' +
         '            document.getElementById("neg-m").innerText = "-" + config.negMarks;\n' +
         '\n' +
         '            var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "");\n' +
-        '            var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : "";\n' +
+        '            var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : qEn;\n' +
         '            \n' +
-        '            document.getElementById("q-text-en").innerHTML = safeHtml(qEn); document.getElementById("q-text-en").style.display = (isEnglishSubject || currentLang === "en") ? "block" : "none";\n' +
-        '            document.getElementById("q-text-hn").innerHTML = safeHtml(qHn || qEn); document.getElementById("q-text-hn").style.display = (!isEnglishSubject && currentLang === "hn") ? "block" : "none";\n' +
+        '            document.getElementById("q-text-en").innerHTML = safeHtml(qEn);\n' +
+        '            document.getElementById("q-text-en").style.display = isHindiMode ? "none" : "block";\n' +
+        '            document.getElementById("q-text-hn").innerHTML = safeHtml(qHn);\n' +
+        '            document.getElementById("q-text-hn").style.display = isHindiMode ? "block" : "none";\n' +
         '\n' +
         '            var optionsBox = document.getElementById("options-box");\n' +
         '            optionsBox.innerHTML = "";\n' +
         '            \n' +
         '            var optionsEn = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
-        '            var optionsHn = (q.hn && q.hn.options) ? q.hn.options : [];\n' +
+        '            var optionsHn = (q.hn && q.hn.options) ? q.hn.options : optionsEn;\n' +
+        '            var activeOptions = isHindiMode ? optionsHn : optionsEn;\n' +
         '            var solBox = document.getElementById("solution-box"); solBox.style.display = "none";\n' +
         '\n' +
-        '            optionsEn.forEach(function(optEn, idx) {\n' +
-        '                var optHn = optionsHn[idx] || {};\n' +
+        '            activeOptions.forEach(function(opt, idx) {\n' +
         '                var btn = document.createElement("button");\n' +
         '                btn.className = "option-btn";\n' +
-        '\n' +
-        '                var valEn = decodeHtml(optEn.value || optEn);\n' +
-        '                var valHn = optHn.value ? decodeHtml(optHn.value) : "";\n' +
-        '                var promptLabel = optEn.prompt || (idx + 1);\n' +
-        '\n' +
-        '                var displayVal = (!isEnglishSubject && currentLang === "hn" && valHn) ? valHn : valEn;\n' +
-        '                btn.innerHTML = "<b>" + safeHtml(promptLabel) + ".</b> " + safeHtml(displayVal);\n' +
+        '                var val = decodeHtml(opt.value || opt);\n' +
+        '                var promptLabel = opt.prompt || (idx + 1);\n' +
+        '                btn.innerHTML = "<b>" + safeHtml(promptLabel) + ".</b> " + safeHtml(val);\n' +
         '\n' +
         '                if (userResponses[currentIndex] === idx) { btn.style.borderColor = "#38bdf8"; btn.style.background = "rgba(56,189,248,.16)"; }\n' +
         '\n' +
@@ -599,24 +599,29 @@
         '        function renderSolutionsReview() {\n' +
         '            var list = document.getElementById("solutions-review-list");\n' +
         '            if (!list) return; list.innerHTML = "";\n' +
+        '            var isHindiMode = (!isEnglishSubject && currentLang === "hn");\n' +
         '            questions.forEach(function(q, i) {\n' +
         '                var qId = q._id || q.id || i; var meta = analysisData[qId] || analysisData[i] || q;\n' +
         '                var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
-        '                var opts = (q.en && q.en.options) ? q.en.options : (q.options || []); var optsHn = (q.hn && q.hn.options) ? q.hn.options : [];\n' +
+        '                var optsEn = (q.en && q.en.options) ? q.en.options : (q.options || []);\n' +
+        '                var optsHn = (q.hn && q.hn.options) ? q.hn.options : optsEn;\n' +
+        '                var activeOpts = isHindiMode ? optsHn : optsEn;\n' +
         '                var userIdx = userResponses[i], correctIdx = -1;\n' +
-        '                opts.forEach(function(opt, idx) { if (isCorrectChoice(opts, idx, correctOpt)) correctIdx = idx; });\n' +
-        '                var isRight = userIdx !== undefined && isCorrectChoice(opts, userIdx, correctOpt);\n' +
-        '                var statusText = userIdx === undefined ? "SKIPPED" : (isRight ? "CORRECT" : "INCORRECT"); var statusColor = userIdx === undefined ? "#facc15" : (isRight ? "#10b981" : "#ef4444");\n' +
-        '                var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "Question text unavailable"); var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : "";\n' +
+        '                optsEn.forEach(function(opt, idx) { if (isCorrectChoice(optsEn, idx, correctOpt)) correctIdx = idx; });\n' +
+        '                var isRight = userIdx !== undefined && isCorrectChoice(optsEn, userIdx, correctOpt);\n' +
+        '                var statusText = userIdx === undefined ? (isHindiMode ? "छोड़ा गया" : "SKIPPED") : (isRight ? (isHindiMode ? "सही" : "CORRECT") : (isHindiMode ? "गलत" : "INCORRECT"));\n' +
+        '                var statusColor = userIdx === undefined ? "#facc15" : (isRight ? "#10b981" : "#ef4444");\n' +
+        '                var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "Question text unavailable");\n' +
+        '                var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : qEn;\n' +
         '                var solEn = (meta.sol && meta.sol.en && meta.sol.en.value) ? meta.sol.en.value : (q.sol && q.sol.en && q.sol.en.value) ? q.sol.en.value : "";\n' +
-        '                var solHn = (meta.sol && meta.sol.hn && meta.sol.hn.value) ? meta.sol.hn.value : (q.sol && q.sol.hn && q.sol.hn.value) ? q.sol.hn.value : "";\n' +
-        '                var activeSol = (!isEnglishSubject && currentLang === "hn" && solHn) ? solHn : (solEn || solHn);\n' +
-        '                var shownQ = (!isEnglishSubject && currentLang === "hn" && qHn) ? qHn : qEn;\n' +
+        '                var solHn = (meta.sol && meta.sol.hn && meta.sol.hn.value) ? meta.sol.hn.value : (q.sol && q.sol.hn && q.sol.hn.value) ? q.sol.hn.value : solEn;\n' +
+        '                var activeSol = isHindiMode ? solHn : solEn;\n' +
+        '                var shownQ = isHindiMode ? qHn : qEn;\n' +
         '                var card = document.createElement("details"); card.className = "review-item"; var summary = document.createElement("summary");\n' +
-        '                summary.innerHTML = "Question " + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
+        '                summary.innerHTML = (isHindiMode ? "प्रश्न " : "Question ") + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
         '                var body = document.createElement("div"); body.className = "review-content"; body.innerHTML = "<div style=\\"font-weight:700;margin:4px 0 10px;\\">" + safeHtml(shownQ) + "</div>";\n' +
-        '                opts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var textEn = decodeHtml(opt.value || opt); var textHn = optsHn[idx] && optsHn[idx].value ? decodeHtml(optsHn[idx].value) : ""; var optText = (!isEnglishSubject && currentLang === "hn" && textHn) ? textHn : textEn; var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(optText) + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">← Your answer</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">✓ Correct answer</b>" : ""); body.appendChild(line); });\n' +
-        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">DETAILED EXPLANATION</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(sol)) : "Explanation is not available in the supplied data.") + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
+        '                activeOpts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var optText = decodeHtml(opt.value || opt); var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(optText) + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">" + (isHindiMode ? "← आपका उत्तर" : "← Your answer") + "</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">" + (isHindiMode ? "✓ सही उत्तर" : "✓ Correct answer") + "</b>" : ""); body.appendChild(line); });\n' +
+        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">" + (isHindiMode ? "व्याख्या (EXPLANATION)" : "DETAILED EXPLANATION") + "</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(activeSol)) : (isHindiMode ? "व्याख्या उपलब्ध नहीं है।" : "Explanation is not available in the supplied data.")) + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
         '            });\n' +
         '        }\n' +
         '\n' +
@@ -720,6 +725,93 @@
       buildCbtHtmlDocument(quizData);
     };
 
+    function formatStemWithTablesAndStatements(linesArr, lang) {
+      if (!linesArr || !linesArr.length) return "";
+      var outHtml = [];
+      var list1Items = [];
+      var list2Items = [];
+      var activeList = null;
+
+      function flushMatchTable() {
+        if (!list1Items.length && !list2Items.length) return "";
+        var maxRows = Math.max(list1Items.length, list2Items.length);
+        var h1 = lang === "hn" ? "सूची-I" : "List-I";
+        var h2 = lang === "hn" ? "सूची-II" : "List-II";
+        var tbl = "<table><thead><tr><th>" + h1 + "</th><th>" + h2 + "</th></tr></thead><tbody>";
+        for (var r = 0; r < maxRows; r++) {
+          tbl += "<tr><td>" + (list1Items[r] || "") + "</td><td>" + (list2Items[r] || "") + "</td></tr>";
+        }
+        tbl += "</tbody></table>";
+        list1Items = [];
+        list2Items = [];
+        activeList = null;
+        return tbl;
+      }
+
+      linesArr.forEach(function(rawLine) {
+        var line = rawLine.trim();
+        if (!line) return;
+
+        // Detect List-I / सूची-I header or inline items
+        if (/^(?:List-?I|सूची-?I)\b\s*[:\-]?\s*(.*)$/i.test(line)) {
+          var rest1 = line.replace(/^(?:List-?I|सूची-?I)\b\s*[:\-]?\s*/i, "").trim();
+          activeList = 1;
+          if (rest1) {
+            rest1.split(/,\s*(?=[A-D]\.)/).forEach(function(item) {
+              if (item.trim()) list1Items.push(item.trim());
+            });
+          }
+          return;
+        }
+
+        // Detect List-II / सूची-II header or inline items
+        if (/^(?:List-?II|सूची-?II)\b\s*[:\-]?\s*(.*)$/i.test(line)) {
+          var rest2 = line.replace(/^(?:List-?II|सूची-?II)\b\s*[:\-]?\s*/i, "").trim();
+          activeList = 2;
+          if (rest2) {
+            rest2.split(/,\s*(?=\d+[\.\)])/).forEach(function(item) {
+              if (item.trim()) list2Items.push(item.trim());
+            });
+          }
+          return;
+        }
+
+        if (activeList === 1 && /^[A-D][\.\)]\s*/i.test(line)) {
+          line.split(/,\s*(?=[A-D]\.)/).forEach(function(item) {
+            if (item.trim()) list1Items.push(item.trim());
+          });
+          return;
+        }
+
+        if (activeList === 2 && /^\d+[\.\)]\s*/.test(line)) {
+          line.split(/,\s*(?=\d+[\.\)])/).forEach(function(item) {
+            if (item.trim()) list2Items.push(item.trim());
+          });
+          return;
+        }
+
+        if (activeList !== null) {
+          var tableHtml = flushMatchTable();
+          if (tableHtml) outHtml.push(tableHtml);
+        }
+
+        // Highlight Statement I / II / III or कथन I / II / III cleanly
+        if (/^(?:Statement\s+(?:I|II|III|IV|1|2|3|4)|कथन\s+(?:I|II|III|IV|1|2|3|4)|Assertion\s*\(A\)|Reason\s*\(R\)|कथन\s*\(A\)|कारण\s*\(R\))\b/i.test(line)) {
+          outHtml.push("<span class='stmt-line'>" + line + "</span>");
+          return;
+        }
+
+        outHtml.push("<p style='margin:6px 0;'>" + line + "</p>");
+      });
+
+      if (activeList !== null) {
+        var finalTable = flushMatchTable();
+        if (finalTable) outHtml.push(finalTable);
+      }
+
+      return outHtml.join("");
+    }
+
     function parseNcertQuestionsText(rawText) {
       var normalized = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
       if (!normalized) return [];
@@ -807,7 +899,24 @@
             continue;
           }
 
-          // Fixed option matching for "(1) Text", "1) Text", "1. Text", "(a) Text", etc.
+          // Separate EN / HI options if prefixed with EN Opt1: / HI Opt1:
+          var enOptTag = l.match(/^EN\s*Opt\s*([1-4a-dA-D])\s*[:\-]\s*(.+)$/i);
+          if (enOptTag) {
+            var kEn = letterToNum[enOptTag[1].toUpperCase()] || enOptTag[1];
+            optEnMap[kEn] = enOptTag[2].trim();
+            mode = "options";
+            continue;
+          }
+
+          var hnOptTag = l.match(/^HI\s*Opt\s*([1-4a-dA-D])\s*[:\-]\s*(.+)$/i);
+          if (hnOptTag) {
+            var kHn = letterToNum[hnOptTag[1].toUpperCase()] || hnOptTag[1];
+            optHnMap[kHn] = hnOptTag[2].trim();
+            mode = "options";
+            continue;
+          }
+
+          // Match standard options like "(1) Text", "1) Text", "1. Text"
           var singleOptMatch = l.match(/^\(?([1-4a-dA-D])[\)\.]\s*(.+)$/);
           if (singleOptMatch) {
             var rawKey = singleOptMatch[1].toUpperCase();
@@ -847,8 +956,8 @@
           return { prompt: num, value: optHnMap[num] || optEnMap[num] || ("विकल्प " + num) };
         });
 
-        var qEnHtml = "<p>" + enStem.join("<br/>") + "</p>";
-        var qHnHtml = hnStem.length ? ("<p>" + hnStem.join("<br/>") + "</p>") : qEnHtml;
+        var qEnHtml = formatStemWithTablesAndStatements(enStem, "en");
+        var qHnHtml = hnStem.length ? formatStemWithTablesAndStatements(hnStem, "hn") : qEnHtml;
         var qId = "ncert_html_q_" + String(idx + 1).padStart(3, "0");
 
         var solEnHtml = "<p>The correct answer is: <strong>Option " + correctOption + "</strong>.</p>" +
@@ -898,7 +1007,7 @@
 
       var parsedItems = parseNcertQuestionsText(rawText);
       if (!parsedItems.length) {
-        alert("Questions parse nahi ho paaye. Format check karo (e.g., Q1. / EN Q: ... / HI Q: ... / (1) Option... / Ans: 1 / EN Exp: ... / HI Exp: ...).");
+        alert("Questions parse nahi ho paaye. Format check karo.");
         return;
       }
 
