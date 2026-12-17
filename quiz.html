@@ -86,12 +86,21 @@
     .stat-card { background: #0f172a; border: 1px solid #334155; padding: 12px; border-radius: 8px; }
 
     /* Generator Console */
-    #makerConsole { padding: 30px; max-width: 800px; margin: 40px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }
+    #makerConsole { padding: 30px; max-width: 860px; margin: 25px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; max-height: calc(100vh - 50px); overflow-y: auto; }
+    .mode-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #334155; padding-bottom: 12px; flex-wrap: wrap; }
+    .mode-tab-btn { padding: 10px 18px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    .mode-tab-btn.active { background: #2563eb; border-color: #38bdf8; color: #fff; }
+    .mode-section { display: none; }
+    .mode-section.active { display: block; }
+    .format-hint { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .format-hint code { color: #34d399; }
+
     /* Mobile-only responsive generator styling. Desktop/PC rules remain unchanged. */
     @media (max-width: 650px) {
       #commandGate { width: calc(100% - 24px); margin: 24px auto !important; padding: 20px !important; }
-      #makerConsole { width: calc(100% - 24px); margin: 12px auto; padding: 16px; }
-      #makerConsole > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; gap: 4px !important; }
+      #makerConsole { width: calc(100% - 24px); margin: 12px auto; padding: 16px; max-height: calc(100dvh - 24px); }
+      #makerConsole > div[style*="grid-template-columns"],
+      .mode-section > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; gap: 4px !important; }
       #makerConsole textarea { min-height: 150px; font-size: 12px; }
       #makerConsole button { font-size: 12px; line-height: 1.5; }
       body { min-width: 0; }
@@ -113,9 +122,10 @@
     <button id="commandLogin" type="button" style="width:100%;padding:12px;background:#2563eb;color:#fff;border:0;border-radius:6px;font-weight:bold;cursor:pointer">UNLOCK COMMAND CENTER</button>
     <p id="commandLoginError" style="color:#f87171;display:none">Incorrect password. Try again.</p>
   </section>
+
   <!-- ================= QUIZ GENERATOR CONSOLE ================= -->
   <main id="makerConsole" style="display:none">
-    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid #334155; padding-bottom: 15px;">
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid #334155; padding-bottom: 15px;">
       <img src="logo.jpeg" style="width: 45px; height: 45px; border-radius: 50%; border: 2px solid #facc15; object-fit: cover;">
       <div>
         <h2 style="font-family: 'Black Ops One'; color: #facc15; margin: 0; font-size: 18px;">TEAM PHANTOM</h2>
@@ -123,30 +133,75 @@
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
-      <div>
-        <label>TEST TIME (MINUTES)</label>
-        <input id="testTimeInput" type="number" value="120">
+    <!-- Section Switcher -->
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab-btn active" id="tabCbtConverter" onclick="switchMakerMode('cbt')">CBT JSON EXTRACTOR</button>
+      <button type="button" class="mode-tab-btn" id="tabNcertHtml" onclick="switchMakerMode('ncert')">NCERT HTML</button>
+    </div>
+
+    <!-- SECTION 1: EXISTING CBT JSON EXTRACTOR (UNCHANGED) -->
+    <div id="sectionCbtConverter" class="mode-section active">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+        <div>
+          <label>TEST TIME (MINUTES)</label>
+          <input id="testTimeInput" type="number" value="120">
+        </div>
+        <div>
+          <label>POSITIVE MARKS</label>
+          <input id="posMarksInput" type="number" step="0.01" value="0.83">
+        </div>
+        <div>
+          <label>NEGATIVE MARKS</label>
+          <input id="negMarksInput" type="number" step="0.01" value="0.27">
+        </div>
       </div>
-      <div>
-        <label>POSITIVE MARKS</label>
-        <input id="posMarksInput" type="number" step="0.01" value="0.83">
+      
+      <label for="questionsJsonInput">QUESTIONS JSON</label>
+      <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Question statements, options, Hindi/English text, match-the-following data — paste the complete questions JSON here.</p>
+      <textarea id="questionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Questions JSON here..."></textarea>
+
+      <label for="solutionsJsonInput">SOLUTIONS / ANSWER KEY JSON</label>
+      <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Correct option aur explanation wali JSON yahan separately paste karo.</p>
+      <textarea id="solutionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Solutions JSON here..."></textarea>
+      
+      <button type="button" onclick="generateQuiz()" style="width: 100%; padding: 14px; background: #06b6d4; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">GENERATE & DOWNLOAD CBT QUIZ (.HTML)</button>
+    </div>
+
+    <!-- SECTION 2: NCERT HTML -->
+    <div id="sectionNcertHtml" class="mode-section">
+      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px;">
+        <div>
+          <label for="ncertTitleInput">TEST / CHAPTER TITLE</label>
+          <input id="ncertTitleInput" type="text" value="NCERT Class 9 Science - Chapter 5: The Fundamental Unit of Life">
+        </div>
+        <div>
+          <label for="ncertTimeInput">TIME (MINS)</label>
+          <input id="ncertTimeInput" type="number" value="60">
+        </div>
+        <div>
+          <label for="ncertPosInput">POS MARKS</label>
+          <input id="ncertPosInput" type="number" step="0.01" value="3">
+        </div>
+        <div>
+          <label for="ncertNegInput">NEG MARKS</label>
+          <input id="ncertNegInput" type="number" step="0.01" value="1">
+        </div>
       </div>
-      <div>
-        <label>NEGATIVE MARKS</label>
-        <input id="negMarksInput" type="number" step="0.01" value="0.27">
+
+      <label for="ncertRawInput">QUESTIONS, 4 OPTIONS, ANSWER & EXPLANATION</label>
+      <div class="format-hint">
+        Yahan apne questions paste karo. Har question ke saath 4 options, <code>Ans:</code> / <code>Correct:</code> (1–4 ya a–d), aur <code>Explanation:</code> / <code>Sol:</code> likh sakte ho:<br/>
+        <code>1. Question text...</code><br/>
+        <code>(1) Option A &nbsp; (2) Option B &nbsp; (3) Option C &nbsp; (4) Option D</code> (ya har option alag line mein)<br/>
+        <code>Ans: 1</code><br/>
+        <code>Explanation: Poori explanation yahan...</code>
+      </div>
+      <textarea id="ncertRawInput" rows="13" spellcheck="false" placeholder="1. Who discovered cells in cork in 1665?&#10;(1) Robert Hooke&#10;(2) Leeuwenhoek&#10;(3) Robert Brown&#10;(4) Purkinje&#10;Ans: 1&#10;Explanation: Robert Hooke observed cork cells in 1665 using a self-designed microscope."></textarea>
+
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" onclick="generateNcertHtml()" style="flex: 1; min-width: 240px; padding: 14px; background: #10b981; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">GENERATE & DOWNLOAD NCERT QUIZ (.HTML)</button>
       </div>
     </div>
-    
-    <label for="questionsJsonInput">QUESTIONS JSON</label>
-    <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Question statements, options, Hindi/English text, match-the-following data — paste the complete questions JSON here.</p>
-    <textarea id="questionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Questions JSON here..."></textarea>
-
-    <label for="solutionsJsonInput">SOLUTIONS / ANSWER KEY JSON</label>
-    <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Correct option aur explanation wali JSON yahan separately paste karo.</p>
-    <textarea id="solutionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Solutions JSON here..."></textarea>
-    
-    <button onclick="generateQuiz()" style="width: 100%; padding: 14px; background: #06b6d4; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">GENERATE & DOWNLOAD CBT QUIZ (.HTML)</button>
   </main>
 
   <!-- ================= SCRIPT LOGIC ================= -->
@@ -167,87 +222,19 @@
       document.getElementById("commandLogin").addEventListener("click", unlockCommandCenter);
       passInput.addEventListener("keydown", function(e){ if(e.key === "Enter") unlockCommandCenter(); });
     })();
-    window.generateQuiz = function() {
-      var questionText = document.getElementById('questionsJsonInput').value.trim();
-      var solutionText = document.getElementById('solutionsJsonInput').value.trim();
-      var timeField = document.getElementById('testTimeInput');
-      var posField = document.getElementById('posMarksInput');
-      var negField = document.getElementById('negMarksInput');
 
-      if (!questionText) { alert("भाई, Questions JSON वाले box में data paste करो!"); return; }
-      if (!solutionText) { alert("भाई, Solutions / Answer Key JSON वाले box में data paste करो!"); return; }
+    window.switchMakerMode = function(mode) {
+      var isCbt = mode === "cbt";
+      document.getElementById("tabCbtConverter").classList.toggle("active", isCbt);
+      document.getElementById("tabNcertHtml").classList.toggle("active", !isCbt);
+      document.getElementById("sectionCbtConverter").classList.toggle("active", isCbt);
+      document.getElementById("sectionNcertHtml").classList.toggle("active", !isCbt);
+    };
 
-      var quizData;
-      var questionJson, solutionJson;
-      try {
-        questionJson = JSON.parse(questionText);
-        solutionJson = JSON.parse(solutionText);
-        // Wrap a top-level question array so attached solution/config properties survive JSON.stringify.
-        quizData = Array.isArray(questionJson) ? { data: questionJson } : questionJson;
-        // Support common Testbook payloads: {success, data:{sections:[{questions:[]}]}},
-        // {data:{questions:[]}}, direct arrays, and answer-key maps in {data:{questionId:{correctOption,sol}}}.
-        var solutionRoot = (solutionJson && solutionJson.data !== undefined) ? solutionJson.data : solutionJson;
-        quizData.phantomSolutions = solutionRoot;
-      } catch (e) { alert("JSON Error: " + e.message + "\nPlease make sure both boxes contain complete, valid JSON."); return; }
-
-      // Detect exam settings from the supplied JSON metadata. Existing input values remain
-      // available as manual overrides; untouched defaults are replaced when metadata exists.
-      function findSettingDeep(root, aliases) {
-        var seen = new Set();
-        function walk(obj, depth) {
-          if (!obj || typeof obj !== "object" || depth > 10 || seen.has(obj)) return null;
-          seen.add(obj);
-          for (var key of Object.keys(obj)) {
-            var normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-            if (aliases.indexOf(normalized) !== -1 && obj[key] !== "" && obj[key] !== null && obj[key] !== undefined && Number.isFinite(Number(obj[key]))) {
-              var n = Number(obj[key]);
-              if (n > 0) return n;
-            }
-          }
-          for (var key of Object.keys(obj)) {
-            var result = walk(obj[key], depth + 1);
-            if (result !== null) return result;
-          }
-          return null;
-        }
-        return walk(root, 0);
-      }
-      var metadataRoots = [questionJson, solutionJson];
-      function detectSetting(aliases) {
-        for (var i = 0; i < metadataRoots.length; i++) {
-          var found = findSettingDeep(metadataRoots[i], aliases);
-          if (found !== null) return found;
-        }
-        return null;
-      }
-      var detectedTime = detectSetting(["testdurationminutes","durationminutes","timeminutes","testtime","duration","testduration","timeallotted","timeinminutes"]);
-      var detectedPos = detectSetting(["posmarks","positivemarks","correctmarks","rightmarks","marksperquestion","marksforcorrectanswer","correctanswermarks"]);
-      var detectedNeg = detectSetting(["negmarks","negativemarks","wrongmarks","incorrectmarks","penalty","negativepenalty","marksforwronganswer","wronganswerpenalty"]);
-      // Duration fields above 600 are commonly seconds; normalize to minutes.
-      if (detectedTime !== null && detectedTime > 600) detectedTime = detectedTime / 60;
-      var enteredTime = parseInt(timeField.value, 10);
-      var enteredPos = parseFloat(posField.value);
-      var enteredNeg = parseFloat(negField.value);
-      var testMins = Math.max(1, detectedTime !== null && (!enteredTime || enteredTime === 120) ? detectedTime : (enteredTime || detectedTime || 120));
-      var posM = detectedPos !== null && (!Number.isFinite(enteredPos) || enteredPos === 0.83) ? detectedPos : enteredPos;
-      var negM = detectedNeg !== null && (!Number.isFinite(enteredNeg) || enteredNeg === 0.27) ? detectedNeg : enteredNeg;
-      if (!Number.isFinite(posM) || posM < 0) posM = detectedPos !== null ? detectedPos : 0.83;
-      if (!Number.isFinite(negM) || negM < 0) negM = detectedNeg !== null ? detectedNeg : 0.27;
-
-      var foundQuestions = [];
-      var qRoot = quizData && quizData.data !== undefined ? quizData.data : quizData;
-      if (Array.isArray(qRoot)) foundQuestions = qRoot;
-      else if (qRoot && Array.isArray(qRoot.sections)) foundQuestions = qRoot.sections.reduce(function(all, section) { return all.concat(Array.isArray(section.questions) ? section.questions : []); }, []);
-      else if (qRoot && Array.isArray(qRoot.questions)) foundQuestions = qRoot.questions;
-      else if (qRoot && qRoot.data && Array.isArray(qRoot.data.sections)) foundQuestions = qRoot.data.sections.reduce(function(all, section) { return all.concat(Array.isArray(section.questions) ? section.questions : []); }, []);
-      else if (qRoot && qRoot.data && Array.isArray(qRoot.data.questions)) foundQuestions = qRoot.data.questions;
-      if (!foundQuestions.length) { alert("Questions JSON mein question list nahi mili. Testbook ka complete question payload paste karo."); return; }
-
+    function buildCbtHtmlDocument(quizData) {
       var quizTitle = String((quizData.data && quizData.data.title) ? quizData.data.title : "Testbook_Quiz");
       var safeFilename = (quizTitle.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100) || "Testbook_Quiz") + ".html";
       var escapedQuizTitle = quizTitle.replace(/[&<>"']/g, function(ch) { return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'; });
-      quizData.phantomConfig = { posMarks: posM, negMarks: negM, testDuration: testMins * 60 };
-
       var encodedJson = btoa(unescape(encodeURIComponent(JSON.stringify(quizData))));
 
       var htmlTemplate = '<!DOCTYPE html>\n' +
@@ -308,7 +295,6 @@
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
         '        .result-tab.active { background:#2563eb; border-color:#38bdf8; color:#fff; }\n' +
         '        .language-hidden { display:none !important; }\n' +
-
         '        table { border-collapse: collapse; max-width: 100%; margin: 15px 0; background: #000; }\n' +
         '        table, th, td { border: 1px solid #334155; padding: 8px 12px; text-align: left; color: #e5e7eb; }\n' +
         '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.q-header-bar{gap:8px;align-items:flex-start;flex-wrap:wrap}.marks-tag{font-size:10px}.option-btn{font-size:15px;padding:12px;margin:9px 0;line-height:1.4}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
@@ -486,7 +472,6 @@
         '            if (normalizeChoice(selectedPrompt) === key) return true;\n' +
         '            var letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];\n' +
         '            if (letters[selectedIndex] && key === letters[selectedIndex]) return true;\n' +
-        '            // Numeric answer keys are treated as 1-based option numbers.\n' +
         '            if (/^\\\\d+$/.test(key) && Number(key) === selectedIndex + 1) return true;\n' +
         '            return false;\n' +
         '        }\n' +
@@ -549,7 +534,7 @@
         '            solText = decodeHtml(activeSol);\n' +
         '\n' +
         '            var solBox = document.getElementById(\"solution-box\"); solBox.style.display = \"none\";\n' +
-
+        '\n' +
         '            optionsEn.forEach(function(optEn, idx) {\n' +
         '                var optHn = optionsHn[idx] || {};\n' +
         '                var btn = document.createElement("button");\n' +
@@ -616,7 +601,6 @@
         '                    var meta = analysisData[qId] || analysisData[i] || q;\n' +
         '                    var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
         '                    var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
-        '                    var userPrompt = options[userResponses[i]] ? (options[userResponses[i]].prompt || (userResponses[i] + 1)) : "";\n' +
         '                    if (isCorrectChoice(options, userResponses[i], correctOpt)) correct++;\n' +
         '                    else if (correctOpt !== undefined && correctOpt !== null && correctOpt !== "") incorrect++;\n' +
         '                }\n' +
@@ -654,7 +638,7 @@
         '                var card = document.createElement("details"); card.className = "review-item"; var summary = document.createElement("summary");\n' +
         '                summary.innerHTML = "Question " + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
         '                var body = document.createElement("div"); body.className = "review-content"; body.innerHTML = "<div style=\\"font-weight:700;margin:4px 0 8px;\\">" + safeHtml(qEn) + "</div>" + (qHn ? "<div style=\\"color:#94a3b8;margin-bottom:12px;\\">" + safeHtml(qHn) + "</div>" : "");\n' +
-        '                opts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var textEn = decodeHtml(opt.value || opt); var textHn = optsHn[idx] && optsHn[idx].value ? decodeHtml(optsHn[idx].value) : ""; var shownOpt = (!isEnglishSubject && currentLang === "hn" && textHn) ? textHn : textEn; var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(textEn) + (textHn ? "<div style=\\"color:#94a3b8;font-size:13px;\\">" + safeHtml(textHn) + "</div>" : "") + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">← Your answer</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">✓ Correct answer</b>" : ""); body.appendChild(line); });\n' +
+        '                opts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var textEn = decodeHtml(opt.value || opt); var textHn = optsHn[idx] && optsHn[idx].value ? decodeHtml(optsHn[idx].value) : ""; var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(textEn) + (textHn ? "<div style=\\"color:#94a3b8;font-size:13px;\\">" + safeHtml(textHn) + "</div>" : "") + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">← Your answer</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">✓ Correct answer</b>" : ""); body.appendChild(line); });\n' +
         '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">DETAILED EXPLANATION</b><div style=\\"margin-top:8px;\\">" + (sol ? safeHtml(decodeHtml(sol)) : "Explanation is not available in the supplied data.") + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
         '            });\n' +
         '        }\n' +
@@ -683,6 +667,256 @@
       document.body.removeChild(link);
 
       alert("सफलता! CBT क्विज़ पोर्टल '" + safeFilename + "' सफलतापूर्वक डाउनलोड हो चुका है।");
+    }
+
+    window.generateQuiz = function() {
+      var questionText = document.getElementById('questionsJsonInput').value.trim();
+      var solutionText = document.getElementById('solutionsJsonInput').value.trim();
+      var timeField = document.getElementById('testTimeInput');
+      var posField = document.getElementById('posMarksInput');
+      var negField = document.getElementById('negMarksInput');
+
+      if (!questionText) { alert("भाई, Questions JSON वाले box में data paste करो!"); return; }
+      if (!solutionText) { alert("भाई, Solutions / Answer Key JSON वाले box में data paste करो!"); return; }
+
+      var quizData;
+      var questionJson, solutionJson;
+      try {
+        questionJson = JSON.parse(questionText);
+        solutionJson = JSON.parse(solutionText);
+        quizData = Array.isArray(questionJson) ? { data: questionJson } : questionJson;
+        var solutionRoot = (solutionJson && solutionJson.data !== undefined) ? solutionJson.data : solutionJson;
+        quizData.phantomSolutions = solutionRoot;
+      } catch (e) { alert("JSON Error: " + e.message + "\nPlease make sure both boxes contain complete, valid JSON."); return; }
+
+      function findSettingDeep(root, aliases) {
+        var seen = new Set();
+        function walk(obj, depth) {
+          if (!obj || typeof obj !== "object" || depth > 10 || seen.has(obj)) return null;
+          seen.add(obj);
+          for (var key of Object.keys(obj)) {
+            var normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (aliases.indexOf(normalized) !== -1 && obj[key] !== "" && obj[key] !== null && obj[key] !== undefined && Number.isFinite(Number(obj[key]))) {
+              var n = Number(obj[key]);
+              if (n > 0) return n;
+            }
+          }
+          for (var key of Object.keys(obj)) {
+            var result = walk(obj[key], depth + 1);
+            if (result !== null) return result;
+          }
+          return null;
+        }
+        return walk(root, 0);
+      }
+      var metadataRoots = [questionJson, solutionJson];
+      function detectSetting(aliases) {
+        for (var i = 0; i < metadataRoots.length; i++) {
+          var found = findSettingDeep(metadataRoots[i], aliases);
+          if (found !== null) return found;
+        }
+        return null;
+      }
+      var detectedTime = detectSetting(["testdurationminutes","durationminutes","timeminutes","testtime","duration","testduration","timeallotted","timeinminutes"]);
+      var detectedPos = detectSetting(["posmarks","positivemarks","correctmarks","rightmarks","marksperquestion","marksforcorrectanswer","correctanswermarks"]);
+      var detectedNeg = detectSetting(["negmarks","negativemarks","wrongmarks","incorrectmarks","penalty","negativepenalty","marksforwronganswer","wronganswerpenalty"]);
+      if (detectedTime !== null && detectedTime > 600) detectedTime = detectedTime / 60;
+      var enteredTime = parseInt(timeField.value, 10);
+      var enteredPos = parseFloat(posField.value);
+      var enteredNeg = parseFloat(negField.value);
+      var testMins = Math.max(1, detectedTime !== null && (!enteredTime || enteredTime === 120) ? detectedTime : (enteredTime || detectedTime || 120));
+      var posM = detectedPos !== null && (!Number.isFinite(enteredPos) || enteredPos === 0.83) ? detectedPos : enteredPos;
+      var negM = detectedNeg !== null && (!Number.isFinite(enteredNeg) || enteredNeg === 0.27) ? detectedNeg : enteredNeg;
+      if (!Number.isFinite(posM) || posM < 0) posM = detectedPos !== null ? detectedPos : 0.83;
+      if (!Number.isFinite(negM) || negM < 0) negM = detectedNeg !== null ? detectedNeg : 0.27;
+
+      var foundQuestions = [];
+      var qRoot = quizData && quizData.data !== undefined ? quizData.data : quizData;
+      if (Array.isArray(qRoot)) foundQuestions = qRoot;
+      else if (qRoot && Array.isArray(qRoot.sections)) foundQuestions = qRoot.sections.reduce(function(all, section) { return all.concat(Array.isArray(section.questions) ? section.questions : []); }, []);
+      else if (qRoot && Array.isArray(qRoot.questions)) foundQuestions = qRoot.questions;
+      else if (qRoot && qRoot.data && Array.isArray(qRoot.data.sections)) foundQuestions = qRoot.data.sections.reduce(function(all, section) { return all.concat(Array.isArray(section.questions) ? section.questions : []); }, []);
+      else if (qRoot && qRoot.data && Array.isArray(qRoot.data.questions)) foundQuestions = qRoot.data.questions;
+      if (!foundQuestions.length) { alert("Questions JSON mein question list nahi mili. Testbook ka complete question payload paste karo."); return; }
+
+      quizData.phantomConfig = { posMarks: posM, negMarks: negM, testDuration: testMins * 60 };
+      buildCbtHtmlDocument(quizData);
+    };
+
+    function parseNcertQuestionsText(rawText) {
+      var normalized = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+      if (!normalized) return [];
+
+      // Split blocks on lines starting with a question number like "1." or "Q1." or "Question 1"
+      var lines = normalized.split("\n");
+      var blocks = [];
+      var currentLines = [];
+
+      lines.forEach(function(line) {
+        if (/^(?:Q(?:uestion)?\s*)?\d+\s*[\.\)]\s+/i.test(line.trim())) {
+          if (currentLines.length) blocks.push(currentLines.join("\n"));
+          currentLines = [line];
+        } else {
+          if (currentLines.length) currentLines.push(line);
+        }
+      });
+      if (currentLines.length) blocks.push(currentLines.join("\n"));
+
+      var parsed = [];
+      blocks.forEach(function(block, idx) {
+        var bLines = block.split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+        if (!bLines.length) return;
+
+        var correctOption = "1";
+        var explanation = "";
+        var optionMap = {};
+        var stemLines = [];
+        var mode = "stem";
+
+        // First line has question number prefix
+        var firstLine = bLines[0].replace(/^(?:Q(?:uestion)?\s*)?\d+\s*[\.\)]\s*/i, "");
+        if (firstLine) stemLines.push(firstLine);
+
+        for (var i = 1; i < bLines.length; i++) {
+          var l = bLines[i];
+
+          // Answer line detection
+          var ansMatch = l.match(/^(?:ans(?:wer)?|correct(?:\s*option)?)\s*[:\-]\s*\(?([1-4a-dA-D])\)?/i);
+          if (ansMatch) {
+            var rawAns = ansMatch[1].toUpperCase();
+            var letterToNum = { "A": "1", "B": "2", "C": "3", "D": "4" };
+            correctOption = letterToNum[rawAns] || rawAns;
+            mode = "after_ans";
+            continue;
+          }
+
+          // Explanation line detection
+          var expMatch = l.match(/^(?:exp(?:lanation)?|sol(?:ution)?)\s*[:\-]\s*(.*)$/i);
+          if (expMatch) {
+            explanation = expMatch[1] || "";
+            mode = "exp";
+            continue;
+          }
+
+          if (mode === "exp") {
+            explanation += (explanation ? "<br/>" : "") + l;
+            continue;
+          }
+
+          // Option detection (supports inline multiple options or single option per line)
+          var inlineMatches = Array.from(l.matchAll(/(?:\(([1-4a-dA-D])\)|(?:^|\s)([1-4a-dA-D])[\.\)])\s*([^()]+?)(?=(?:\s*\([1-4a-dA-D]\)|\s+[1-4a-dA-D][\.\)]|$))/g));
+          var foundInlineOpt = false;
+          if (inlineMatches.length >= 2 || (inlineMatches.length === 1 && mode !== "stem")) {
+            inlineMatches.forEach(function(m) {
+              var keyRaw = (m[1] || m[2]).toUpperCase();
+              var letterToNum = { "A": "1", "B": "2", "C": "3", "D": "4" };
+              var optNum = letterToNum[keyRaw] || keyRaw;
+              if (["1", "2", "3", "4"].indexOf(optNum) !== -1) {
+                optionMap[optNum] = m[3].trim();
+                foundInlineOpt = true;
+              }
+            });
+          }
+
+          if (foundInlineOpt) {
+            mode = "options";
+            continue;
+          }
+
+          if (mode === "stem") {
+            stemLines.push(l);
+          } else if (explanation) {
+            explanation += "<br/>" + l;
+          }
+        }
+
+        var options = ["1", "2", "3", "4"].map(function(num) {
+          return { prompt: num, value: optionMap[num] || ("Option " + num) };
+        });
+
+        var qHtml = "<p>" + stemLines.join("<br/>") + "</p>";
+        var qId = "ncert_html_q_" + String(idx + 1).padStart(3, "0");
+        var solHtml = "<p>The correct answer is: <strong>Option " + correctOption + "</strong>.</p>" +
+          (explanation ? "<p>" + explanation + "</p>" : "<p>Explanation provided for Option " + correctOption + ".</p>");
+
+        parsed.push({
+          qId: qId,
+          qsNo: idx + 1,
+          questionObj: {
+            isNum: false,
+            type: "mcq",
+            _id: qId,
+            en: { value: qHtml, options: options },
+            subjectLang: "Science",
+            QSNo: idx + 1
+          },
+          solutionObj: {
+            correctOption: correctOption,
+            sol: {
+              en: {
+                value: solHtml,
+                type: "tb",
+                videoSol: ""
+              }
+            }
+          }
+        });
+      });
+
+      return parsed;
+    }
+
+    window.generateNcertHtml = function() {
+      var titleVal = (document.getElementById("ncertTitleInput").value || "NCERT Chapter Quiz").trim();
+      var timeMins = Math.max(1, parseInt(document.getElementById("ncertTimeInput").value, 10) || 60);
+      var posM = parseFloat(document.getElementById("ncertPosInput").value);
+      var negM = parseFloat(document.getElementById("ncertNegInput").value);
+      var rawText = document.getElementById("ncertRawInput").value.trim();
+
+      if (!rawText) {
+        alert("NCERT HTML section mein questions, options, answer aur explanation paste karo!");
+        return;
+      }
+
+      if (!Number.isFinite(posM) || posM < 0) posM = 3;
+      if (!Number.isFinite(negM) || negM < 0) negM = 1;
+
+      var parsedItems = parseNcertQuestionsText(rawText);
+      if (!parsedItems.length) {
+        alert("Questions parse nahi ho paaye. Format check karo (e.g., 1. Question... / (1) Option... / Ans: 1 / Explanation: ...).");
+        return;
+      }
+
+      var questionsArr = parsedItems.map(function(item) { return item.questionObj; });
+      var solutionsMap = {};
+      parsedItems.forEach(function(item) { solutionsMap[item.qId] = item.solutionObj; });
+
+      var quizData = {
+        success: true,
+        data: {
+          _id: "ncert_html_" + Date.now(),
+          course: "Defence",
+          title: titleVal,
+          duration: timeMins * 60,
+          sections: [
+            {
+              _id: "ncert_html_sec_1",
+              qCount: questionsArr.length,
+              title: "NCERT Chapter Test",
+              time: 0,
+              questions: questionsArr
+            }
+          ]
+        },
+        phantomSolutions: solutionsMap,
+        phantomConfig: {
+          posMarks: posM,
+          negMarks: negM,
+          testDuration: timeMins * 60
+        }
+      };
+
+      buildCbtHtmlDocument(quizData);
     };
   </script>
 </body>
