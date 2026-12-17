@@ -81,7 +81,7 @@
     .correct-ans-label { color: #facc15; font-weight: bold; margin-bottom: 8px; font-family: 'Orbitron', sans-serif; font-size: 14px; }
 
     /* Scorecard */
-    .scorecard { padding: 30px; text-align: center; display: none; max-width: 650px; margin: 20px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }
+    .scorecard { padding: 30px; text-align: center; display: none; max-width: 760px; margin: 20px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }
     .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 15px 0; }
     .stat-card { background: #0f172a; border: 1px solid #334155; padding: 12px; border-radius: 8px; }
 
@@ -188,7 +188,7 @@
 
       <label for="ncertRawInput">QUESTIONS, 4 OPTIONS, ANSWER & EXPLANATION</label>
       <div class="format-hint">
-        English और Hindi दोनों के लिए अलग-अलग या <code>/</code> के साथ सवाल, 4 विकल्प, <code>Ans:</code> और <code>EN Exp:</code> / <code>HI Exp:</code> पेस्ट करें। Match the Following अपने-आप Table में बनेगा और Statements साफ लाइन में दिखेंगे।
+        English और Hindi दोनों के लिए सवाल, 4 विकल्प, <code>Ans:</code> और <code>EN Exp:</code> / <code>HI Exp:</code> पेस्ट करें। Match the Following अपने-आप Table में बनेगा और Statements साफ लाइन में दिखेंगे।
       </div>
       <textarea id="ncertRawInput" rows="13" spellcheck="false" placeholder="Paste questions, 4 options, Ans, and Explanation here..."></textarea>
 
@@ -276,23 +276,23 @@
         '        .solution-box { margin-top: 20px; padding: 20px; background: #111827; border: 1px solid #10b981; border-radius: 8px; display: none; }\n' +
         '        .solution-box h4 { color: #34d399; margin-top: 0; font-family: "Orbitron", sans-serif; }\n' +
         '        .correct-ans-label { color: #facc15; font-weight: bold; margin-bottom: 8px; font-family: "Orbitron", sans-serif; font-size: 14px; }\n' +
-        '        .scorecard { padding: 30px; text-align: center; display: none; max-width: 650px; margin: 20px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }\n' +
+        '        .scorecard { padding: 30px; text-align: center; display: none; max-width: 760px; margin: 20px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }\n' +
         '        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 15px 0; }\n' +
         '        .stat-card { background: #0f172a; border: 1px solid #334155; padding: 12px; border-radius: 8px; }\n' +
         '        .review-heading { margin: 28px 0 8px; color: #38bdf8; font-family: "Orbitron", sans-serif; text-align: left; }\n' +
         '        .review-intro { color: #94a3b8; text-align: left; margin: 0 0 14px; }\n' +
-        '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 12px 0; text-align: left; overflow: hidden; }\n' +
-        '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; }\n' +
-        '        .review-content { padding: 0 14px 16px; line-height: 1.6; }\n' +
+        '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 14px 0; text-align: left; overflow: hidden; }\n' +
+        '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; }\n' +
+        '        .review-content { padding: 12px 14px 16px; line-height: 1.6; }\n' +
         '        .review-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; margin-left: 8px; }\n' +
         '        .result-tabs { display:flex; gap:8px; margin:18px 0; flex-wrap:wrap; }\n' +
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
         '        .result-tab.active { background:#2563eb; border-color:#38bdf8; color:#fff; }\n' +
         '        .language-hidden { display:none !important; }\n' +
-        '        table { border-collapse: collapse; width: 100%; max-width: 720px; margin: 14px 0; background: #0f172a; }\n' +
-        '        table, th, td { border: 1px solid #475569; padding: 9px 12px; text-align: left; color: #e5e7eb; }\n' +
+        '        table { border-collapse: collapse; width: 100%; max-width: 760px; margin: 14px 0; background: #0f172a; }\n' +
+        '        table, th, td { border: 1px solid #475569; padding: 10px 12px; text-align: left; color: #e5e7eb; vertical-align: top; }\n' +
         '        th { background: #1e293b; color: #38bdf8; font-family: "Orbitron", sans-serif; font-size: 13px; }\n' +
-        '        .stmt-line { display: block; margin: 6px 0; padding: 6px 10px; background: rgba(30,41,59,0.55); border-left: 3px solid #38bdf8; border-radius: 4px; }\n' +
+        '        .stmt-line { display: block; margin: 6px 0; padding: 7px 10px; background: rgba(30,41,59,0.55); border-left: 3px solid #38bdf8; border-radius: 4px; }\n' +
         '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.q-header-bar{gap:8px;align-items:flex-start;flex-wrap:wrap}.marks-tag{font-size:10px}.option-btn{font-size:15px;padding:12px;margin:9px 0;line-height:1.4}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
         '    </style>\n' +
         '</head>\n' +
@@ -347,8 +347,8 @@
         '                </div>\n' +
         '                <div id="remark-box" style="background: #0f172a; border: 1px solid #10b981; padding: 15px; border-radius: 8px; margin-top: 15px; font-size: 15px; line-height: 1.5;"></div>\n' +
         '                <div class="result-tabs"><button id="score-tab" class="result-tab active" onclick="showResultTab(\'score\')">Scoreboard</button><button id="solutions-tab" class="result-tab" onclick="showResultTab(\'solutions\')">Solutions</button></div>\n' +
-        '                <div id="score-panel"><p class="review-intro">Your test summary is shown above. Open Solutions to review any question.</p></div>\n' +
-        '                <div id="solutions-panel" style="display:none"><h3 class="review-heading">QUESTION-WISE SOLUTIONS</h3><p class="review-intro">Choose a question number to see your answer, correct option, and detailed explanation.</p><div id="solutions-review-list"></div></div>\n' +
+        '                <div id="score-panel"><p class="review-intro">Your test summary is shown above. Click <b>Solutions</b> tab above to see answer key &amp; detailed explanation of every question.</p></div>\n' +
+        '                <div id="solutions-panel" style="display:none"><h3 class="review-heading">QUESTION-WISE SOLUTIONS</h3><p class="review-intro">Every question with your attempt, correct option, and detailed explanation:</p><div id="solutions-review-list"></div></div>\n' +
         '            </div>\n' +
         '        </div>\n' +
         '\n' +
@@ -593,7 +593,8 @@
         '                         pct >= 50 ? "⚡ <b>संतोषजनक!</b> प्रदर्शन अच्छा है, लेकिन कुछ और सुधार की गुंजाइश है।" :\n' +
         '                         "⚠️ <b>कड़ी मेहनत की जरूरत है!</b> कॉन्सेप्ट्स को दोबारा रिवाइज करें और प्रैक्टिस बढ़ाएं!";\n' +
         '            document.getElementById("remark-box").innerHTML = remark;\n' +
-        '            renderSolutionsReview(); showResultTab("score");\n' +
+        '            renderSolutionsReview();\n' +
+        '            showResultTab("score");\n' +
         '        }\n' +
         '\n' +
         '        function renderSolutionsReview() {\n' +
@@ -617,7 +618,8 @@
         '                var solHn = (meta.sol && meta.sol.hn && meta.sol.hn.value) ? meta.sol.hn.value : (q.sol && q.sol.hn && q.sol.hn.value) ? q.sol.hn.value : solEn;\n' +
         '                var activeSol = isHindiMode ? solHn : solEn;\n' +
         '                var shownQ = isHindiMode ? qHn : qEn;\n' +
-        '                var card = document.createElement("details"); card.className = "review-item"; var summary = document.createElement("summary");\n' +
+        '                var card = document.createElement("details"); card.className = "review-item"; card.open = true;\n' +
+        '                var summary = document.createElement("summary");\n' +
         '                summary.innerHTML = (isHindiMode ? "प्रश्न " : "Question ") + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
         '                var body = document.createElement("div"); body.className = "review-content"; body.innerHTML = "<div style=\\"font-weight:700;margin:4px 0 10px;\\">" + safeHtml(shownQ) + "</div>";\n' +
         '                activeOpts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var optText = decodeHtml(opt.value || opt); var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(optText) + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">" + (isHindiMode ? "← आपका उत्तर" : "← Your answer") + "</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">" + (isHindiMode ? "✓ सही उत्तर" : "✓ Correct answer") + "</b>" : ""); body.appendChild(line); });\n' +
@@ -725,77 +727,50 @@
       buildCbtHtmlDocument(quizData);
     };
 
+    function splitMatchItems(text, type) {
+      if (!text) return [];
+      var cleaned = text.trim();
+      var items = [];
+      if (type === "alpha") {
+        var reA = /([A-D])\s*[\.\)]\s*([\s\S]*?)(?=(?:,\s*)?[A-D]\s*[\.\)]|$)/gi;
+        var mA;
+        while ((mA = reA.exec(cleaned)) !== null) {
+          var valA = (mA[1].toUpperCase() + ". " + mA[2]).replace(/,\s*$/, "").trim();
+          if (valA) items.push(valA);
+        }
+      } else {
+        var reN = /(\d+)\s*[\.\)]\s*([\s\S]*?)(?=(?:,\s*)?\d+\s*[\.\)]|$)/g;
+        var mN;
+        while ((mN = reN.exec(cleaned)) !== null) {
+          var valN = (mN[1] + ". " + mN[2]).replace(/,\s*$/, "").trim();
+          if (valN) items.push(valN);
+        }
+      }
+      return items;
+    }
+
     function formatStemWithTablesAndStatements(linesArr, lang) {
       if (!linesArr || !linesArr.length) return "";
       var outHtml = [];
       var list1Items = [];
       var list2Items = [];
-      var activeList = null;
-
-      function flushMatchTable() {
-        if (!list1Items.length && !list2Items.length) return "";
-        var maxRows = Math.max(list1Items.length, list2Items.length);
-        var h1 = lang === "hn" ? "सूची-I" : "List-I";
-        var h2 = lang === "hn" ? "सूची-II" : "List-II";
-        var tbl = "<table><thead><tr><th>" + h1 + "</th><th>" + h2 + "</th></tr></thead><tbody>";
-        for (var r = 0; r < maxRows; r++) {
-          tbl += "<tr><td>" + (list1Items[r] || "") + "</td><td>" + (list2Items[r] || "") + "</td></tr>";
-        }
-        tbl += "</tbody></table>";
-        list1Items = [];
-        list2Items = [];
-        activeList = null;
-        return tbl;
-      }
 
       linesArr.forEach(function(rawLine) {
         var line = rawLine.trim();
         if (!line) return;
 
-        // Detect List-I / सूची-I header or inline items
-        if (/^(?:List-?I|सूची-?I)\b\s*[:\-]?\s*(.*)$/i.test(line)) {
-          var rest1 = line.replace(/^(?:List-?I|सूची-?I)\b\s*[:\-]?\s*/i, "").trim();
-          activeList = 1;
-          if (rest1) {
-            rest1.split(/,\s*(?=[A-D]\.)/).forEach(function(item) {
-              if (item.trim()) list1Items.push(item.trim());
-            });
-          }
+        var mList1 = line.match(/^(?:List-?I|सूची-?I)\b\s*[:\-]?\s*(.*)$/i);
+        if (mList1) {
+          list1Items = list1Items.concat(splitMatchItems(mList1[1], "alpha"));
           return;
         }
 
-        // Detect List-II / सूची-II header or inline items
-        if (/^(?:List-?II|सूची-?II)\b\s*[:\-]?\s*(.*)$/i.test(line)) {
-          var rest2 = line.replace(/^(?:List-?II|सूची-?II)\b\s*[:\-]?\s*/i, "").trim();
-          activeList = 2;
-          if (rest2) {
-            rest2.split(/,\s*(?=\d+[\.\)])/).forEach(function(item) {
-              if (item.trim()) list2Items.push(item.trim());
-            });
-          }
+        var mList2 = line.match(/^(?:List-?II|सूची-?II)\b\s*[:\-]?\s*(.*)$/i);
+        if (mList2) {
+          list2Items = list2Items.concat(splitMatchItems(mList2[1], "num"));
           return;
         }
 
-        if (activeList === 1 && /^[A-D][\.\)]\s*/i.test(line)) {
-          line.split(/,\s*(?=[A-D]\.)/).forEach(function(item) {
-            if (item.trim()) list1Items.push(item.trim());
-          });
-          return;
-        }
-
-        if (activeList === 2 && /^\d+[\.\)]\s*/.test(line)) {
-          line.split(/,\s*(?=\d+[\.\)])/).forEach(function(item) {
-            if (item.trim()) list2Items.push(item.trim());
-          });
-          return;
-        }
-
-        if (activeList !== null) {
-          var tableHtml = flushMatchTable();
-          if (tableHtml) outHtml.push(tableHtml);
-        }
-
-        // Highlight Statement I / II / III or कथन I / II / III cleanly
         if (/^(?:Statement\s+(?:I|II|III|IV|1|2|3|4)|कथन\s+(?:I|II|III|IV|1|2|3|4)|Assertion\s*\(A\)|Reason\s*\(R\)|कथन\s*\(A\)|कारण\s*\(R\))\b/i.test(line)) {
           outHtml.push("<span class='stmt-line'>" + line + "</span>");
           return;
@@ -804,9 +779,16 @@
         outHtml.push("<p style='margin:6px 0;'>" + line + "</p>");
       });
 
-      if (activeList !== null) {
-        var finalTable = flushMatchTable();
-        if (finalTable) outHtml.push(finalTable);
+      if (list1Items.length || list2Items.length) {
+        var maxRows = Math.max(list1Items.length, list2Items.length);
+        var h1 = lang === "hn" ? "सूची-I" : "List-I";
+        var h2 = lang === "hn" ? "सूची-II" : "List-II";
+        var tbl = "<table><thead><tr><th>" + h1 + "</th><th>" + h2 + "</th></tr></thead><tbody>";
+        for (var r = 0; r < maxRows; r++) {
+          tbl += "<tr><td>" + (list1Items[r] || "") + "</td><td>" + (list2Items[r] || "") + "</td></tr>";
+        }
+        tbl += "</tbody></table>";
+        outHtml.push(tbl);
       }
 
       return outHtml.join("");
@@ -899,7 +881,6 @@
             continue;
           }
 
-          // Separate EN / HI options if prefixed with EN Opt1: / HI Opt1:
           var enOptTag = l.match(/^EN\s*Opt\s*([1-4a-dA-D])\s*[:\-]\s*(.+)$/i);
           if (enOptTag) {
             var kEn = letterToNum[enOptTag[1].toUpperCase()] || enOptTag[1];
@@ -916,7 +897,6 @@
             continue;
           }
 
-          // Match standard options like "(1) Text", "1) Text", "1. Text"
           var singleOptMatch = l.match(/^\(?([1-4a-dA-D])[\)\.]\s*(.+)$/);
           if (singleOptMatch) {
             var rawKey = singleOptMatch[1].toUpperCase();
