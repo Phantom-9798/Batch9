@@ -616,7 +616,7 @@
         '                summary.innerHTML = "Question " + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
         '                var body = document.createElement("div"); body.className = "review-content"; body.innerHTML = "<div style=\\"font-weight:700;margin:4px 0 10px;\\">" + safeHtml(shownQ) + "</div>";\n' +
         '                opts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var textEn = decodeHtml(opt.value || opt); var textHn = optsHn[idx] && optsHn[idx].value ? decodeHtml(optsHn[idx].value) : ""; var optText = (!isEnglishSubject && currentLang === "hn" && textHn) ? textHn : textEn; var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(optText) + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">← Your answer</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">✓ Correct answer</b>" : ""); body.appendChild(line); });\n' +
-        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">DETAILED EXPLANATION</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(activeSol)) : "Explanation is not available in the supplied data.") + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
+        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">DETAILED EXPLANATION</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(sol)) : "Explanation is not available in the supplied data.") + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
         '            });\n' +
         '        }\n' +
         '\n' +
@@ -730,7 +730,7 @@
 
       lines.forEach(function(line) {
         var trimmed = line.trim();
-        if (/^(?:Q(?:uestion)?\s*)?\d+\s*[\.\)]?(?:\s+.*)?$/i.test(trimmed) && /^(?:Q(?:uestion)?\s*)?\d+(?:[\.\)]|\s*$)/i.test(trimmed)) {
+        if (/^(?:Q(?:uestion)?\s*)?\d+(?:[\.\)]|\s*$)/i.test(trimmed)) {
           if (currentLines.length) blocks.push(currentLines.join("\n"));
           currentLines = [trimmed];
         } else if (currentLines.length) {
@@ -807,8 +807,8 @@
             continue;
           }
 
-          // Check single-line option like "(1) Text" or "1) Text"
-          var singleOptMatch = l.match(/^\(?([1-4a-dA-D])\)[\.\)]\s*(.+)$/);
+          // Fixed option matching for "(1) Text", "1) Text", "1. Text", "(a) Text", etc.
+          var singleOptMatch = l.match(/^\(?([1-4a-dA-D])[\)\.]\s*(.+)$/);
           if (singleOptMatch) {
             var rawKey = singleOptMatch[1].toUpperCase();
             var optNum = letterToNum[rawKey] || rawKey;
