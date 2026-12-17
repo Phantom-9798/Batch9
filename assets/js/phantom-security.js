@@ -7,7 +7,6 @@
   let networkBlocked = false;
   let lastInnerWidth = 0;
   let lastInnerHeight = 0;
-  let lastObservedScriptCount = 0;
   window.__phantomAllowNavigation = false;
 
   const NativeXHR = typeof window.XMLHttpRequest === 'function' ? window.XMLHttpRequest : null;
@@ -415,37 +414,30 @@
 
   lastInnerWidth = window.innerWidth || 0;
   lastInnerHeight = window.innerHeight || 0;
-  try {
-    lastObservedScriptCount = document.querySelectorAll('script').length;
-  } catch (err) {}
 
-  // Strict iOS/iPadOS guard against unauthorized script/DOM inspection or tampering
+  // Guard iOS/iPadOS against injected console/inspector scripts without false-triggering normal page loads
   if (isAppleMobileDevice()) {
     try {
       const iosObserver = new MutationObserver((mutations) => {
         if (securityTriggered || window.__phantomAllowNavigation) return;
-        const curScripts = document.querySelectorAll('script').length;
-        if (curScripts > lastObservedScriptCount) {
-          autoLogoutOnThreat(THREAT_MESSAGE);
-          return;
-        }
-        lastObservedScriptCount = curScripts;
-
         for (let i = 0; i < mutations.length; i++) {
           const m = mutations[i];
           if (m.type === 'childList') {
             for (let j = 0; j < m.addedNodes.length; j++) {
               const node = m.addedNodes[j];
-              if (
-                node &&
-                node.nodeType === 1 &&
-                (node.tagName === 'SCRIPT' ||
+              if (node && node.nodeType === 1) {
+                const tag = String(node.tagName || '').toUpperCase();
+                const idAndClass = String(node.id || '') + ' ' + String(node.className || '');
+                const srcVal = String(node.getAttribute && node.getAttribute('src') ? node.getAttribute('src') : '');
+                if (
                   node.hasAttribute('data-eruda') ||
                   node.hasAttribute('data-vconsole') ||
-                  /eruda|vconsole|inspector|devtools/i.test(String(node.id || '') + ' ' + String(node.className || '')))
-              ) {
-                autoLogoutOnThreat(THREAT_MESSAGE);
-                return;
+                  /eruda|vconsole|__chobitsu__|inspector/i.test(idAndClass + ' ' + srcVal) ||
+                  (tag === 'SCRIPT' && /eruda|vconsole|inspector/i.test(idAndClass + ' ' + srcVal))
+                ) {
+                  autoLogoutOnThreat(THREAT_MESSAGE);
+                  return;
+                }
               }
             }
           }
@@ -485,12 +477,12 @@
 
   function runDebuggerTrap() {
     if (securityTriggered) return;
-    if (isAppleMobileDevice() && document.hidden) return;
-    const thresholdMs = isAppleMobileDevice() ? 120 : 35;
+    // Skip timing-based debugger check on iOS Safari where WebKit delays can cause false logouts
+    if (isAppleMobileDevice()) return;
     const start = performance.now();
     debugger;
     const elapsed = performance.now() - start;
-    if (elapsed > thresholdMs) {
+    if (elapsed > 35) {
       autoLogoutOnThreat(THREAT_MESSAGE);
     }
   }
