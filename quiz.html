@@ -98,6 +98,7 @@
     .mode-section.active { display: block; }
     .format-hint { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
     .format-hint code { color: #34d399; }
+    .extractor-status { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px; margin-top: 12px; font-family: monospace; font-size: 12px; color: #34d399; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
 
     @media (max-width: 650px) {
       #commandGate { width: calc(100% - 24px); margin: 24px auto !important; padding: 20px !important; }
@@ -108,7 +109,7 @@
       #makerConsole button { font-size: 12px; line-height: 1.5; }
       body { min-width: 0; }
     }
-    input, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; padding: 10px; border-radius: 6px; margin-top: 5px; margin-bottom: 15px; font-family: monospace; }
+    input, select, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; padding: 10px; border-radius: 6px; margin-top: 5px; margin-bottom: 15px; font-family: monospace; }
     .hidden { display: none !important; }
     table { border-collapse: collapse; max-width: 100%; margin: 15px 0; background: #000; }
     table, th, td { border: 1px solid #334155; padding: 8px 12px; text-align: left; color: #e5e7eb; }
@@ -139,6 +140,7 @@
     <div class="mode-tabs">
       <button type="button" class="mode-tab-btn active" id="tabCbtConverter" onclick="switchMakerMode('cbt')">CBT JSON EXTRACTOR</button>
       <button type="button" class="mode-tab-btn" id="tabNcertHtml" onclick="switchMakerMode('ncert')">NCERT HTML</button>
+      <button type="button" class="mode-tab-btn" id="tabTestExtractor" onclick="switchMakerMode('extractor')">TEST EXTRACTOR</button>
     </div>
 
     <!-- SECTION 1: EXISTING CBT JSON EXTRACTOR -->
@@ -200,6 +202,71 @@
         <button type="button" onclick="generateNcertHtml()" style="flex: 1; min-width: 240px; padding: 14px; background: #10b981; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">GENERATE & DOWNLOAD NCERT QUIZ (.HTML)</button>
       </div>
     </div>
+
+    <!-- SECTION 3: TEST EXTRACTOR (BOT / WORKER BRIDGE) -->
+    <div id="sectionTestExtractor" class="mode-section">
+      <div class="format-hint">
+        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_id</code>s nikaalo, ya seedha <code>test_ids</code> bhejkar apne <strong>Bot Worker</strong> ko trigger karo taaki wo <code>question</code> + <code>answer</code> JSON merge karke <strong>HTML format Telegram par</strong> bhej de.
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
+        <div>
+          <label for="extWorkerUrl">BOT WORKER ENDPOINT (POST /extract-test)</label>
+          <input id="extWorkerUrl" type="text" placeholder="https://your-worker.example.com/extract-test">
+        </div>
+        <div>
+          <label for="extPanelSecret">PANEL SECRET HEADER</label>
+          <input id="extPanelSecret" type="password" placeholder="x-panel-key">
+        </div>
+        <div>
+          <label for="extLanguage">LANGUAGE</label>
+          <select id="extLanguage">
+            <option value="English" selected>English</option>
+            <option value="Hindi">Hindi</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
+        <div>
+          <label for="extSeriesId">SERIES ID</label>
+          <input id="extSeriesId" type="text" value="6acc44a228efc051f5ecfb8a">
+        </div>
+        <div>
+          <label for="extAttemptNo">ATTEMPT NO</label>
+          <input id="extAttemptNo" type="number" value="1">
+        </div>
+        <div>
+          <label for="extSendJson">SEND JSON TO TELEGRAM?</label>
+          <select id="extSendJson">
+            <option value="false" selected>HTML Only (Recommended)</option>
+            <option value="true">HTML + JSON Backup</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="extAuthCode">AUTH CODE (JWT — optional, do not share)</label>
+      <input id="extAuthCode" type="password" placeholder="Paste fresh auth_code JWT here">
+
+      <label for="extManifestInput">SERIES MANIFEST JSON (optional — to list all subsections)</label>
+      <textarea id="extManifestInput" rows="4" spellcheck="false" placeholder="Paste details manifest JSON here to populate subsections..."></textarea>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+        <button type="button" onclick="loadManifestSubsections()" style="padding: 10px 14px; background: #334155; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px;">LOAD SUBSECTIONS</button>
+        <select id="extSubsectionSelect" style="flex: 1; min-width: 240px; margin: 0;">
+          <option value="">All Subsections (from manifest)</option>
+        </select>
+      </div>
+
+      <label for="extTestIdsInput">TEST IDs (one per line or comma-separated)</label>
+      <textarea id="extTestIdsInput" rows="4" spellcheck="false" placeholder="6acc519070574915e438b936&#10;6acc522170574915e438bfbd"></textarea>
+
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" onclick="fetchTestIdsFromSeries()" style="flex: 1; min-width: 210px; padding: 12px; background: #facc15; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 12px;">FETCH ALL TEST IDs</button>
+        <button type="button" onclick="triggerBotExtractor()" style="flex: 1.4; min-width: 240px; padding: 12px; background: #10b981; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 12px;">RUN BOT -> SEND HTML TO TELEGRAM</button>
+      </div>
+
+      <div id="extStatusLog" class="extractor-status">Ready. Worker URL set karoge to Telegram bot queue trigger hoga; khali chhodoge to local CBT JSON boxes use honge.</div>
+    </div>
   </main>
 
   <!-- ================= SCRIPT LOGIC ================= -->
@@ -222,11 +289,155 @@
     })();
 
     window.switchMakerMode = function(mode) {
-      var isCbt = mode === "cbt";
-      document.getElementById("tabCbtConverter").classList.toggle("active", isCbt);
-      document.getElementById("tabNcertHtml").classList.toggle("active", !isCbt);
-      document.getElementById("sectionCbtConverter").classList.toggle("active", isCbt);
-      document.getElementById("sectionNcertHtml").classList.toggle("active", !isCbt);
+      document.getElementById("tabCbtConverter").classList.toggle("active", mode === "cbt");
+      document.getElementById("tabNcertHtml").classList.toggle("active", mode === "ncert");
+      document.getElementById("tabTestExtractor").classList.toggle("active", mode === "extractor");
+
+      document.getElementById("sectionCbtConverter").classList.toggle("active", mode === "cbt");
+      document.getElementById("sectionNcertHtml").classList.toggle("active", mode === "ncert");
+      document.getElementById("sectionTestExtractor").classList.toggle("active", mode === "extractor");
+    };
+
+    function logExtractor(msg) {
+      var el = document.getElementById("extStatusLog");
+      if (!el) return;
+      var ts = new Date().toLocaleTimeString();
+      el.textContent += "\n[" + ts + "] " + msg;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    window.loadManifestSubsections = function() {
+      var raw = document.getElementById("extManifestInput").value.trim();
+      var sel = document.getElementById("extSubsectionSelect");
+      sel.innerHTML = '<option value="">All Subsections (from manifest)</option>';
+      if (!raw) { logExtractor("Manifest JSON empty hai."); return; }
+      try {
+        var parsed = JSON.parse(raw);
+        var details = (parsed.data && parsed.data.details) ? parsed.data.details : parsed;
+        if (details.id) document.getElementById("extSeriesId").value = details.id;
+        var count = 0;
+        (details.sections || []).forEach(function(sec) {
+          (sec.subsections || []).forEach(function(sub) {
+            var opt = document.createElement("option");
+            opt.value = JSON.stringify({ sectionId: sec.id, subSectionId: sub.id, expected: (sub.paidTestCount || 0) + (sub.freeTestCount || 0) });
+            opt.textContent = sec.name + " / " + sub.name + " (" + ((sub.paidTestCount || 0) + (sub.freeTestCount || 0)) + ")";
+            sel.appendChild(opt);
+            count++;
+          });
+        });
+        logExtractor("Loaded " + count + " subsections.");
+      } catch (e) {
+        logExtractor("Manifest JSON parse error: " + e.message);
+      }
+    };
+
+    window.fetchTestIdsFromSeries = async function() {
+      var seriesId = (document.getElementById("extSeriesId").value || "").trim();
+      var auth = (document.getElementById("extAuthCode").value || "").trim();
+      var lang = document.getElementById("extLanguage").value || "English";
+      var selVal = document.getElementById("extSubsectionSelect").value;
+      if (!seriesId) { logExtractor("Series ID missing."); return; }
+
+      var targets = [];
+      if (selVal) {
+        targets.push(JSON.parse(selVal));
+      } else {
+        var raw = document.getElementById("extManifestInput").value.trim();
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            var details = (parsed.data && parsed.data.details) ? parsed.data.details : parsed;
+            (details.sections || []).forEach(function(sec) {
+              (sec.subsections || []).forEach(function(sub) {
+                targets.push({ sectionId: sec.id, subSectionId: sub.id, expected: (sub.paidTestCount || 0) + (sub.freeTestCount || 0) });
+              });
+            });
+          } catch (_) {}
+        }
+      }
+      if (!targets.length) targets.push({ sectionId: "", subSectionId: "", expected: 100 });
+
+      var seen = new Set();
+      var ids = [];
+      for (var t of targets) {
+        var skip = 0, limit = 100;
+        while (true) {
+          var url = "https://api.testbook.com/api/v2/test-series/" + encodeURIComponent(seriesId) +
+            "/tests/details?testType=all&sectionId=" + encodeURIComponent(t.sectionId || "") +
+            "&subSectionId=" + encodeURIComponent(t.subSectionId || "") +
+            "&skip=" + skip + "&limit=" + limit + "&branchId=&language=" + encodeURIComponent(lang) +
+            "&X-Tb-Client=web,1.4" + (auth ? "&auth_code=" + encodeURIComponent(auth) : "");
+          try {
+            var res = await fetch(url);
+            if (!res.ok) { logExtractor("HTTP " + res.status + " on tests/details"); break; }
+            var json = await res.json();
+            var list = (json.data && json.data.tests) ? json.data.tests : [];
+            if (!list.length) break;
+            var added = 0;
+            list.forEach(function(item) {
+              var id = item.id || item._id;
+              if (id && !seen.has(id)) { seen.add(id); ids.push(id); added++; }
+            });
+            if (list.length < limit || added === 0) break;
+            skip += limit;
+          } catch (e) {
+            logExtractor("Fetch error (CORS/network): " + e.message);
+            break;
+          }
+        }
+      }
+      document.getElementById("extTestIdsInput").value = ids.join("\n");
+      logExtractor("Collected " + ids.length + " unique test IDs.");
+    };
+
+    window.triggerBotExtractor = async function() {
+      var workerUrl = (document.getElementById("extWorkerUrl").value || "").trim();
+      var secret = (document.getElementById("extPanelSecret").value || "").trim();
+      var seriesId = (document.getElementById("extSeriesId").value || "").trim();
+      var auth = (document.getElementById("extAuthCode").value || "").trim();
+      var lang = document.getElementById("extLanguage").value || "English";
+      var attemptNo = parseInt(document.getElementById("extAttemptNo").value, 10) || 1;
+      var sendJson = document.getElementById("extSendJson").value === "true";
+
+      var rawIds = (document.getElementById("extTestIdsInput").value || "")
+        .split(/[\s,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+
+      if (!rawIds.length) {
+        logExtractor("Pehle kam se kam 1 Test ID daalo ya Fetch karo.");
+        return;
+      }
+
+      if (!workerUrl) {
+        logExtractor("Worker URL khali hai; CBT JSON Extractor tab check karo ya local merge use karo.");
+        switchMakerMode("cbt");
+        return;
+      }
+
+      try {
+        var res = await fetch(workerUrl, {
+          method: "POST",
+          headers: Object.assign(
+            { "Content-Type": "application/json" },
+            secret ? { "x-panel-key": secret } : {}
+          ),
+          body: JSON.stringify({
+            series_id: seriesId,
+            test_ids: rawIds,
+            auth_code: auth,
+            language: lang,
+            attempt_no: attemptNo,
+            send_json: sendJson
+          })
+        });
+        var data = await res.json().catch(function() { return {}; });
+        if (!res.ok) {
+          logExtractor("Worker error (" + res.status + "): " + JSON.stringify(data));
+          return;
+        }
+        logExtractor("Queued on bot worker: " + JSON.stringify(data));
+      } catch (e) {
+        logExtractor("Worker request failed: " + e.message);
+      }
     };
 
     function buildCbtHtmlDocument(quizData) {
