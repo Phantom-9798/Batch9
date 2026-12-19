@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TEAM PHANTOM | PRACTICE HUB</title>
-  
+
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,29 +28,29 @@
   </script>
 
   <style>
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body { font-family: 'Rajdhani', sans-serif; background-color: #0f172a; color: #f8fafc; margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    
+
     /* Top Navbar */
     .cbt-header { background: #1e293b; border-bottom: 2px solid #334155; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; height: 65px; }
     .brand-area { display: flex; align-items: center; gap: 12px; }
     .brand-area img { width: 45px; height: 45px; border-radius: 50%; border: 2px solid #facc15; object-fit: cover; }
     .brand-text h2 { margin: 0; font-size: 18px; font-family: 'Black Ops One', cursive; color: #facc15; letter-spacing: 1px; }
     .brand-text p { margin: 2px 0 0 0; font-size: 11px; font-family: 'Orbitron', sans-serif; color: #34d399; letter-spacing: 2px; font-weight: bold; }
-    
+
     .timer-box { background: #0f172a; border: 1px solid #334155; padding: 6px 14px; border-radius: 6px; font-family: 'Orbitron', sans-serif; font-size: 14px; color: #facc15; }
-    
+
     /* Main Layout */
     .cbt-body { display: flex; flex: 1; height: calc(100vh - 130px); overflow: hidden; position: relative; }
     .question-panel { flex: 1; padding: 25px; overflow-y: auto; background: #090d16; display: flex; flex-direction: column; justify-content: space-between; transition: 0.3s; }
-    
+
     .sidebar-panel { width: 300px; background: #1e293b; border-left: 1px solid #334155; display: flex; flex-direction: column; transition: 0.3s; position: relative; }
     .sidebar-panel.collapsed { margin-right: -300px; }
-    
+
     .toggle-sidebar-btn { position: absolute; left: -35px; top: 15px; width: 35px; height: 35px; background: #1e293b; border: 1px solid #334155; border-right: none; color: #facc15; font-size: 16px; cursor: pointer; border-top-left-radius: 6px; border-bottom-left-radius: 6px; display: flex; align-items: center; justify-content: center; z-index: 100; }
-    
+
     .user-profile { padding: 15px; border-bottom: 1px solid #334155; display: flex; align-items: center; gap: 10px; background: #0f172a; }
-    
+
     .palette-grid { padding: 15px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; overflow-y: auto; flex: 1; align-content: start; }
     .palette-btn { width: 40px; height: 40px; background: #ef4444; border: none; border-radius: 6px; color: #fff; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.2s; }
     .palette-btn.attempted { background: #10b981; color: #000; }
@@ -98,7 +98,21 @@
     .mode-section.active { display: block; }
     .format-hint { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
     .format-hint code { color: #34d399; }
-    .extractor-status { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px; margin-top: 12px; font-family: monospace; font-size: 12px; color: #34d399; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+
+    .extractor-log {
+      background: #050811;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 14px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #a7f3d0;
+      max-height: 210px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
 
     @media (max-width: 650px) {
       #commandGate { width: calc(100% - 24px); margin: 24px auto !important; padding: 20px !important; }
@@ -109,7 +123,7 @@
       #makerConsole button { font-size: 12px; line-height: 1.5; }
       body { min-width: 0; }
     }
-    input, select, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; padding: 10px; border-radius: 6px; margin-top: 5px; margin-bottom: 15px; font-family: monospace; }
+    input, textarea, select { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; padding: 10px; border-radius: 6px; margin-top: 5px; margin-bottom: 15px; font-family: monospace; }
     .hidden { display: none !important; }
     table { border-collapse: collapse; max-width: 100%; margin: 15px 0; background: #000; }
     table, th, td { border: 1px solid #334155; padding: 8px 12px; text-align: left; color: #e5e7eb; }
@@ -159,7 +173,7 @@
           <input id="negMarksInput" type="number" step="0.01" value="0.27">
         </div>
       </div>
-      
+
       <label for="questionsJsonInput">QUESTIONS JSON</label>
       <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Question statements, options, Hindi/English text, match-the-following data — paste the complete questions JSON here.</p>
       <textarea id="questionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Questions JSON here..."></textarea>
@@ -167,7 +181,7 @@
       <label for="solutionsJsonInput">SOLUTIONS / ANSWER KEY JSON</label>
       <p style="font-size:13px;color:#94a3b8;margin:4px 0 8px">Correct option aur explanation wali JSON yahan separately paste karo.</p>
       <textarea id="solutionsJsonInput" rows="9" spellcheck="false" placeholder="Paste Solutions JSON here..."></textarea>
-      
+
       <button type="button" onclick="generateQuiz()" style="width: 100%; padding: 14px; background: #06b6d4; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">GENERATE & DOWNLOAD CBT QUIZ (.HTML)</button>
     </div>
 
@@ -203,24 +217,24 @@
       </div>
     </div>
 
-    <!-- SECTION 3: TEST EXTRACTOR (BOT / WORKER BRIDGE) -->
+    <!-- SECTION 3: TEST EXTRACTOR -->
     <div id="sectionTestExtractor" class="mode-section">
       <div class="format-hint">
-        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_id</code>s nikaalo, ya seedha <code>test_ids</code> bhejkar apne <strong>Bot Worker</strong> ko trigger karo taaki wo <code>question</code> + <code>answer</code> JSON merge karke <strong>HTML format Telegram par</strong> bhej de.
+        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, ya seedha <code>test_ids</code> bhejkar apne <strong>Bot Worker</strong> ko trigger karo taaki wo question + answer JSON merge karke CBT HTML format Telegram par bhej de.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
         <div>
-          <label for="extWorkerUrl">BOT WORKER ENDPOINT (POST /extract-test)</label>
-          <input id="extWorkerUrl" type="text" placeholder="https://your-worker.example.com/extract-test">
+          <label for="workerEndpointInput">BOT WORKER ENDPOINT (POST /extract-test)</label>
+          <input id="workerEndpointInput" type="text" value="http://127.0.0.1:45580/extract-test" placeholder="https://your-worker.example.com/extract-test">
         </div>
         <div>
-          <label for="extPanelSecret">PANEL SECRET HEADER</label>
-          <input id="extPanelSecret" type="password" placeholder="x-panel-key">
+          <label for="panelSecretInput">PANEL SECRET HEADER</label>
+          <input id="panelSecretInput" type="text" value="Hima Phantom 74" placeholder="x-panel-key">
         </div>
         <div>
-          <label for="extLanguage">LANGUAGE</label>
-          <select id="extLanguage">
+          <label for="extractorLangInput">LANGUAGE</label>
+          <select id="extractorLangInput">
             <option value="English" selected>English</option>
             <option value="Hindi">Hindi</option>
           </select>
@@ -229,43 +243,47 @@
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
         <div>
-          <label for="extSeriesId">SERIES ID</label>
-          <input id="extSeriesId" type="text" value="6acc44a228efc051f5ecfb8a">
+          <label for="seriesIdInput">SERIES ID</label>
+          <input id="seriesIdInput" type="text" value="6acc44a228efc051f5ecfb8a">
         </div>
         <div>
-          <label for="extAttemptNo">ATTEMPT NO</label>
-          <input id="extAttemptNo" type="number" value="1">
+          <label for="attemptNoInput">ATTEMPT NO</label>
+          <input id="attemptNoInput" type="number" min="1" value="1">
         </div>
         <div>
-          <label for="extSendJson">SEND JSON TO TELEGRAM?</label>
-          <select id="extSendJson">
+          <label for="sendJsonInput">SEND JSON TO TELEGRAM?</label>
+          <select id="sendJsonInput">
             <option value="false" selected>HTML Only (Recommended)</option>
-            <option value="true">HTML + JSON Backup</option>
+            <option value="true">HTML + JSON</option>
           </select>
         </div>
       </div>
 
-      <label for="extAuthCode">AUTH CODE (JWT — optional, do not share)</label>
-      <input id="extAuthCode" type="password" placeholder="Paste fresh auth_code JWT here">
+      <label for="authCodeInput">AUTH CODE (JWT)</label>
+      <input id="authCodeInput" type="text" spellcheck="false" placeholder="Paste fresh auth_code JWT here">
 
-      <label for="extManifestInput">SERIES MANIFEST JSON (optional — to list all subsections)</label>
-      <textarea id="extManifestInput" rows="4" spellcheck="false" placeholder="Paste details manifest JSON here to populate subsections..."></textarea>
-      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
-        <button type="button" onclick="loadManifestSubsections()" style="padding: 10px 14px; background: #334155; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px;">LOAD SUBSECTIONS</button>
-        <select id="extSubsectionSelect" style="flex: 1; min-width: 240px; margin: 0;">
-          <option value="">All Subsections (from manifest)</option>
-        </select>
+      <label for="manifestJsonInput">SERIES MANIFEST JSON (optional - to list all subsections & test IDs)</label>
+      <textarea id="manifestJsonInput" rows="5" spellcheck="false" placeholder="Paste details manifest JSON here to populate subsections..."></textarea>
+
+      <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px; align-items: end;">
+        <button type="button" onclick="loadManifestSubsections()" style="padding: 11px; background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: 'Orbitron'; font-size: 11px; margin-bottom: 15px;">LOAD SUBSECTIONS</button>
+        <div>
+          <label for="subsectionSelect">SUBSECTION FILTER</label>
+          <select id="subsectionSelect" onchange="applySubsectionFilter()">
+            <option value="__ALL__">All Subsections (from manifest)</option>
+          </select>
+        </div>
       </div>
 
-      <label for="extTestIdsInput">TEST IDs (one per line or comma-separated)</label>
-      <textarea id="extTestIdsInput" rows="4" spellcheck="false" placeholder="6acc519070574915e438b936&#10;6acc522170574915e438bfbd"></textarea>
+      <label for="extractorTestIdsInput">TEST IDs (one per line or comma-separated)</label>
+      <textarea id="extractorTestIdsInput" rows="6" spellcheck="false" placeholder="6acc5223cd5a5d2a60533b04"></textarea>
 
-      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-        <button type="button" onclick="fetchTestIdsFromSeries()" style="flex: 1; min-width: 210px; padding: 12px; background: #facc15; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 12px;">FETCH ALL TEST IDs</button>
-        <button type="button" onclick="triggerBotExtractor()" style="flex: 1.4; min-width: 240px; padding: 12px; background: #10b981; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 12px;">RUN BOT -> SEND HTML TO TELEGRAM</button>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <button type="button" onclick="fetchAllTestIds()" style="padding: 14px; background: #eab308; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">FETCH ALL TEST IDs</button>
+        <button type="button" onclick="runExtractorBot()" style="padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">RUN BOT -> SEND HTML TO TELEGRAM</button>
       </div>
 
-      <div id="extStatusLog" class="extractor-status">Ready. Worker URL set karoge to Telegram bot queue trigger hoga; khali chhodoge to local CBT JSON boxes use honge.</div>
+      <div id="extractorLog" class="extractor-log">[Ready] Test Extractor console initialized.</div>
     </div>
   </main>
 
@@ -289,154 +307,210 @@
     })();
 
     window.switchMakerMode = function(mode) {
-      document.getElementById("tabCbtConverter").classList.toggle("active", mode === "cbt");
-      document.getElementById("tabNcertHtml").classList.toggle("active", mode === "ncert");
-      document.getElementById("tabTestExtractor").classList.toggle("active", mode === "extractor");
-
-      document.getElementById("sectionCbtConverter").classList.toggle("active", mode === "cbt");
-      document.getElementById("sectionNcertHtml").classList.toggle("active", mode === "ncert");
-      document.getElementById("sectionTestExtractor").classList.toggle("active", mode === "extractor");
+      var isCbt = mode === "cbt";
+      var isNcert = mode === "ncert";
+      var isExtractor = mode === "extractor";
+      document.getElementById("tabCbtConverter").classList.toggle("active", isCbt);
+      document.getElementById("tabNcertHtml").classList.toggle("active", isNcert);
+      document.getElementById("tabTestExtractor").classList.toggle("active", isExtractor);
+      document.getElementById("sectionCbtConverter").classList.toggle("active", isCbt);
+      document.getElementById("sectionNcertHtml").classList.toggle("active", isNcert);
+      document.getElementById("sectionTestExtractor").classList.toggle("active", isExtractor);
     };
 
-    function logExtractor(msg) {
-      var el = document.getElementById("extStatusLog");
-      if (!el) return;
-      var ts = new Date().toLocaleTimeString();
-      el.textContent += "\n[" + ts + "] " + msg;
-      el.scrollTop = el.scrollHeight;
+    function appendExtractorLog(msg) {
+      var logEl = document.getElementById("extractorLog");
+      var now = new Date();
+      var stamp = now.toTimeString().slice(0, 8);
+      logEl.textContent += "\n[" + stamp + "] " + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    var manifestSubsectionMap = {};
+
+    function extractHexIdsDeep(obj, seriesId, outSet) {
+      if (!obj) return;
+      if (typeof obj === "string") {
+        var matches = obj.match(/\b[a-f0-9]{24}\b/gi) || [];
+        matches.forEach(function(m) {
+          var low = m.toLowerCase();
+          if (low !== String(seriesId || "").toLowerCase()) outSet.add(low);
+        });
+        return;
+      }
+      if (Array.isArray(obj)) {
+        obj.forEach(function(item) { extractHexIdsDeep(item, seriesId, outSet); });
+        return;
+      }
+      if (typeof obj === "object") {
+        Object.keys(obj).forEach(function(k) {
+          var kl = k.toLowerCase();
+          var v = obj[k];
+          if ((kl === "testid" || kl === "test_id" || kl === "testgroupid" || kl === "_id" || kl === "id") && typeof v === "string") {
+            if (/^[a-f0-9]{24}$/i.test(v.trim())) {
+              var low = v.trim().toLowerCase();
+              if (low !== String(seriesId || "").toLowerCase()) outSet.add(low);
+            }
+          }
+          extractHexIdsDeep(v, seriesId, outSet);
+        });
+      }
     }
 
     window.loadManifestSubsections = function() {
-      var raw = document.getElementById("extManifestInput").value.trim();
-      var sel = document.getElementById("extSubsectionSelect");
-      sel.innerHTML = '<option value="">All Subsections (from manifest)</option>';
-      if (!raw) { logExtractor("Manifest JSON empty hai."); return; }
-      try {
-        var parsed = JSON.parse(raw);
-        var details = (parsed.data && parsed.data.details) ? parsed.data.details : parsed;
-        if (details.id) document.getElementById("extSeriesId").value = details.id;
-        var count = 0;
-        (details.sections || []).forEach(function(sec) {
-          (sec.subsections || []).forEach(function(sub) {
-            var opt = document.createElement("option");
-            opt.value = JSON.stringify({ sectionId: sec.id, subSectionId: sub.id, expected: (sub.paidTestCount || 0) + (sub.freeTestCount || 0) });
-            opt.textContent = sec.name + " / " + sub.name + " (" + ((sub.paidTestCount || 0) + (sub.freeTestCount || 0)) + ")";
-            sel.appendChild(opt);
-            count++;
-          });
-        });
-        logExtractor("Loaded " + count + " subsections.");
-      } catch (e) {
-        logExtractor("Manifest JSON parse error: " + e.message);
+      var raw = document.getElementById("manifestJsonInput").value.trim();
+      var seriesId = document.getElementById("seriesIdInput").value.trim();
+      var selectEl = document.getElementById("subsectionSelect");
+      manifestSubsectionMap = {};
+      selectEl.innerHTML = '<option value="__ALL__">All Subsections (from manifest)</option>';
+
+      if (!raw) {
+        appendExtractorLog("Manifest JSON box empty hai.");
+        return;
       }
+
+      var parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        appendExtractorLog("Manifest JSON parse error: " + e.message);
+        return;
+      }
+
+      var allIds = new Set();
+      extractHexIdsDeep(parsed, seriesId, allIds);
+
+      var root = parsed.data || parsed;
+      var sections = Array.isArray(root.sections) ? root.sections : (Array.isArray(root.subsections) ? root.subsections : []);
+      sections.forEach(function(sec, idx) {
+        var label = sec.title || sec.name || ("Subsection " + (idx + 1));
+        var sIds = new Set();
+        extractHexIdsDeep(sec, seriesId, sIds);
+        if (sIds.size) {
+          manifestSubsectionMap[label] = Array.from(sIds);
+          var opt = document.createElement("option");
+          opt.value = label;
+          opt.textContent = label + " (" + sIds.size + ")";
+          selectEl.appendChild(opt);
+        }
+      });
+
+      var idsArr = Array.from(allIds);
+      document.getElementById("extractorTestIdsInput").value = idsArr.join("\n");
+      appendExtractorLog("Loaded " + idsArr.length + " unique test IDs from manifest.");
     };
 
-    window.fetchTestIdsFromSeries = async function() {
-      var seriesId = (document.getElementById("extSeriesId").value || "").trim();
-      var auth = (document.getElementById("extAuthCode").value || "").trim();
-      var lang = document.getElementById("extLanguage").value || "English";
-      var selVal = document.getElementById("extSubsectionSelect").value;
-      if (!seriesId) { logExtractor("Series ID missing."); return; }
+    window.applySubsectionFilter = function() {
+      var selected = document.getElementById("subsectionSelect").value;
+      var raw = document.getElementById("manifestJsonInput").value.trim();
+      var seriesId = document.getElementById("seriesIdInput").value.trim();
 
-      var targets = [];
-      if (selVal) {
-        targets.push(JSON.parse(selVal));
-      } else {
-        var raw = document.getElementById("extManifestInput").value.trim();
+      if (selected === "__ALL__") {
         if (raw) {
           try {
             var parsed = JSON.parse(raw);
-            var details = (parsed.data && parsed.data.details) ? parsed.data.details : parsed;
-            (details.sections || []).forEach(function(sec) {
-              (sec.subsections || []).forEach(function(sub) {
-                targets.push({ sectionId: sec.id, subSectionId: sub.id, expected: (sub.paidTestCount || 0) + (sub.freeTestCount || 0) });
-              });
-            });
+            var s = new Set();
+            extractHexIdsDeep(parsed, seriesId, s);
+            document.getElementById("extractorTestIdsInput").value = Array.from(s).join("\n");
           } catch (_) {}
         }
+        return;
       }
-      if (!targets.length) targets.push({ sectionId: "", subSectionId: "", expected: 100 });
-
-      var seen = new Set();
-      var ids = [];
-      for (var t of targets) {
-        var skip = 0, limit = 100;
-        while (true) {
-          var url = "https://api.testbook.com/api/v2/test-series/" + encodeURIComponent(seriesId) +
-            "/tests/details?testType=all&sectionId=" + encodeURIComponent(t.sectionId || "") +
-            "&subSectionId=" + encodeURIComponent(t.subSectionId || "") +
-            "&skip=" + skip + "&limit=" + limit + "&branchId=&language=" + encodeURIComponent(lang) +
-            "&X-Tb-Client=web,1.4" + (auth ? "&auth_code=" + encodeURIComponent(auth) : "");
-          try {
-            var res = await fetch(url);
-            if (!res.ok) { logExtractor("HTTP " + res.status + " on tests/details"); break; }
-            var json = await res.json();
-            var list = (json.data && json.data.tests) ? json.data.tests : [];
-            if (!list.length) break;
-            var added = 0;
-            list.forEach(function(item) {
-              var id = item.id || item._id;
-              if (id && !seen.has(id)) { seen.add(id); ids.push(id); added++; }
-            });
-            if (list.length < limit || added === 0) break;
-            skip += limit;
-          } catch (e) {
-            logExtractor("Fetch error (CORS/network): " + e.message);
-            break;
-          }
-        }
-      }
-      document.getElementById("extTestIdsInput").value = ids.join("\n");
-      logExtractor("Collected " + ids.length + " unique test IDs.");
+      var list = manifestSubsectionMap[selected] || [];
+      document.getElementById("extractorTestIdsInput").value = list.join("\n");
+      appendExtractorLog("Filtered subsection '" + selected + "' (" + list.length + " IDs).");
     };
 
-    window.triggerBotExtractor = async function() {
-      var workerUrl = (document.getElementById("extWorkerUrl").value || "").trim();
-      var secret = (document.getElementById("extPanelSecret").value || "").trim();
-      var seriesId = (document.getElementById("extSeriesId").value || "").trim();
-      var auth = (document.getElementById("extAuthCode").value || "").trim();
-      var lang = document.getElementById("extLanguage").value || "English";
-      var attemptNo = parseInt(document.getElementById("extAttemptNo").value, 10) || 1;
-      var sendJson = document.getElementById("extSendJson").value === "true";
+    window.fetchAllTestIds = async function() {
+      var endpoint = document.getElementById("workerEndpointInput").value.trim();
+      var secret = document.getElementById("panelSecretInput").value.trim();
+      var seriesId = document.getElementById("seriesIdInput").value.trim();
+      var authCode = document.getElementById("authCodeInput").value.trim();
+      var rawManifest = document.getElementById("manifestJsonInput").value.trim();
 
-      var rawIds = (document.getElementById("extTestIdsInput").value || "")
-        .split(/[\s,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
-
-      if (!rawIds.length) {
-        logExtractor("Pehle kam se kam 1 Test ID daalo ya Fetch karo.");
+      if (rawManifest) {
+        loadManifestSubsections();
         return;
       }
 
-      if (!workerUrl) {
-        logExtractor("Worker URL khali hai; CBT JSON Extractor tab check karo ya local merge use karo.");
-        switchMakerMode("cbt");
+      if (!endpoint) {
+        appendExtractorLog("Error: BOT WORKER ENDPOINT daalo ya Manifest JSON paste karo.");
         return;
       }
+
+      var fetchUrl = endpoint.replace(/\/extract-test\/?$/, "/extractor/fetch-ids");
+      appendExtractorLog("Fetching test IDs from worker: " + fetchUrl);
 
       try {
-        var res = await fetch(workerUrl, {
+        var headers = { "Content-Type": "application/json" };
+        if (secret) headers["x-panel-key"] = secret;
+
+        var res = await fetch(fetchUrl, {
           method: "POST",
-          headers: Object.assign(
-            { "Content-Type": "application/json" },
-            secret ? { "x-panel-key": secret } : {}
-          ),
+          headers: headers,
+          body: JSON.stringify({ series_id: seriesId, auth_code: authCode })
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          appendExtractorLog("Fetch failed (" + res.status + "): " + JSON.stringify(data));
+          return;
+        }
+        var ids = Array.isArray(data.test_ids) ? data.test_ids : [];
+        document.getElementById("extractorTestIdsInput").value = ids.join("\n");
+        appendExtractorLog("Fetched " + ids.length + " test IDs for series " + seriesId + ".");
+      } catch (err) {
+        appendExtractorLog("Fetch error (CORS/network): " + err.message);
+      }
+    };
+
+    window.runExtractorBot = async function() {
+      var endpoint = document.getElementById("workerEndpointInput").value.trim();
+      var secret = document.getElementById("panelSecretInput").value.trim();
+      var seriesId = document.getElementById("seriesIdInput").value.trim();
+      var authCode = document.getElementById("authCodeInput").value.trim();
+      var language = document.getElementById("extractorLangInput").value;
+      var attemptNo = parseInt(document.getElementById("attemptNoInput").value, 10) || 1;
+      var sendJson = document.getElementById("sendJsonInput").value === "true";
+      var rawIds = document.getElementById("extractorTestIdsInput").value;
+
+      var testIds = Array.from(new Set(
+        rawIds.split(/[\s,]+/).map(function(s) { return s.trim(); }).filter(Boolean)
+      ));
+
+      if (!endpoint) {
+        appendExtractorLog("Error: BOT WORKER ENDPOINT required.");
+        return;
+      }
+      if (!testIds.length) {
+        appendExtractorLog("Pehle kam se kam 1 Test ID daalo ya Fetch karo.");
+        return;
+      }
+
+      appendExtractorLog("Queueing " + testIds.length + " test ID(s) on worker...");
+      try {
+        var headers = { "Content-Type": "application/json" };
+        if (secret) headers["x-panel-key"] = secret;
+
+        var res = await fetch(endpoint, {
+          method: "POST",
+          headers: headers,
           body: JSON.stringify({
             series_id: seriesId,
-            test_ids: rawIds,
-            auth_code: auth,
-            language: lang,
+            test_ids: testIds,
+            auth_code: authCode,
+            language: language,
             attempt_no: attemptNo,
             send_json: sendJson
           })
         });
-        var data = await res.json().catch(function() { return {}; });
+        var data = await res.json();
         if (!res.ok) {
-          logExtractor("Worker error (" + res.status + "): " + JSON.stringify(data));
+          appendExtractorLog("Worker error (" + res.status + "): " + JSON.stringify(data));
           return;
         }
-        logExtractor("Queued on bot worker: " + JSON.stringify(data));
-      } catch (e) {
-        logExtractor("Worker request failed: " + e.message);
+        appendExtractorLog("Queued successfully! Response: " + JSON.stringify(data));
+      } catch (err) {
+        appendExtractorLog("Request error (CORS/network): " + err.message);
       }
     };
 
@@ -616,7 +690,8 @@
         '            } else {\n' +
         '                questions = Object.values(quizData.data || quizData).filter(item => item && typeof item === \'object\' && (item.correctOption !== undefined || item.options || item.en));\n' +
         '            }\n' +
-        '            analysisData = quizData.phantomSolutions || quizData.data || quizData;\n' +
+        '            var rawSol = quizData.phantomSolutions || quizData.data || quizData;\n' +
+        '            analysisData = (rawSol && rawSol.questions && typeof rawSol.questions === \'object\') ? rawSol.questions : rawSol;\n' +
         '            if (quizData.phantomConfig) config = quizData.phantomConfig;\n' +
         '        } catch(err) { console.error("Error loading structure", err); }\n' +
         '\n' +
