@@ -230,7 +230,7 @@
     <!-- SECTION 3: TEST EXTRACTOR -->
     <div id="sectionTestExtractor" class="mode-section">
       <div class="format-hint">
-        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, aur <strong>Target Group Thread</strong> select karke bot worker ko trigger karo taaki HTML file caption mein test details ke saath seedha usi thread mein bhej di jaye.
+        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo (multiple <code>.json</code> files ek saath upload ya page-by-page append dono supported hain), aur <strong>Target Group Thread</strong> select karke bot worker ko trigger karo.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
@@ -291,10 +291,13 @@
       <label for="authCodeInput">AUTH CODE (JWT)</label>
       <input id="authCodeInput" type="text" spellcheck="false" placeholder="Paste fresh auth_code JWT here">
 
-      <label for="manifestJsonInput">SERIES MANIFEST JSON (optional - to list all subsections & test IDs)</label>
-      <textarea id="manifestJsonInput" rows="5" spellcheck="false" placeholder="Paste details manifest JSON here to populate subsections..."></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+        <label for="manifestJsonInput" style="margin:0;">SERIES MANIFEST JSON (multiple JSON objects / files supported)</label>
+        <input id="manifestFilesInput" type="file" accept=".json,application/json" multiple onchange="handleManifestFilesUpload(this)" style="width:auto;margin:0;padding:6px;font-size:12px;">
+      </div>
+      <textarea id="manifestJsonInput" rows="5" spellcheck="false" placeholder="Paste 1 or multiple Manifest JSONs here (or upload multiple .json files above)..."></textarea>
 
-      <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px; align-items: end;">
+      <div style="display: grid; grid-template-columns: 1fr 2fr auto; gap: 12px; align-items: end;">
         <button type="button" onclick="loadManifestSubsections()" style="padding: 11px; background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: 'Orbitron'; font-size: 11px; margin-bottom: 15px;">LOAD SUBSECTIONS</button>
         <div>
           <label for="subsectionSelect">SUBSECTION FILTER</label>
@@ -302,9 +305,10 @@
             <option value="__ALL__">All Subsections (from manifest)</option>
           </select>
         </div>
+        <button type="button" onclick="clearExtractedTestIds()" style="padding: 11px 14px; background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: 'Orbitron'; font-size: 11px; margin-bottom: 15px;">CLEAR IDs</button>
       </div>
 
-      <label for="extractorTestIdsInput">TEST IDs (one per line or comma-separated)</label>
+      <label for="extractorTestIdsInput">TEST IDs (sequential append mode — duplicates auto-skipped)</label>
       <textarea id="extractorTestIdsInput" rows="6" spellcheck="false" placeholder="6acc5223cd5a5d2a60533b04"></textarea>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -357,6 +361,91 @@
 
     var manifestSubsectionMap = {};
 
+    function parseMultipleJsonObjects(rawText) {
+      var cleaned = String(rawText || "")
+        .replace(/^\s*---+\s*MANIFEST.*$/gim, "")
+        .trim();
+      if (!cleaned) return [];
+
+      try {
+        var single = JSON.parse(cleaned);
+        return Array.isArray(single) ? single : [single];
+      } catch (_) {}
+
+      // Fallback: extract balanced top-level JSON objects/arrays (handles concatenated/multi-page pastes)
+      var results = [];
+      var depth = 0, start = -1, inStr = false, escapeNext = false;
+      for (var i = 0; i < cleaned.length; i++) {
+        var ch = cleaned[i];
+        if (escapeNext) { escapeNext = false; continue; }
+        if (ch === "\\" && inStr) { escapeNext = true; continue; }
+        if (ch === '"') { inStr = !inStr; continue; }
+        if (inStr) continue;
+        if (ch === "{" || ch === "[") {
+          if (depth === 0) start = i;
+          depth++;
+        } else if (ch === "}" || ch === "]") {
+          depth--;
+          if (depth === 0 && start !== -1) {
+            var chunk = cleaned.slice(start, i + 1);
+            try {
+              var parsedChunk = JSON.parse(chunk);
+              if (Array.isArray(parsedChunk)) results = results.concat(parsedChunk);
+              else results.push(parsedChunk);
+            } catch (_) {}
+            start = -1;
+          }
+        }
+      }
+      return results;
+    }
+
+    function appendTestIdsToBox(newIds, sourceLabel) {
+      var box = document.getElementById("extractorTestIdsInput");
+      var existing = box.value.split(/[\s,]+/).map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean);
+      var seen = new Set(existing);
+      var added = 0;
+
+      (newIds || []).forEach(function(id) {
+        var low = String(id || "").trim().toLowerCase();
+        if (low && !seen.has(low)) {
+          seen.add(low);
+          existing.push(low);
+          added++;
+        }
+      });
+
+      box.value = existing.join("\n");
+      appendExtractorLog("Added " + added + " new ID(s)" + (sourceLabel ? " from " + sourceLabel : "") + " | Total IDs: " + existing.length);
+      return added;
+    }
+
+    window.clearExtractedTestIds = function() {
+      document.getElementById("extractorTestIdsInput").value = "";
+      appendExtractorLog("Cleared all TEST IDs.");
+    };
+
+    window.handleManifestFilesUpload = async function(inputEl) {
+      var files = Array.from((inputEl && inputEl.files) || []);
+      if (!files.length) return;
+      var texts = [];
+      for (var i = 0; i < files.length; i++) {
+        try {
+          var txt = await files[i].text();
+          if (txt && txt.trim()) texts.push(txt.trim());
+        } catch (e) {
+          appendExtractorLog("Failed reading file " + files[i].name + ": " + e.message);
+        }
+      }
+      if (texts.length) {
+        var ta = document.getElementById("manifestJsonInput");
+        ta.value = ta.value.trim() ? (ta.value.trim() + "\n" + texts.join("\n")) : texts.join("\n");
+        appendExtractorLog("Loaded " + texts.length + " manifest file(s).");
+        loadManifestSubsections();
+      }
+      inputEl.value = "";
+    };
+
     function extractHexIdsDeep(obj, seriesId, outSet) {
       if (!obj) return;
       if (typeof obj === "string") {
@@ -398,35 +487,34 @@
         return;
       }
 
-      var parsed;
-      try {
-        parsed = JSON.parse(raw);
-      } catch (e) {
-        appendExtractorLog("Manifest JSON parse error: " + e.message);
+      var parsedList = parseMultipleJsonObjects(raw);
+      if (!parsedList.length) {
+        appendExtractorLog("Manifest JSON parse error: valid JSON object/array nahi mila.");
         return;
       }
 
       var allIds = new Set();
-      extractHexIdsDeep(parsed, seriesId, allIds);
-
-      var root = parsed.data || parsed;
-      var sections = Array.isArray(root.sections) ? root.sections : (Array.isArray(root.subsections) ? root.subsections : []);
-      sections.forEach(function(sec, idx) {
-        var label = sec.title || sec.name || ("Subsection " + (idx + 1));
-        var sIds = new Set();
-        extractHexIdsDeep(sec, seriesId, sIds);
-        if (sIds.size) {
-          manifestSubsectionMap[label] = Array.from(sIds);
-          var opt = document.createElement("option");
-          opt.value = label;
-          opt.textContent = label + " (" + sIds.size + ")";
-          selectEl.appendChild(opt);
-        }
+      parsedList.forEach(function(parsed, pIdx) {
+        extractHexIdsDeep(parsed, seriesId, allIds);
+        var root = parsed.data || parsed;
+        var sections = Array.isArray(root.sections) ? root.sections : (Array.isArray(root.subsections) ? root.subsections : []);
+        sections.forEach(function(sec, idx) {
+          var baseLabel = sec.title || sec.name || ("Subsection " + (idx + 1));
+          var label = parsedList.length > 1 ? (baseLabel + " [P" + (pIdx + 1) + "]") : baseLabel;
+          var sIds = new Set();
+          extractHexIdsDeep(sec, seriesId, sIds);
+          if (sIds.size) {
+            manifestSubsectionMap[label] = Array.from(sIds);
+            var opt = document.createElement("option");
+            opt.value = label;
+            opt.textContent = label + " (" + sIds.size + ")";
+            selectEl.appendChild(opt);
+          }
+        });
       });
 
       var idsArr = Array.from(allIds);
-      document.getElementById("extractorTestIdsInput").value = idsArr.join("\n");
-      appendExtractorLog("Loaded " + idsArr.length + " unique test IDs from manifest.");
+      appendTestIdsToBox(idsArr, parsedList.length + " manifest JSON(s)");
     };
 
     window.applySubsectionFilter = function() {
@@ -436,18 +524,15 @@
 
       if (selected === "__ALL__") {
         if (raw) {
-          try {
-            var parsed = JSON.parse(raw);
-            var s = new Set();
-            extractHexIdsDeep(parsed, seriesId, s);
-            document.getElementById("extractorTestIdsInput").value = Array.from(s).join("\n");
-          } catch (_) {}
+          var parsedList = parseMultipleJsonObjects(raw);
+          var s = new Set();
+          parsedList.forEach(function(p) { extractHexIdsDeep(p, seriesId, s); });
+          appendTestIdsToBox(Array.from(s), "all subsections");
         }
         return;
       }
       var list = manifestSubsectionMap[selected] || [];
-      document.getElementById("extractorTestIdsInput").value = list.join("\n");
-      appendExtractorLog("Filtered subsection '" + selected + "' (" + list.length + " IDs).");
+      appendTestIdsToBox(list, "subsection '" + selected + "'");
     };
 
     window.fetchAllTestIds = async function() {
@@ -485,8 +570,7 @@
           return;
         }
         var ids = Array.isArray(data.test_ids) ? data.test_ids : [];
-        document.getElementById("extractorTestIdsInput").value = ids.join("\n");
-        appendExtractorLog("Fetched " + ids.length + " test IDs for series " + seriesId + ".");
+        appendTestIdsToBox(ids, "worker series " + seriesId);
       } catch (err) {
         appendExtractorLog("Fetch error (CORS/network): " + err.message);
       }
@@ -584,7 +668,6 @@
       if (detectedTime === null) {
         var rawDur = detect(["duration","testduration","testtime","timeallotted"]);
         if (rawDur !== null) {
-          // Testbook JSON returns duration in seconds (e.g. 480 = 8 min)
           detectedTime = rawDur >= 60 ? Number((rawDur / 60).toFixed(2)) : rawDur;
         }
       }
@@ -710,7 +793,7 @@
         '        table, th, td { border: 1px solid #475569; padding: 10px 12px; text-align: left; color: #e5e7eb; vertical-align: top; }\n' +
         '        th { background: #1e293b; color: #38bdf8; font-family: "Orbitron", sans-serif; font-size: 13px; }\n' +
         '        .stmt-line { display: block; margin: 6px 0; padding: 7px 10px; background: rgba(30,41,59,0.55); border-left: 3px solid #38bdf8; border-radius: 4px; }\n' +
-        '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.q-header-bar{gap:8px;align-items:flex-start;flex-wrap:wrap}.marks-tag{font-size:10px}.option-btn{font-size:15px;padding:12px;margin:9px 0;line-height:1.4}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
+        '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
         '    </style>\n' +
         '</head>\n' +
         '<body>\n' +
