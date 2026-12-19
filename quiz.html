@@ -220,7 +220,7 @@
     <!-- SECTION 3: TEST EXTRACTOR -->
     <div id="sectionTestExtractor" class="mode-section">
       <div class="format-hint">
-        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, ya seedha <code>test_ids</code> bhejkar apne <strong>Bot Worker</strong> ko trigger karo taaki wo question + answer JSON merge karke CBT HTML format Telegram par bhej de.
+        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, aur <strong>Target Group Thread</strong> select karke bot worker ko trigger karo taaki HTML file caption mein test details ke saath seedha usi thread mein bhej di jaye.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
@@ -241,14 +241,22 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
         <div>
-          <label for="seriesIdInput">SERIES ID</label>
-          <input id="seriesIdInput" type="text" value="6acc44a228efc051f5ecfb8a">
+          <label for="groupChatIdInput">GROUP CHAT ID</label>
+          <input id="groupChatIdInput" type="text" value="-1004354674487">
         </div>
         <div>
-          <label for="attemptNoInput">ATTEMPT NO</label>
-          <input id="attemptNoInput" type="number" min="1" value="1">
+          <label for="targetThreadSelect">TARGET THREAD (TOPIC)</label>
+          <select id="targetThreadSelect">
+            <option value="197" selected>197 — CAPF</option>
+            <option value="147">147 — AFCAT</option>
+            <option value="206">206 — GATE</option>
+            <option value="4">4 — CPO</option>
+            <option value="183">183 — CDS</option>
+            <option value="6">6 — CGL</option>
+            <option value="8">8 — CHSL</option>
+          </select>
         </div>
         <div>
           <label for="sendJsonInput">SEND JSON TO TELEGRAM?</label>
@@ -256,6 +264,17 @@
             <option value="false" selected>HTML Only (Recommended)</option>
             <option value="true">HTML + JSON</option>
           </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+        <div>
+          <label for="seriesIdInput">SERIES ID</label>
+          <input id="seriesIdInput" type="text" value="6acc44a228efc051f5ecfb8a">
+        </div>
+        <div>
+          <label for="attemptNoInput">ATTEMPT NO</label>
+          <input id="attemptNoInput" type="number" min="1" value="1">
         </div>
       </div>
 
@@ -471,6 +490,10 @@
       var language = document.getElementById("extractorLangInput").value;
       var attemptNo = parseInt(document.getElementById("attemptNoInput").value, 10) || 1;
       var sendJson = document.getElementById("sendJsonInput").value === "true";
+      var groupChatId = document.getElementById("groupChatIdInput").value.trim();
+      var threadSelect = document.getElementById("targetThreadSelect");
+      var threadId = parseInt(threadSelect.value, 10) || null;
+      var threadName = threadSelect.options[threadSelect.selectedIndex] ? threadSelect.options[threadSelect.selectedIndex].text : "";
       var rawIds = document.getElementById("extractorTestIdsInput").value;
 
       var testIds = Array.from(new Set(
@@ -486,7 +509,7 @@
         return;
       }
 
-      appendExtractorLog("Queueing " + testIds.length + " test ID(s) on worker...");
+      appendExtractorLog("Queueing " + testIds.length + " test ID(s) -> Thread: " + threadName + "...");
       try {
         var headers = { "Content-Type": "application/json" };
         if (secret) headers["x-panel-key"] = secret;
@@ -500,7 +523,10 @@
             auth_code: authCode,
             language: language,
             attempt_no: attemptNo,
-            send_json: sendJson
+            send_json: sendJson,
+            chat_id: groupChatId,
+            message_thread_id: threadId,
+            thread_name: threadName
           })
         });
         var data = await res.json();
@@ -568,6 +594,8 @@
         '        .scorecard { padding: 30px; text-align: center; display: none; max-width: 760px; margin: 20px auto; background: #1e293b; border-radius: 12px; border: 1px solid #10b981; }\n' +
         '        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 15px 0; }\n' +
         '        .stat-card { background: #0f172a; border: 1px solid #334155; padding: 12px; border-radius: 8px; }\n' +
+        '        .attempt-breakdown { margin: 14px 0; padding: 14px 16px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; text-align: left; font-size: 14px; line-height: 1.65; }\n' +
+        '        .attempt-breakdown b { color: #38bdf8; }\n' +
         '        .wa-update-box { margin: 16px 0 6px; padding: 14px 16px; background: #0f172a; border: 1px solid #22c55e; border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }\n' +
         '        .wa-update-text { font-size: 15px; color: #e2e8f0; font-weight: 600; }\n' +
         '        .wa-update-link { display: inline-block; padding: 8px 14px; background: #16a34a; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 14px; }\n' +
@@ -638,6 +666,7 @@
         '                    <div class="stat-card"><h4 style="margin:0; color:#94a3b8;">INCORRECT ANSWERS</h4><p id="st-incorrect" style="margin:5px 0 0; font-size:24px; color:#ef4444;">0</p></div>\n' +
         '                    <div class="stat-card"><h4 style="margin:0; color:#94a3b8;">SKIPPED</h4><p id="st-skipped" style="margin:5px 0 0; font-size:24px; color:#facc15;">0</p></div>\n' +
         '                </div>\n' +
+        '                <div id="attempt-breakdown-box" class="attempt-breakdown"></div>\n' +
         '                <div id="remark-box" style="background: #0f172a; border: 1px solid #10b981; padding: 15px; border-radius: 8px; margin-top: 15px; font-size: 15px; line-height: 1.5;"></div>\n' +
         '                <div class="wa-update-box">\n' +
         '                    <span class="wa-update-text">Join to get all updates</span>\n' +
@@ -866,15 +895,19 @@
         '            document.getElementById("scorecard-box").style.display = "block";\n' +
         '\n' +
         '            var correct = 0, incorrect = 0, attempted = 0;\n' +
+        '            var attemptedNums = [], skippedNums = [];\n' +
         '            questions.forEach(function(q, i) {\n' +
         '                if (userResponses[i] !== undefined) {\n' +
         '                    attempted++;\n' +
+        '                    attemptedNums.push("Q" + (i + 1));\n' +
         '                    var qId = q._id || q.id || i;\n' +
         '                    var meta = analysisData[qId] || analysisData[i] || q;\n' +
         '                    var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
         '                    var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
         '                    if (isCorrectChoice(options, userResponses[i], correctOpt)) correct++;\n' +
         '                    else if (correctOpt !== undefined && correctOpt !== null && correctOpt !== "") incorrect++;\n' +
+        '                } else {\n' +
+        '                    skippedNums.push("Q" + (i + 1));\n' +
         '                }\n' +
         '            });\n' +
         '            var skipped = questions.length - attempted;\n' +
@@ -885,6 +918,9 @@
         '            document.getElementById("st-correct").innerText = correct;\n' +
         '            document.getElementById("st-incorrect").innerText = incorrect;\n' +
         '            document.getElementById("st-skipped").innerText = skipped;\n' +
+        '            document.getElementById("attempt-breakdown-box").innerHTML =\n' +
+        '                "<div><b>Attempted Questions (" + attemptedNums.length + "):</b> " + (attemptedNums.length ? attemptedNums.join(", ") : "None") + "</div>" +\n' +
+        '                "<div style=\\"margin-top:6px;\\"><b>Skipped Questions (" + skippedNums.length + "):</b> " + (skippedNums.length ? skippedNums.join(", ") : "None") + "</div>";\n' +
         '\n' +
         '            var pct = questions.length ? (correct / questions.length) * 100 : 0;\n' +
         '            var remark = pct >= 80 ? "🌟 <b>अति उत्तम!</b> आपकी तैयारी गजब की है, एग्जाम में फोड़ दोगे!" :\n' +
