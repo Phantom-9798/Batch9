@@ -162,15 +162,25 @@
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
         <div>
           <label>TEST TIME (MINUTES)</label>
-          <input id="testTimeInput" type="number" value="120">
+          <input id="testTimeInput" type="number" value="120" placeholder="Auto from JSON or enter">
         </div>
         <div>
           <label>POSITIVE MARKS</label>
-          <input id="posMarksInput" type="number" step="0.01" value="0.83">
+          <input id="posMarksInput" type="number" step="0.01" value="0.83" placeholder="Auto from JSON or enter">
         </div>
         <div>
           <label>NEGATIVE MARKS</label>
-          <input id="negMarksInput" type="number" step="0.01" value="0.27">
+          <input id="negMarksInput" type="number" step="0.01" value="0.27" placeholder="Auto from JSON or enter">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-8px 0 12px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:#94a3b8;">Tip: Agar JSON mein marks/duration hai to <b>AUTO-FILL FROM JSON</b> dabao; apne test ke liye values change karke <b>OVERRIDE</b> use karo.</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" onclick="autofillConfigFromJson()" style="padding:6px 12px;background:#334155;color:#34d399;border:1px solid #475569;border-radius:5px;font-size:11px;font-weight:bold;cursor:pointer;">AUTO-FILL FROM JSON</button>
+          <select id="configSourceMode" style="width:auto;margin:0;padding:6px 8px;font-size:11px;">
+            <option value="auto_first" selected>JSON First (Fallback Manual)</option>
+            <option value="manual_override">Manual Override (Use Inputs)</option>
+          </select>
         </div>
       </div>
 
@@ -538,6 +548,81 @@
       } catch (err) {
         appendExtractorLog("Request error (CORS/network): " + err.message);
       }
+    };
+
+    function detectConfigFromRoots(roots, questionCount) {
+      function findSettingDeep(root, aliases) {
+        var seen = new Set();
+        function walk(obj, depth) {
+          if (!obj || typeof obj !== "object" || depth > 10 || seen.has(obj)) return null;
+          seen.add(obj);
+          for (var key of Object.keys(obj)) {
+            var normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (aliases.indexOf(normalized) !== -1 && obj[key] !== "" && obj[key] !== null && obj[key] !== undefined && Number.isFinite(Number(obj[key]))) {
+              var n = Number(obj[key]);
+              if (n >= 0) return n;
+            }
+          }
+          for (var key of Object.keys(obj)) {
+            var result = walk(obj[key], depth + 1);
+            if (result !== null) return result;
+          }
+          return null;
+        }
+        return walk(root, 0);
+      }
+
+      function detect(aliases) {
+        for (var i = 0; i < roots.length; i++) {
+          var found = findSettingDeep(roots[i], aliases);
+          if (found !== null) return found;
+        }
+        return null;
+      }
+
+      var detectedTime = detect(["testdurationminutes","durationminutes","timeminutes","testtime","duration","testduration","timeallotted","timeinminutes"]);
+      if (detectedTime !== null && detectedTime > 600) detectedTime = detectedTime / 60;
+
+      var detectedPos = detect(["posmarks","positivemarks","correctmarks","rightmarks","marksperquestion","marksforcorrectanswer","correctanswermarks"]);
+      if ((detectedPos === null || detectedPos === 0) && questionCount > 0) {
+        var totalMark = detect(["totalmark","totalmarks","maxmarks","maximummarks"]);
+        if (totalMark !== null && totalMark > 0) {
+          detectedPos = Number((totalMark / questionCount).toFixed(4));
+        }
+      }
+
+      var detectedNeg = detect(["negmarks","negativemarks","wrongmarks","incorrectmarks","penalty","negativepenalty","marksforwronganswer","wronganswerpenalty"]);
+      return {
+        timeMins: detectedTime !== null && detectedTime > 0 ? detectedTime : null,
+        posMarks: detectedPos !== null ? detectedPos : null,
+        negMarks: detectedNeg !== null ? Math.abs(detectedNeg) : null
+      };
+    }
+
+    window.autofillConfigFromJson = function() {
+      var qRaw = document.getElementById("questionsJsonInput").value.trim();
+      var sRaw = document.getElementById("solutionsJsonInput").value.trim();
+      var roots = [];
+      var qCount = 0;
+      try {
+        if (qRaw) {
+          var qj = JSON.parse(qRaw);
+          roots.push(qj);
+          var qr = qj && qj.data !== undefined ? qj.data : qj;
+          if (Array.isArray(qr)) qCount = qr.length;
+          else if (qr && Array.isArray(qr.sections)) qCount = qr.sections.reduce(function(a, s){ return a + (Array.isArray(s.questions) ? s.questions.length : 0); }, 0);
+          else if (qr && Array.isArray(qr.questions)) qCount = qr.questions.length;
+        }
+        if (sRaw) roots.push(JSON.parse(sRaw));
+      } catch (e) {
+        alert("JSON parse error: " + e.message);
+        return;
+      }
+      var det = detectConfigFromRoots(roots, qCount);
+      if (det.timeMins !== null) document.getElementById("testTimeInput").value = det.timeMins;
+      if (det.posMarks !== null) document.getElementById("posMarksInput").value = det.posMarks;
+      if (det.negMarks !== null) document.getElementById("negMarksInput").value = det.negMarks;
+      alert("JSON se auto-fill ho gaya: Time=" + (det.timeMins ?? "-") + "m, +" + (det.posMarks ?? "-") + ", -" + (det.negMarks ?? "-"));
     };
 
     function buildCbtHtmlDocument(quizData) {
@@ -1005,6 +1090,8 @@
       var timeField = document.getElementById('testTimeInput');
       var posField = document.getElementById('posMarksInput');
       var negField = document.getElementById('negMarksInput');
+      var modeSelect = document.getElementById('configSourceMode');
+      var useManualOverride = modeSelect && modeSelect.value === "manual_override";
 
       if (!questionText) { alert("भाई, Questions JSON वाले box में data paste करो!"); return; }
       if (!solutionText) { alert("भाई, Solutions / Answer Key JSON वाले box में data paste करो!"); return; }
@@ -1019,47 +1106,6 @@
         quizData.phantomSolutions = solutionRoot;
       } catch (e) { alert("JSON Error: " + e.message + "\nPlease make sure both boxes contain complete, valid JSON."); return; }
 
-      function findSettingDeep(root, aliases) {
-        var seen = new Set();
-        function walk(obj, depth) {
-          if (!obj || typeof obj !== "object" || depth > 10 || seen.has(obj)) return null;
-          seen.add(obj);
-          for (var key of Object.keys(obj)) {
-            var normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-            if (aliases.indexOf(normalized) !== -1 && obj[key] !== "" && obj[key] !== null && obj[key] !== undefined && Number.isFinite(Number(obj[key]))) {
-              var n = Number(obj[key]);
-              if (n > 0) return n;
-            }
-          }
-          for (var key of Object.keys(obj)) {
-            var result = walk(obj[key], depth + 1);
-            if (result !== null) return result;
-          }
-          return null;
-        }
-        return walk(root, 0);
-      }
-      var metadataRoots = [questionJson, solutionJson];
-      function detectSetting(aliases) {
-        for (var i = 0; i < metadataRoots.length; i++) {
-          var found = findSettingDeep(metadataRoots[i], aliases);
-          if (found !== null) return found;
-        }
-        return null;
-      }
-      var detectedTime = detectSetting(["testdurationminutes","durationminutes","timeminutes","testtime","duration","testduration","timeallotted","timeinminutes"]);
-      var detectedPos = detectSetting(["posmarks","positivemarks","correctmarks","rightmarks","marksperquestion","marksforcorrectanswer","correctanswermarks"]);
-      var detectedNeg = detectSetting(["negmarks","negativemarks","wrongmarks","incorrectmarks","penalty","negativepenalty","marksforwronganswer","wronganswerpenalty"]);
-      if (detectedTime !== null && detectedTime > 600) detectedTime = detectedTime / 60;
-      var enteredTime = parseInt(timeField.value, 10);
-      var enteredPos = parseFloat(posField.value);
-      var enteredNeg = parseFloat(negField.value);
-      var testMins = Math.max(1, detectedTime !== null && (!enteredTime || enteredTime === 120) ? detectedTime : (enteredTime || detectedTime || 120));
-      var posM = detectedPos !== null && (!Number.isFinite(enteredPos) || enteredPos === 0.83) ? detectedPos : enteredPos;
-      var negM = detectedNeg !== null && (!Number.isFinite(enteredNeg) || enteredNeg === 0.27) ? detectedNeg : enteredNeg;
-      if (!Number.isFinite(posM) || posM < 0) posM = detectedPos !== null ? detectedPos : 0.83;
-      if (!Number.isFinite(negM) || negM < 0) negM = detectedNeg !== null ? detectedNeg : 0.27;
-
       var foundQuestions = [];
       var qRoot = quizData && quizData.data !== undefined ? quizData.data : quizData;
       if (Array.isArray(qRoot)) foundQuestions = qRoot;
@@ -1068,6 +1114,22 @@
       else if (qRoot && qRoot.data && Array.isArray(qRoot.data.sections)) foundQuestions = qRoot.data.sections.reduce(function(all, section) { return all.concat(Array.isArray(section.questions) ? section.questions : []); }, []);
       else if (qRoot && qRoot.data && Array.isArray(qRoot.data.questions)) foundQuestions = qRoot.data.questions;
       if (!foundQuestions.length) { alert("Questions JSON mein question list nahi mili. Testbook ka complete question payload paste karo."); return; }
+
+      var detected = detectConfigFromRoots([questionJson, solutionJson], foundQuestions.length);
+      var enteredTime = parseInt(timeField.value, 10);
+      var enteredPos = parseFloat(posField.value);
+      var enteredNeg = parseFloat(negField.value);
+
+      var testMins, posM, negM;
+      if (useManualOverride) {
+        testMins = Math.max(1, Number.isFinite(enteredTime) && enteredTime > 0 ? enteredTime : (detected.timeMins || 120));
+        posM = Number.isFinite(enteredPos) && enteredPos >= 0 ? enteredPos : (detected.posMarks ?? 0.83);
+        negM = Number.isFinite(enteredNeg) && enteredNeg >= 0 ? enteredNeg : (detected.negMarks ?? 0.27);
+      } else {
+        testMins = Math.max(1, detected.timeMins || (Number.isFinite(enteredTime) && enteredTime > 0 ? enteredTime : 120));
+        posM = detected.posMarks !== null ? detected.posMarks : (Number.isFinite(enteredPos) && enteredPos >= 0 ? enteredPos : 0.83);
+        negM = detected.negMarks !== null ? detected.negMarks : (Number.isFinite(enteredNeg) && enteredNeg >= 0 ? enteredNeg : 0.27);
+      }
 
       quizData.phantomConfig = { posMarks: posM, negMarks: negM, testDuration: testMins * 60 };
       buildCbtHtmlDocument(quizData);
