@@ -596,6 +596,11 @@
         '        .stat-card { background: #0f172a; border: 1px solid #334155; padding: 12px; border-radius: 8px; }\n' +
         '        .attempt-breakdown { margin: 14px 0; padding: 14px 16px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; text-align: left; font-size: 14px; line-height: 1.65; }\n' +
         '        .attempt-breakdown b { color: #38bdf8; }\n' +
+        '        .q-chips-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }\n' +
+        '        .q-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }\n' +
+        '        .q-chip.correct { background: rgba(16,185,129,.16); color: #10b981; border-color: #10b981; }\n' +
+        '        .q-chip.incorrect { background: rgba(239,68,68,.16); color: #ef4444; border-color: #ef4444; }\n' +
+        '        .q-chip.skipped { background: rgba(250,204,21,.14); color: #facc15; border-color: #facc15; }\n' +
         '        .wa-update-box { margin: 16px 0 6px; padding: 14px 16px; background: #0f172a; border: 1px solid #22c55e; border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }\n' +
         '        .wa-update-text { font-size: 15px; color: #e2e8f0; font-weight: 600; }\n' +
         '        .wa-update-link { display: inline-block; padding: 8px 14px; background: #16a34a; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 14px; }\n' +
@@ -895,19 +900,26 @@
         '            document.getElementById("scorecard-box").style.display = "block";\n' +
         '\n' +
         '            var correct = 0, incorrect = 0, attempted = 0;\n' +
-        '            var attemptedNums = [], skippedNums = [];\n' +
+        '            var attemptedChips = [], skippedChips = [];\n' +
         '            questions.forEach(function(q, i) {\n' +
+        '                var qId = q._id || q.id || i;\n' +
+        '                var meta = analysisData[qId] || analysisData[i] || q;\n' +
+        '                var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
+        '                var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
         '                if (userResponses[i] !== undefined) {\n' +
         '                    attempted++;\n' +
-        '                    attemptedNums.push("Q" + (i + 1));\n' +
-        '                    var qId = q._id || q.id || i;\n' +
-        '                    var meta = analysisData[qId] || analysisData[i] || q;\n' +
-        '                    var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
-        '                    var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
-        '                    if (isCorrectChoice(options, userResponses[i], correctOpt)) correct++;\n' +
-        '                    else if (correctOpt !== undefined && correctOpt !== null && correctOpt !== "") incorrect++;\n' +
+        '                    var isRight = isCorrectChoice(options, userResponses[i], correctOpt);\n' +
+        '                    if (isRight) {\n' +
+        '                        correct++;\n' +
+        '                        attemptedChips.push("<span class=\\"q-chip correct\\">Q" + (i + 1) + " ✓</span>");\n' +
+        '                    } else if (correctOpt !== undefined && correctOpt !== null && correctOpt !== "") {\n' +
+        '                        incorrect++;\n' +
+        '                        attemptedChips.push("<span class=\\"q-chip incorrect\\">Q" + (i + 1) + " ✗</span>");\n' +
+        '                    } else {\n' +
+        '                        attemptedChips.push("<span class=\\"q-chip correct\\">Q" + (i + 1) + " •</span>");\n' +
+        '                    }\n' +
         '                } else {\n' +
-        '                    skippedNums.push("Q" + (i + 1));\n' +
+        '                    skippedChips.push("<span class=\\"q-chip skipped\\">Q" + (i + 1) + " —</span>");\n' +
         '                }\n' +
         '            });\n' +
         '            var skipped = questions.length - attempted;\n' +
@@ -919,8 +931,8 @@
         '            document.getElementById("st-incorrect").innerText = incorrect;\n' +
         '            document.getElementById("st-skipped").innerText = skipped;\n' +
         '            document.getElementById("attempt-breakdown-box").innerHTML =\n' +
-        '                "<div><b>Attempted Questions (" + attemptedNums.length + "):</b> " + (attemptedNums.length ? attemptedNums.join(", ") : "None") + "</div>" +\n' +
-        '                "<div style=\\"margin-top:6px;\\"><b>Skipped Questions (" + skippedNums.length + "):</b> " + (skippedNums.length ? skippedNums.join(", ") : "None") + "</div>";\n' +
+        '                "<div><b>Attempted Questions (" + attemptedChips.length + "):</b><div class=\\"q-chips-wrap\\">" + (attemptedChips.length ? attemptedChips.join("") : "None") + "</div></div>" +\n' +
+        '                "<div style=\\"margin-top:10px;\\"><b>Skipped Questions (" + skippedChips.length + "):</b><div class=\\"q-chips-wrap\\">" + (skippedChips.length ? skippedChips.join("") : "None") + "</div></div>";\n' +
         '\n' +
         '            var pct = questions.length ? (correct / questions.length) * 100 : 0;\n' +
         '            var remark = pct >= 80 ? "🌟 <b>अति उत्तम!</b> आपकी तैयारी गजब की है, एग्जाम में फोड़ दोगे!" :\n' +
@@ -944,7 +956,7 @@
         '                var userIdx = userResponses[i], correctIdx = -1;\n' +
         '                optsEn.forEach(function(opt, idx) { if (isCorrectChoice(optsEn, idx, correctOpt)) correctIdx = idx; });\n' +
         '                var isRight = userIdx !== undefined && isCorrectChoice(optsEn, userIdx, correctOpt);\n' +
-        '                var statusText = userIdx === undefined ? (isHindiMode ? "छोड़ा गया" : "SKIPPED") : (isRight ? (isHindiMode ? "सही" : "CORRECT") : (isHindiMode ? "गलत" : "INCORRECT"));\n' +
+        '                var statusText = userIdx === undefined ? (isHindiMode ? "— छोड़ा गया" : "— SKIPPED") : (isRight ? (isHindiMode ? "✓ सही" : "✓ CORRECT") : (isHindiMode ? "✗ गलत" : "✗ INCORRECT"));\n' +
         '                var statusColor = userIdx === undefined ? "#facc15" : (isRight ? "#10b981" : "#ef4444");\n' +
         '                var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "Question text unavailable");\n' +
         '                var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : qEn;\n' +
