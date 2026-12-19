@@ -174,7 +174,7 @@
         </div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-8px 0 12px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:#94a3b8;">Tip: Agar JSON mein marks/duration hai to <b>AUTO-FILL FROM JSON</b> dabao; apne test ke liye values change karke <b>OVERRIDE</b> use karo.</span>
+        <span style="font-size:12px;color:#94a3b8;">Tip: Agar JSON mein marks/duration hai to <b>AUTO-FILL FROM JSON</b> dabao; apne test ke liye values change karke <b>MANUAL OVERRIDE</b> use karo.</span>
         <div style="display:flex;gap:8px;">
           <button type="button" onclick="autofillConfigFromJson()" style="padding:6px 12px;background:#334155;color:#34d399;border:1px solid #475569;border-radius:5px;font-size:11px;font-weight:bold;cursor:pointer;">AUTO-FILL FROM JSON</button>
           <select id="configSourceMode" style="width:auto;margin:0;padding:6px 8px;font-size:11px;">
@@ -580,12 +580,18 @@
         return null;
       }
 
-      var detectedTime = detect(["testdurationminutes","durationminutes","timeminutes","testtime","duration","testduration","timeallotted","timeinminutes"]);
-      if (detectedTime !== null && detectedTime > 600) detectedTime = detectedTime / 60;
+      var detectedTime = detect(["testdurationminutes","durationminutes","timeminutes","timeinminutes"]);
+      if (detectedTime === null) {
+        var rawDur = detect(["duration","testduration","testtime","timeallotted"]);
+        if (rawDur !== null) {
+          // Testbook JSON returns duration in seconds (e.g. 480 = 8 min)
+          detectedTime = rawDur >= 60 ? Number((rawDur / 60).toFixed(2)) : rawDur;
+        }
+      }
 
       var detectedPos = detect(["posmarks","positivemarks","correctmarks","rightmarks","marksperquestion","marksforcorrectanswer","correctanswermarks"]);
       if ((detectedPos === null || detectedPos === 0) && questionCount > 0) {
-        var totalMark = detect(["totalmark","totalmarks","maxmarks","maximummarks"]);
+        var totalMark = detect(["maxm","totalmark","totalmarks","maxmarks","maximummarks"]);
         if (totalMark !== null && totalMark > 0) {
           detectedPos = Number((totalMark / questionCount).toFixed(4));
         }
@@ -889,6 +895,15 @@
         '            if (/^\\\\d+$/.test(key) && Number(key) === selectedIndex + 1) return true;\n' +
         '            return false;\n' +
         '        }\n' +
+        '        function getQuestionMarks(q, meta) {\n' +
+        '            var pos = (q && q.posMarks !== undefined && q.posMarks !== null) ? Number(q.posMarks)\n' +
+        '              : (meta && meta.posMarks !== undefined && meta.posMarks !== null) ? Number(meta.posMarks)\n' +
+        '              : Number(config.posMarks || 0);\n' +
+        '            var neg = (q && q.negMarks !== undefined && q.negMarks !== null) ? Math.abs(Number(q.negMarks))\n' +
+        '              : (meta && meta.negMarks !== undefined && meta.negMarks !== null) ? Math.abs(Number(meta.negMarks))\n' +
+        '              : Math.abs(Number(config.negMarks || 0));\n' +
+        '            return { pos: Number.isFinite(pos) ? pos : 0, neg: Number.isFinite(neg) ? neg : 0 };\n' +
+        '        }\n' +
         '\n' +
         '        function buildPalette() {\n' +
         '            var grid = document.getElementById("paletteGrid");\n' +
@@ -916,10 +931,13 @@
         '            }\n' +
         '\n' +
         '            var q = questions[currentIndex];\n' +
+        '            var qId = q._id || q.id || currentIndex;\n' +
+        '            var meta = analysisData[qId] || analysisData[currentIndex] || q;\n' +
+        '            var qMarks = getQuestionMarks(q, meta);\n' +
         '            var isHindiMode = (!isEnglishSubject && currentLang === "hn");\n' +
         '            document.getElementById("q-number").innerText = (isHindiMode ? "प्रश्न " : "Question ") + (currentIndex + 1) + (isHindiMode ? " / " : " of ") + questions.length;\n' +
-        '            document.getElementById("pos-m").innerText = "+" + config.posMarks;\n' +
-        '            document.getElementById("neg-m").innerText = "-" + config.negMarks;\n' +
+        '            document.getElementById("pos-m").innerText = "+" + qMarks.pos;\n' +
+        '            document.getElementById("neg-m").innerText = "-" + qMarks.neg;\n' +
         '\n' +
         '            var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "");\n' +
         '            var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : qEn;\n' +
@@ -984,11 +1002,13 @@
         '            document.getElementById("cbtFooter").style.display = "none";\n' +
         '            document.getElementById("scorecard-box").style.display = "block";\n' +
         '\n' +
-        '            var correct = 0, incorrect = 0, attempted = 0;\n' +
+        '            var correct = 0, incorrect = 0, attempted = 0, finalScore = 0, maxMarks = 0;\n' +
         '            var attemptedChips = [], skippedChips = [];\n' +
         '            questions.forEach(function(q, i) {\n' +
         '                var qId = q._id || q.id || i;\n' +
         '                var meta = analysisData[qId] || analysisData[i] || q;\n' +
+        '                var qMarks = getQuestionMarks(q, meta);\n' +
+        '                maxMarks += qMarks.pos;\n' +
         '                var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
         '                var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
         '                if (userResponses[i] !== undefined) {\n' +
@@ -996,9 +1016,11 @@
         '                    var isRight = isCorrectChoice(options, userResponses[i], correctOpt);\n' +
         '                    if (isRight) {\n' +
         '                        correct++;\n' +
+        '                        finalScore += qMarks.pos;\n' +
         '                        attemptedChips.push("<span class=\\"q-chip correct\\">Q" + (i + 1) + " ✓</span>");\n' +
         '                    } else if (correctOpt !== undefined && correctOpt !== null && correctOpt !== "") {\n' +
         '                        incorrect++;\n' +
+        '                        finalScore -= qMarks.neg;\n' +
         '                        attemptedChips.push("<span class=\\"q-chip incorrect\\">Q" + (i + 1) + " ✗</span>");\n' +
         '                    } else {\n' +
         '                        attemptedChips.push("<span class=\\"q-chip correct\\">Q" + (i + 1) + " •</span>");\n' +
@@ -1008,9 +1030,8 @@
         '                }\n' +
         '            });\n' +
         '            var skipped = questions.length - attempted;\n' +
-        '            var finalScore = (correct * Number(config.posMarks || 0)) - (incorrect * Number(config.negMarks || 0));\n' +
         '\n' +
-        '            document.getElementById("final-score-title").innerText = "FINAL SCORE: " + finalScore.toFixed(2) + " Marks";\n' +
+        '            document.getElementById("final-score-title").innerText = "FINAL SCORE: " + finalScore.toFixed(2) + (maxMarks > 0 ? " / " + maxMarks.toFixed(2) : "") + " Marks";\n' +
         '            document.getElementById("st-attempted").innerText = attempted;\n' +
         '            document.getElementById("st-correct").innerText = correct;\n' +
         '            document.getElementById("st-incorrect").innerText = incorrect;\n' +
