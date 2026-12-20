@@ -231,7 +231,7 @@
     <!-- SECTION 3: TEST EXTRACTOR -->
     <div id="sectionTestExtractor" class="mode-section">
       <div class="format-hint">
-        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo (multiple <code>.json</code> files ek saath upload ya page-by-page append dono supported hain), aur <strong>Target Group Thread</strong> select karke bot worker ko trigger karo.
+        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, pehle <strong>AUTO-SUBMIT ALL IDs</strong> chalao — jab saare IDs submit/verified ho jayein tabhi <strong>RUN BOT</strong> unlock hoga.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
@@ -312,9 +312,15 @@
       <label for="extractorTestIdsInput">TEST IDs (sequential append mode — duplicates auto-skipped)</label>
       <textarea id="extractorTestIdsInput" rows="6" spellcheck="false" placeholder="6acc5223cd5a5d2a60533b04"></textarea>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 12px;">
+        <span id="submitGateStatus" style="font-size:12px;color:#facc15;font-weight:bold;">Gate Locked: Auto-submit all IDs before sending to Telegram.</span>
+        <button type="button" onclick="forceUnlockRunBot()" style="padding:5px 10px;background:#334155;color:#cbd5e1;border:1px solid #475569;border-radius:5px;font-size:11px;cursor:pointer;">Force Unlock (Override)</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
         <button type="button" onclick="fetchAllTestIds()" style="padding: 14px; background: #eab308; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">FETCH ALL TEST IDs</button>
-        <button type="button" onclick="runExtractorBot()" style="padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">RUN BOT -> SEND HTML TO TELEGRAM</button>
+        <button type="button" id="autoSubmitIdsBtn" onclick="autoSubmitAllTestIds()" style="padding: 14px; background: #38bdf8; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">AUTO-SUBMIT ALL IDs</button>
+        <button type="button" id="runExtractorBotBtn" onclick="runExtractorBot()" disabled style="padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: not-allowed; font-family: 'Orbitron'; opacity: 0.45;">RUN BOT -> SEND HTML TO TELEGRAM</button>
       </div>
 
       <div id="extractorLog" class="extractor-log">[Ready] Test Extractor console initialized.</div>
@@ -488,6 +494,123 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       logEl.scrollTop = logEl.scrollHeight;
     }
 
+    var submittedTestIdsSet = new Set();
+    var manualOverrideUnlock = false;
+
+    function getCurrentExtractorTestIds() {
+      var rawIds = document.getElementById("extractorTestIdsInput").value;
+      return Array.from(new Set(
+        rawIds.split(/[\s,]+/).map(function(s) { return s.trim().toLowerCase(); }).filter(Boolean)
+      ));
+    }
+
+    function syncRunBotButtonState() {
+      var btn = document.getElementById("runExtractorBotBtn");
+      var statusEl = document.getElementById("submitGateStatus");
+      if (!btn) return;
+      var testIds = getCurrentExtractorTestIds();
+      var readyCount = testIds.filter(function(id) { return submittedTestIdsSet.has(id); }).length;
+      var allSubmitted = testIds.length > 0 && readyCount === testIds.length;
+      var unlocked = allSubmitted || (manualOverrideUnlock && testIds.length > 0);
+
+      btn.disabled = !unlocked;
+      btn.style.opacity = unlocked ? "1" : "0.45";
+      btn.style.cursor = unlocked ? "pointer" : "not-allowed";
+
+      if (statusEl) {
+        if (!testIds.length) {
+          statusEl.textContent = "Gate Locked: Add or fetch TEST IDs first.";
+          statusEl.style.color = "#facc15";
+        } else if (allSubmitted) {
+          statusEl.textContent = "Gate Unlocked: All " + testIds.length + "/" + testIds.length + " IDs submitted & ready.";
+          statusEl.style.color = "#34d399";
+        } else if (manualOverrideUnlock) {
+          statusEl.textContent = "Gate Override Active: " + readyCount + "/" + testIds.length + " IDs verified.";
+          statusEl.style.color = "#38bdf8";
+        } else {
+          statusEl.textContent = "Gate Locked: " + readyCount + "/" + testIds.length + " IDs submitted. Run AUTO-SUBMIT ALL IDs.";
+          statusEl.style.color = "#f87171";
+        }
+      }
+    }
+
+    window.forceUnlockRunBot = function() {
+      var testIds = getCurrentExtractorTestIds();
+      if (!testIds.length) {
+        appendExtractorLog("Override skipped: koi TEST ID nahi hai.");
+        return;
+      }
+      manualOverrideUnlock = true;
+      syncRunBotButtonState();
+      appendExtractorLog("Manual override enabled for " + testIds.length + " ID(s).");
+    };
+
+    document.getElementById("extractorTestIdsInput").addEventListener("input", function() {
+      manualOverrideUnlock = false;
+      syncRunBotButtonState();
+    });
+
+    window.autoSubmitAllTestIds = async function() {
+      var endpoint = document.getElementById("workerEndpointInput").value.trim();
+      var secret = document.getElementById("panelSecretInput").value.trim();
+      var seriesId = document.getElementById("seriesIdInput").value.trim();
+      var authCode = document.getElementById("authCodeInput").value.trim();
+      var language = document.getElementById("extractorLangInput").value;
+      var attemptNo = parseInt(document.getElementById("attemptNoInput").value, 10) || 1;
+      var testIds = getCurrentExtractorTestIds();
+
+      if (!endpoint) { appendExtractorLog("Error: BOT WORKER ENDPOINT required."); return; }
+      if (!testIds.length) { appendExtractorLog("Pehle TEST IDs fetch/paste karo."); return; }
+
+      var submitBtn = document.getElementById("autoSubmitIdsBtn");
+      submitBtn.disabled = true;
+      manualOverrideUnlock = false;
+      submittedTestIdsSet.clear();
+      syncRunBotButtonState();
+
+      var submitUrl = endpoint.replace(/\/extract-test\/?$/, "/extractor/auto-submit");
+      appendExtractorLog("Auto-submitting " + testIds.length + " test ID(s) sequentially...");
+
+      try {
+        var headers = { "Content-Type": "application/json" };
+        if (secret) headers["x-panel-key"] = secret;
+
+        var res = await fetch(submitUrl, {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({
+            series_id: seriesId,
+            test_ids: testIds,
+            auth_code: authCode,
+            language: language,
+            attempt_no: attemptNo
+          })
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          appendExtractorLog("Auto-submit failed (" + res.status + "): " + JSON.stringify(data));
+          return;
+        }
+
+        (data.completed_ids || []).forEach(function(id) {
+          submittedTestIdsSet.add(String(id).toLowerCase());
+        });
+        var failed = Array.isArray(data.failed_ids) ? data.failed_ids : [];
+        appendExtractorLog(
+          "Auto-submit done: " + submittedTestIdsSet.size + "/" + testIds.length +
+          " ready | Failed: " + failed.length
+        );
+        if (failed.length) {
+          appendExtractorLog("Failed IDs: " + JSON.stringify(failed));
+        }
+        syncRunBotButtonState();
+      } catch (err) {
+        appendExtractorLog("Auto-submit error: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
     var manifestSubsectionMap = {};
 
     function parseMultipleJsonObjects(rawText) {
@@ -544,12 +667,17 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       });
 
       box.value = existing.join("\n");
+      manualOverrideUnlock = false;
+      syncRunBotButtonState();
       appendExtractorLog("Added " + added + " new ID(s)" + (sourceLabel ? " from " + sourceLabel : "") + " | Total IDs: " + existing.length);
       return added;
     }
 
     window.clearExtractedTestIds = function() {
       document.getElementById("extractorTestIdsInput").value = "";
+      submittedTestIdsSet.clear();
+      manualOverrideUnlock = false;
+      syncRunBotButtonState();
       appendExtractorLog("Cleared all TEST IDs.");
     };
 
@@ -705,6 +833,11 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
     };
 
     window.runExtractorBot = async function() {
+      var btn = document.getElementById("runExtractorBotBtn");
+      if (btn && btn.disabled) {
+        appendExtractorLog("Blocked: pehle AUTO-SUBMIT ALL IDs se saare IDs submit/verify karo.");
+        return;
+      }
       var endpoint = document.getElementById("workerEndpointInput").value.trim();
       var secret = document.getElementById("panelSecretInput").value.trim();
       var seriesId = document.getElementById("seriesIdInput").value.trim();
@@ -716,11 +849,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       var threadSelect = document.getElementById("targetThreadSelect");
       var threadId = parseInt(threadSelect.value, 10) || null;
       var threadName = threadSelect.options[threadSelect.selectedIndex] ? threadSelect.options[threadSelect.selectedIndex].text : "";
-      var rawIds = document.getElementById("extractorTestIdsInput").value;
-
-      var testIds = Array.from(new Set(
-        rawIds.split(/[\s,]+/).map(function(s) { return s.trim(); }).filter(Boolean)
-      ));
+      var testIds = getCurrentExtractorTestIds();
 
       if (!endpoint) {
         appendExtractorLog("Error: BOT WORKER ENDPOINT required.");
@@ -913,6 +1042,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 14px 0; text-align: left; overflow: hidden; }\n' +
         '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; }\n' +
         '        .review-content { padding: 12px 14px 16px; line-height: 1.6; }\n' +
+        '        .review-ans-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; background: rgba(16,185,129,.12); border: 1px solid #10b981; color: #34d399; font-weight: 700; }\n' +
         '        .review-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; margin-left: 8px; }\n' +
         '        .result-tabs { display:flex; gap:8px; margin:18px 0; flex-wrap:wrap; }\n' +
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
