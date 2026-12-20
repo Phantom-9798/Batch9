@@ -372,7 +372,6 @@
         return Array.isArray(single) ? single : [single];
       } catch (_) {}
 
-      // Fallback: extract balanced top-level JSON objects/arrays (handles concatenated/multi-page pastes)
       var results = [];
       var depth = 0, start = -1, inStr = false, escapeNext = false;
       for (var i = 0; i < cleaned.length; i++) {
@@ -784,6 +783,7 @@
         '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 14px 0; text-align: left; overflow: hidden; }\n' +
         '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; }\n' +
         '        .review-content { padding: 12px 14px 16px; line-height: 1.6; }\n' +
+        '        .review-ans-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; background: rgba(16,185,129,.12); border: 1px solid #10b981; color: #34d399; font-weight: 700; }\n' +
         '        .review-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; margin-left: 8px; }\n' +
         '        .result-tabs { display:flex; gap:8px; margin:18px 0; flex-wrap:wrap; }\n' +
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
@@ -793,7 +793,7 @@
         '        table, th, td { border: 1px solid #475569; padding: 10px 12px; text-align: left; color: #e5e7eb; vertical-align: top; }\n' +
         '        th { background: #1e293b; color: #38bdf8; font-family: "Orbitron", sans-serif; font-size: 13px; }\n' +
         '        .stmt-line { display: block; margin: 6px 0; padding: 7px 10px; background: rgba(30,41,59,0.55); border-left: 3px solid #38bdf8; border-radius: 4px; }\n' +
-        '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
+        '        @media(max-width:760px){body{height:100dvh;min-height:100dvh;overflow:hidden}.cbt-header{height:auto;min-height:58px;padding:8px 10px;gap:8px;flex-wrap:wrap}.brand-area{gap:7px;min-width:0}.brand-area img{width:34px;height:34px}.brand-text h2{font-size:13px;letter-spacing:.4px}.brand-text p{font-size:8px;letter-spacing:1px}.timer-box{font-size:10px;padding:6px 8px;white-space:nowrap}#header-quiz-title{order:3;width:100%;text-align:center;font-size:12px}.cbt-body{height:auto;min-height:0;flex:1;overflow:hidden}.question-panel{padding:14px 12px 18px;min-width:0;overflow-y:auto;justify-content:flex-start}.q-header-bar{gap:8px;align-items:flex-start;flex-wrap:wrap}.marks-tag{font-size:10px}.option-btn{font-size:15px;padding:12px;margin:9px 0;line-height:1.4}.sidebar-panel{position:fixed;z-index:50;top:58px;right:0;bottom:58px;width:min(78vw,290px);box-shadow:-10px 0 25px rgba(0,0,0,.35)}.sidebar-panel.collapsed{margin-right:calc(-1 * min(78vw,290px))}.toggle-sidebar-btn{left:-32px;width:32px;height:38px}.user-profile{padding:10px}.palette-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:10px}.palette-btn{width:100%;height:36px}.cbt-footer{height:auto;min-height:58px;padding:8px;gap:6px;flex-wrap:wrap}.footer-left-btns,.footer-right-btns{gap:6px;flex:1}.footer-left-btns{justify-content:flex-start}.footer-right-btns{justify-content:flex-end}.btn-action{font-size:10px;padding:10px 8px;white-space:normal;flex:1}.solution-box{padding:12px}.scorecard{margin:10px;padding:18px 12px;max-height:calc(100dvh - 20px);overflow-y:auto}.stat-grid{gap:8px}}@media(max-width:380px){.timer-box{font-size:9px}.btn-action{font-size:9px;padding:9px 5px}.palette-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}\n' +
         '    </style>\n' +
         '</head>\n' +
         '<body>\n' +
@@ -956,8 +956,14 @@
         '\n' +
         '        function decodeHtml(html) {\n' +
         '            var txt = document.createElement("textarea");\n' +
-        '            txt.innerHTML = html == null ? "" : String(html);\n' +
-        '            return txt.value;\n' +
+        '            var s = html == null ? "" : String(html);\n' +
+        '            for (var k = 0; k < 3; k++) {\n' +
+        '                txt.innerHTML = s;\n' +
+        '                var next = txt.value;\n' +
+        '                if (next === s) break;\n' +
+        '                s = next;\n' +
+        '            }\n' +
+        '            return s.replace(/src="\\/\\//g, \'src="https://\').replace(/src=\'\\/\\//g, "src=\'https://");\n' +
         '        }\n' +
         '        function safeHtml(html) {\n' +
         '            var template = document.createElement("template");\n' +
@@ -966,7 +972,54 @@
         '            template.content.querySelectorAll("*").forEach(function(node) { Array.from(node.attributes).forEach(function(attr) { var name = attr.name.toLowerCase(), value = attr.value.trim().toLowerCase(); if (name.startsWith("on") || ((name === "href" || name === "src" || name === "xlink:href") && value.startsWith("javascript:"))) node.removeAttribute(attr.name); }); });\n' +
         '            return template.innerHTML;\n' +
         '        }\n' +
-        '        function normalizeChoice(value) { return String(value == null ? "" : value).trim().toUpperCase(); }\n' +
+        '        function getMeta(q, i) {\n' +
+        '            var qObj = q || {};\n' +
+        '            var keys = [qObj._id, qObj.id, qObj.questionId, qObj.qid, qObj.qId, qObj.q_id, qObj.question_id, qObj.uuid, i, String(i)];\n' +
+        '            for (var k = 0; k < keys.length; k++) {\n' +
+        '                var key = keys[k];\n' +
+        '                if (key !== undefined && key !== null && analysisData[key] !== undefined && analysisData[key] !== null) return analysisData[key];\n' +
+        '            }\n' +
+        '            return qObj;\n' +
+        '        }\n' +
+        '        function getCorrectRaw(meta, q) {\n' +
+        '            var fields = ["correctOption","correctAnswer","correct_option","correct_answer","answer","ans","correctAns","correct_ans","rightOption","rightAnswer","correctChoice","key","option","userAns","selectedOption"];\n' +
+        '            var sources = [meta, q, meta && meta.data, q && q.data];\n' +
+        '            for (var s = 0; s < sources.length; s++) {\n' +
+        '                var obj = sources[s]; if (!obj || typeof obj !== "object") continue;\n' +
+        '                for (var f = 0; f < fields.length; f++) {\n' +
+        '                    var val = obj[fields[f]];\n' +
+        '                    if (val !== undefined && val !== null && String(val).trim() !== "") {\n' +
+        '                        if (typeof val === "object") { if (val.prompt !== undefined) return val.prompt; if (val.id !== undefined) return val.id; }\n' +
+        '                        else return val;\n' +
+        '                    }\n' +
+        '                }\n' +
+        '            }\n' +
+        '            return "";\n' +
+        '        }\n' +
+        '        function pickLangValue(node, isHn) {\n' +
+        '            if (!node) return "";\n' +
+        '            if (typeof node === "string") return node.trim();\n' +
+        '            if (typeof node !== "object") return "";\n' +
+        '            var subKeys = ["value","text","html","content","desc","description","explanation","solution"];\n' +
+        '            for (var i = 0; i < subKeys.length; i++) { var v = node[subKeys[i]]; if (typeof v === "string" && v.trim()) return v.trim(); }\n' +
+        '            var langOrder = isHn ? ["hn","hi","hindi","en","eng","english"] : ["en","eng","english","hn","hi","hindi"];\n' +
+        '            for (var l = 0; l < langOrder.length; l++) {\n' +
+        '                var ln = node[langOrder[l]];\n' +
+        '                if (typeof ln === "string" && ln.trim()) return ln.trim();\n' +
+        '                if (ln && typeof ln === "object") { var picked = pickLangValue(ln, isHn); if (picked) return picked; }\n' +
+        '            }\n' +
+        '            return "";\n' +
+        '        }\n' +
+        '        function extractSolText(meta, q, isHn) {\n' +
+        '            var solKeys = ["sol","solution","solutions","explanation","explanations","exp","desc","description","text","hint","hints","note","notes","remark","remarks","detail","details"];\n' +
+        '            var sources = [meta, q];\n' +
+        '            for (var s = 0; s < sources.length; s++) {\n' +
+        '                var obj = sources[s]; if (!obj || typeof obj !== "object") continue;\n' +
+        '                for (var k = 0; k < solKeys.length; k++) { var text = pickLangValue(obj[solKeys[k]], isHn); if (text) return text; }\n' +
+        '            }\n' +
+        '            return "";\n' +
+        '        }\n' +
+        '        function normalizeChoice(value) { return String(value == null ? "" : value).trim().toUpperCase().replace(/^OPTION\\s*/i, ""); }\n' +
         '        function isCorrectChoice(options, selectedIndex, correctOpt) {\n' +
         '            if (correctOpt === undefined || correctOpt === null || correctOpt === "") return false;\n' +
         '            var selected = options[selectedIndex] || {};\n' +
@@ -1014,8 +1067,7 @@
         '            }\n' +
         '\n' +
         '            var q = questions[currentIndex];\n' +
-        '            var qId = q._id || q.id || currentIndex;\n' +
-        '            var meta = analysisData[qId] || analysisData[currentIndex] || q;\n' +
+        '            var meta = getMeta(q, currentIndex);\n' +
         '            var qMarks = getQuestionMarks(q, meta);\n' +
         '            var isHindiMode = (!isEnglishSubject && currentLang === "hn");\n' +
         '            document.getElementById("q-number").innerText = (isHindiMode ? "प्रश्न " : "Question ") + (currentIndex + 1) + (isHindiMode ? " / " : " of ") + questions.length;\n' +
@@ -1088,11 +1140,10 @@
         '            var correct = 0, incorrect = 0, attempted = 0, finalScore = 0, maxMarks = 0;\n' +
         '            var attemptedChips = [], skippedChips = [];\n' +
         '            questions.forEach(function(q, i) {\n' +
-        '                var qId = q._id || q.id || i;\n' +
-        '                var meta = analysisData[qId] || analysisData[i] || q;\n' +
+        '                var meta = getMeta(q, i);\n' +
         '                var qMarks = getQuestionMarks(q, meta);\n' +
         '                maxMarks += qMarks.pos;\n' +
-        '                var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
+        '                var correctOpt = getCorrectRaw(meta, q);\n' +
         '                var options = (q.en && q.en.options) ? q.en.options : (q.options ? q.options : []);\n' +
         '                if (userResponses[i] !== undefined) {\n' +
         '                    attempted++;\n' +
@@ -1137,8 +1188,8 @@
         '            if (!list) return; list.innerHTML = "";\n' +
         '            var isHindiMode = (!isEnglishSubject && currentLang === "hn");\n' +
         '            questions.forEach(function(q, i) {\n' +
-        '                var qId = q._id || q.id || i; var meta = analysisData[qId] || analysisData[i] || q;\n' +
-        '                var correctOpt = meta.correctOption !== undefined ? meta.correctOption : q.correctOption;\n' +
+        '                var meta = getMeta(q, i);\n' +
+        '                var correctOpt = getCorrectRaw(meta, q);\n' +
         '                var optsEn = (q.en && q.en.options) ? q.en.options : (q.options || []);\n' +
         '                var optsHn = (q.hn && q.hn.options) ? q.hn.options : optsEn;\n' +
         '                var activeOpts = isHindiMode ? optsHn : optsEn;\n' +
@@ -1149,16 +1200,19 @@
         '                var statusColor = userIdx === undefined ? "#facc15" : (isRight ? "#10b981" : "#ef4444");\n' +
         '                var qEn = (q.en && q.en.value) ? decodeHtml(q.en.value) : (q.value ? decodeHtml(q.value) : "Question text unavailable");\n' +
         '                var qHn = (q.hn && q.hn.value) ? decodeHtml(q.hn.value) : qEn;\n' +
-        '                var solEn = (meta.sol && meta.sol.en && meta.sol.en.value) ? meta.sol.en.value : (q.sol && q.sol.en && q.sol.en.value) ? q.sol.en.value : "";\n' +
-        '                var solHn = (meta.sol && meta.sol.hn && meta.sol.hn.value) ? meta.sol.hn.value : (q.sol && q.sol.hn && q.sol.hn.value) ? q.sol.hn.value : solEn;\n' +
-        '                var activeSol = isHindiMode ? solHn : solEn;\n' +
+        '                var activeSol = extractSolText(meta, q, isHindiMode);\n' +
         '                var shownQ = isHindiMode ? qHn : qEn;\n' +
         '                var card = document.createElement("details"); card.className = "review-item";\n' +
         '                var summary = document.createElement("summary");\n' +
         '                summary.innerHTML = (isHindiMode ? "प्रश्न " : "Question ") + (i + 1) + " <span class=\\"review-status\\" style=\\"background:" + statusColor + "22;color:" + statusColor + ";border:1px solid " + statusColor + "\\">" + statusText + "</span>"; card.appendChild(summary);\n' +
-        '                var body = document.createElement("div"); body.className = "review-content"; body.innerHTML = "<div style=\\"font-weight:700;margin:4px 0 10px;\\">" + safeHtml(shownQ) + "</div>";\n' +
+        '                var body = document.createElement("div"); body.className = "review-content";\n' +
+        '                var corrLabel = correctIdx !== -1 ? (activeOpts[correctIdx] && (activeOpts[correctIdx].prompt || (correctIdx + 1))) : (correctOpt || "Not in source JSON");\n' +
+        '                var banner = document.createElement("div"); banner.className = "review-ans-banner";\n' +
+        '                banner.innerHTML = (isHindiMode ? "✓ सही उत्तर: Option " : "✓ Correct Answer: Option ") + safeHtml(corrLabel);\n' +
+        '                body.appendChild(banner);\n' +
+        '                body.innerHTML += "<div style=\\"font-weight:700;margin:4px 0 10px;\\">" + safeHtml(shownQ) + "</div>";\n' +
         '                activeOpts.forEach(function(opt, idx) { var label = opt.prompt || (idx + 1); var optText = decodeHtml(opt.value || opt); var line = document.createElement("div"); line.style.cssText = "padding:9px 10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#111827;"; if (idx === correctIdx) line.style.cssText += "border-color:#10b981;background:rgba(16,185,129,.12);"; if (idx === userIdx && idx !== correctIdx) line.style.cssText += "border-color:#ef4444;background:rgba(239,68,68,.12);"; line.innerHTML = "<b>" + safeHtml(label) + ".</b> " + safeHtml(optText) + (idx === userIdx ? " <b style=\\"color:" + (idx === correctIdx ? "#10b981" : "#ef4444") + "\\">" + (isHindiMode ? "← आपका उत्तर" : "← Your answer") + "</b>" : "") + (idx === correctIdx ? " <b style=\\"color:#10b981\\">" + (isHindiMode ? "✓ सही उत्तर" : "✓ Correct answer") + "</b>" : ""); body.appendChild(line); });\n' +
-        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">" + (isHindiMode ? "व्याख्या (EXPLANATION)" : "DETAILED EXPLANATION") + "</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(activeSol)) : (isHindiMode ? "व्याख्या उपलब्ध नहीं है।" : "Explanation is not available in the supplied data.")) + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
+        '                var explain = document.createElement("div"); explain.style.cssText = "margin-top:14px;padding:13px;background:#111827;border-left:3px solid #38bdf8;border-radius:6px;"; explain.innerHTML = "<b style=\\"color:#38bdf8\\">" + (isHindiMode ? "व्याख्या (EXPLANATION)" : "DETAILED EXPLANATION") + "</b><div style=\\"margin-top:8px;\\">" + (activeSol ? safeHtml(decodeHtml(activeSol)) : (isHindiMode ? "स्रोत JSON में व्याख्या उपलब्ध नहीं है।" : "Explanation is not available in the supplied data.")) + "</div>"; body.appendChild(explain); card.appendChild(body); list.appendChild(card);\n' +
         '            });\n' +
         '        }\n' +
         '\n' +
