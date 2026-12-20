@@ -231,7 +231,7 @@
     <!-- SECTION 3: TEST EXTRACTOR -->
     <div id="sectionTestExtractor" class="mode-section">
       <div class="format-hint">
-        Yahan se <strong>Test Series Manifest</strong> load karke saare <code>test_ids</code> nikaalo, pehle <strong>AUTO-SUBMIT ALL IDs</strong> chalao — jab saare IDs submit/verified ho jayein tabhi <strong>RUN BOT</strong> unlock hoga.
+        Yahan se <strong>Test Series Manifest</strong> load karke sirf real <code>test_ids</code> nikaalo (<code>target</code> / <code>purchaseInfo</code> IDs auto-skip honge), pehle <strong>AUTO-SUBMIT ALL IDs</strong> chalao — jab saare IDs ready hon tabhi <strong>RUN BOT</strong> unlock hoga.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
@@ -704,27 +704,35 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
     function extractHexIdsDeep(obj, seriesId, outSet) {
       if (!obj) return;
-      if (typeof obj === "string") {
-        var matches = obj.match(/\b[a-f0-9]{24}\b/gi) || [];
-        matches.forEach(function(m) {
-          var low = m.toLowerCase();
-          if (low !== String(seriesId || "").toLowerCase()) outSet.add(low);
-        });
-        return;
-      }
+      var sidLow = String(seriesId || "").trim().toLowerCase();
+      var skipKeys = new Set([
+        "target", "purchaseinfo", "reattemptpurchaseinfo",
+        "goalsubs", "goal_subs", "seriesid", "series_id"
+      ]);
+
       if (Array.isArray(obj)) {
         obj.forEach(function(item) { extractHexIdsDeep(item, seriesId, outSet); });
         return;
       }
+
       if (typeof obj === "object") {
-        Object.keys(obj).forEach(function(k) {
-          var kl = k.toLowerCase();
-          var v = obj[k];
-          if ((kl === "testid" || kl === "test_id" || kl === "testgroupid" || kl === "_id" || kl === "id") && typeof v === "string") {
-            if (/^[a-f0-9]{24}$/i.test(v.trim())) {
-              var low = v.trim().toLowerCase();
-              if (low !== String(seriesId || "").toLowerCase()) outSet.add(low);
+        // Direct Testbook manifest tests array -> real test IDs only
+        if (Array.isArray(obj.tests)) {
+          obj.tests.forEach(function(t) {
+            if (t && t.isTestAvailable !== false && typeof t.id === "string") {
+              var low = t.id.trim().toLowerCase();
+              if (/^[a-f0-9]{24}$/.test(low) && low !== sidLow) outSet.add(low);
             }
+          });
+        }
+
+        Object.keys(obj).forEach(function(k) {
+          var kl = String(k).toLowerCase();
+          if (skipKeys.has(kl)) return;
+          var v = obj[k];
+          if ((kl === "testid" || kl === "test_id" || kl === "testgroupid") && typeof v === "string") {
+            var low = v.trim().toLowerCase();
+            if (/^[a-f0-9]{24}$/.test(low) && low !== sidLow) outSet.add(low);
           }
           extractHexIdsDeep(v, seriesId, outSet);
         });
@@ -1042,7 +1050,6 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 14px 0; text-align: left; overflow: hidden; }\n' +
         '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; }\n' +
         '        .review-content { padding: 12px 14px 16px; line-height: 1.6; }\n' +
-        '        .review-ans-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; background: rgba(16,185,129,.12); border: 1px solid #10b981; color: #34d399; font-weight: 700; }\n' +
         '        .review-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; margin-left: 8px; }\n' +
         '        .result-tabs { display:flex; gap:8px; margin:18px 0; flex-wrap:wrap; }\n' +
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
