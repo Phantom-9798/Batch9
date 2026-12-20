@@ -323,7 +323,7 @@
     <!-- SECTION 4: INLINE BUTTON -->
     <div id="sectionInlineButton" class="mode-section">
       <div class="format-hint">
-        Yahan <strong>Chat ID</strong>, <strong>Thread (Topic)</strong>, <strong>Button Name</strong> aur <strong>URL</strong> daalo — bot seedha us thread mein inline button bhej dega.
+        Yahan <strong>Chat ID</strong>, <strong>Thread (Topic)</strong> aur har line par <code>Name - https://t.me/...</code> daalo — bot seedha us thread mein multiple inline buttons bhej dega.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
@@ -356,21 +356,17 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px;">
-        <div>
-          <label for="inlineButtonNameInput">BUTTON NAME</label>
-          <input id="inlineButtonNameInput" type="text" placeholder="e.g. Open Practice Hub">
-        </div>
-        <div>
-          <label for="inlineButtonUrlInput">BUTTON URL (https://)</label>
-          <input id="inlineButtonUrlInput" type="text" placeholder="https://teamphantom.vercel.app">
-        </div>
-      </div>
+      <label for="inlineButtonsListInput">BUTTONS (har line par: Name - https://t.me/...)</label>
+      <textarea id="inlineButtonsListInput" rows="7" spellcheck="false" placeholder="English chapter mock - https://t.me/c/4354674487/147/505
+General awareness - https://t.me/c/4354674487/147/541
+Numerical ability - https://t.me/c/4354674487/147/573
+Reasoning - https://t.me/c/4354674487/147/633
+Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
       <label for="inlineMessageTextInput">MESSAGE TEXT (optional)</label>
-      <textarea id="inlineMessageTextInput" rows="3" spellcheck="false" placeholder="Optional text above the inline button..."></textarea>
+      <textarea id="inlineMessageTextInput" rows="3" spellcheck="false" placeholder="Optional text above the inline buttons..."></textarea>
 
-      <button type="button" onclick="sendInlineButtonToTelegram()" style="width: 100%; padding: 14px; background: #38bdf8; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">SEND INLINE BUTTON TO THREAD</button>
+      <button type="button" onclick="sendInlineButtonToTelegram()" style="width: 100%; padding: 14px; background: #38bdf8; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">SEND INLINE BUTTONS TO THREAD</button>
 
       <div id="inlineButtonLog" class="extractor-log">[Ready] Inline Button sender initialized.</div>
     </div>
@@ -418,6 +414,28 @@
       logEl.scrollTop = logEl.scrollHeight;
     }
 
+    function parseInlineButtonsLines(rawText) {
+      var buttons = [];
+      String(rawText || "").split("\n").forEach(function(line) {
+        var trimmed = line.trim();
+        if (!trimmed) return;
+        var mDash = trimmed.match(/^(.+?)\s*-\s*(https?:\/\/\S+)$/i);
+        if (mDash) {
+          buttons.push({ text: mDash[1].trim(), url: mDash[2].trim() });
+          return;
+        }
+        var mPipe = trimmed.split("|");
+        if (mPipe.length >= 2) {
+          var name = mPipe[0].trim();
+          var url = mPipe.slice(1).join("|").trim();
+          if (name && /^https?:\/\//i.test(url)) {
+            buttons.push({ text: name, url: url });
+          }
+        }
+      });
+      return buttons;
+    }
+
     window.sendInlineButtonToTelegram = async function() {
       var endpoint = document.getElementById("inlineWorkerEndpointInput").value.trim();
       var secret = document.getElementById("inlinePanelSecretInput").value.trim();
@@ -425,14 +443,17 @@
       var threadSelect = document.getElementById("inlineThreadSelect");
       var threadId = parseInt(threadSelect.value, 10) || null;
       var threadName = threadSelect.options[threadSelect.selectedIndex] ? threadSelect.options[threadSelect.selectedIndex].text : "";
-      var buttonName = document.getElementById("inlineButtonNameInput").value.trim();
-      var buttonUrl = document.getElementById("inlineButtonUrlInput").value.trim();
+      var rawButtons = document.getElementById("inlineButtonsListInput").value;
       var messageText = document.getElementById("inlineMessageTextInput").value.trim();
 
       if (!endpoint) { appendInlineLog("Error: BOT WORKER ENDPOINT required."); return; }
-      if (!buttonName || !buttonUrl) { appendInlineLog("Error: BUTTON NAME aur BUTTON URL dono daalo."); return; }
+      var buttons = parseInlineButtonsLines(rawButtons);
+      if (!buttons.length) {
+        appendInlineLog("Error: Kam se kam 1 valid 'Name - https://...' line daalo.");
+        return;
+      }
 
-      appendInlineLog("Sending inline button '" + buttonName + "' -> Thread: " + threadName + "...");
+      appendInlineLog("Sending " + buttons.length + " inline button(s) -> Thread: " + threadName + "...");
       try {
         var headers = { "Content-Type": "application/json" };
         if (secret) headers["x-panel-key"] = secret;
@@ -444,9 +465,8 @@
             chat_id: chatId,
             message_thread_id: threadId,
             thread_name: threadName,
-            text: messageText || ("<b>" + buttonName + "</b>"),
-            button_text: buttonName,
-            button_url: buttonUrl
+            text: messageText || "<b>Quick Navigation</b>",
+            buttons: buttons
           })
         });
         var data = await res.json();
@@ -892,7 +912,6 @@
         '        .review-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; margin: 14px 0; text-align: left; overflow: hidden; }\n' +
         '        .review-item summary { cursor: pointer; padding: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; }\n' +
         '        .review-content { padding: 12px 14px 16px; line-height: 1.6; }\n' +
-        '        .review-ans-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; background: rgba(16,185,129,.12); border: 1px solid #10b981; color: #34d399; font-weight: 700; }\n' +
         '        .review-status { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 12px; margin-left: 8px; }\n' +
         '        .result-tabs { display:flex; gap:8px; margin:18px 0; flex-wrap:wrap; }\n' +
         '        .result-tab { padding:10px 16px; border:1px solid #334155; border-radius:7px; background:#0f172a; color:#e2e8f0; cursor:pointer; font-weight:700; }\n' +
