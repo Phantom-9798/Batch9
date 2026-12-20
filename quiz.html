@@ -731,7 +731,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         return;
       }
 
-      appendExtractorLog("Queueing " + testIds.length + " test ID(s) -> Thread: " + threadName + "...");
+      appendExtractorLog("Strict 1-by-1 mode: queueing " + testIds.length + " test ID(s) -> Thread: " + threadName + "...");
       try {
         var headers = { "Content-Type": "application/json" };
         if (secret) headers["x-panel-key"] = secret;
@@ -748,7 +748,8 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
             send_json: sendJson,
             chat_id: groupChatId,
             message_thread_id: threadId,
-            thread_name: threadName
+            thread_name: threadName,
+            sequential_single: true
           })
         });
         var data = await res.json();
