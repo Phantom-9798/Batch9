@@ -156,6 +156,7 @@
       <button type="button" class="mode-tab-btn" id="tabNcertHtml" onclick="switchMakerMode('ncert')">NCERT HTML</button>
       <button type="button" class="mode-tab-btn" id="tabTestExtractor" onclick="switchMakerMode('extractor')">TEST EXTRACTOR</button>
       <button type="button" class="mode-tab-btn" id="tabInlineButton" onclick="switchMakerMode('inline')">INLINE BUTTON</button>
+      <button type="button" class="mode-tab-btn" id="tabTelegramTest" onclick="switchMakerMode('tgtest')">TELEGRAM TEST</button>
     </div>
 
     <!-- SECTION 1: EXISTING CBT JSON EXTRACTOR -->
@@ -376,6 +377,53 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
       <div id="inlineButtonLog" class="extractor-log">[Ready] Inline Button sender initialized.</div>
     </div>
+
+    <!-- SECTION 5: TELEGRAM TEST (MAX 50 HTML FILES -> REPACK -> SEND) -->
+    <div id="sectionTelegramTest" class="mode-section">
+      <div class="format-hint">
+        Ek saath <strong>max 50 HTML files</strong> upload karo. Har file se sirf <strong>questions, options, correct option, explanation, positive/negative marks, aur timing</strong> nikal kar <code>Spidy</code> / credits strip honge, phir <strong>TEAM PHANTOM CBT</strong> banakar selected thread mein 1-by-1 bheja jayega.
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+        <div>
+          <label for="tgTestEndpointInput">BOT WORKER ENDPOINT (POST /send-repacked-html)</label>
+          <input id="tgTestEndpointInput" type="text" value="https://p53j8b.bot-keep.xyz/send-repacked-html">
+        </div>
+        <div>
+          <label for="tgTestSecretInput">PANEL SECRET HEADER</label>
+          <input id="tgTestSecretInput" type="text" value="Hima Phantom 74">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label for="tgTestChatIdInput">GROUP CHAT ID</label>
+          <input id="tgTestChatIdInput" type="text" value="-1004354674487">
+        </div>
+        <div>
+          <label for="tgTestThreadSelect">TARGET THREAD (TOPIC)</label>
+          <select id="tgTestThreadSelect">
+            <option value="197" selected>197 — CAPF</option>
+            <option value="147">147 — AFCAT</option>
+            <option value="206">206 — GATE</option>
+            <option value="4">4 — CPO</option>
+            <option value="183">183 — CDS</option>
+            <option value="6">6 — CGL</option>
+            <option value="8">8 — CHSL</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="tgTestFilesInput">UPLOAD HTML FILES (MAX 50 AT ONCE)</label>
+      <input id="tgTestFilesInput" type="file" accept=".html,text/html" multiple onchange="handleTgTestFilesChange(this)" />
+      <div id="tgTestFileSummary" style="font-size:12.5px;color:#94a3b8;margin:-8px 0 14px;">0 / 50 files selected.</div>
+
+      <button type="button" id="sendTgTestsBtn" onclick="convertAndSendTelegramTests()" style="width: 100%; padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">
+        EXTRACT, REPACK CBT &amp; SEND TO TELEGRAM
+      </button>
+
+      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test batch repacker initialized (limit: 50 files).</div>
+    </div>
   </main>
 
   <!-- ================= SCRIPT LOGIC ================= -->
@@ -402,14 +450,17 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       var isNcert = mode === "ncert";
       var isExtractor = mode === "extractor";
       var isInline = mode === "inline";
+      var isTgTest = mode === "tgtest";
       document.getElementById("tabCbtConverter").classList.toggle("active", isCbt);
       document.getElementById("tabNcertHtml").classList.toggle("active", isNcert);
       document.getElementById("tabTestExtractor").classList.toggle("active", isExtractor);
       document.getElementById("tabInlineButton").classList.toggle("active", isInline);
+      document.getElementById("tabTelegramTest").classList.toggle("active", isTgTest);
       document.getElementById("sectionCbtConverter").classList.toggle("active", isCbt);
       document.getElementById("sectionNcertHtml").classList.toggle("active", isNcert);
       document.getElementById("sectionTestExtractor").classList.toggle("active", isExtractor);
       document.getElementById("sectionInlineButton").classList.toggle("active", isInline);
+      document.getElementById("sectionTelegramTest").classList.toggle("active", isTgTest);
     };
 
     function appendInlineLog(msg) {
@@ -716,7 +767,6 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       }
 
       if (typeof obj === "object") {
-        // Direct Testbook manifest tests array -> real test IDs only
         if (Array.isArray(obj.tests)) {
           obj.tests.forEach(function(t) {
             if (t && t.isTestAvailable !== false && typeof t.id === "string") {
@@ -900,6 +950,222 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       }
     };
 
+    // ================= TELEGRAM TEST (MAX 50 HTML -> SPIDY CLEAN -> REPACK) =================
+    var MAX_TG_TEST_FILES = 50;
+    var selectedTgTestFiles = [];
+
+    function appendTgTestLog(msg) {
+      var logEl = document.getElementById("tgTestLog");
+      var stamp = new Date().toTimeString().slice(0, 8);
+      logEl.textContent += "\n[" + stamp + "] " + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function sanitizeSpidyText(str) {
+      return String(str || "")
+        .replace(/src="\/\//g, 'src="https://')
+        .replace(/src='\/\//g, "src='https://")
+        .replace(/@?spidytrust[^\s<"'`]*/gi, "")
+        .replace(/\bspidy\b/gi, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    }
+
+    window.handleTgTestFilesChange = function(inputEl) {
+      var files = Array.from((inputEl && inputEl.files) || []);
+      if (files.length > MAX_TG_TEST_FILES) {
+        alert("Ek baar mein maximum " + MAX_TG_TEST_FILES + " HTML files upload kar sakte ho.");
+        inputEl.value = "";
+        selectedTgTestFiles = [];
+        document.getElementById("tgTestFileSummary").textContent = "0 / 50 files selected (limit exceeded).";
+        return;
+      }
+      selectedTgTestFiles = files;
+      document.getElementById("tgTestFileSummary").textContent = files.length + " / " + MAX_TG_TEST_FILES + " files ready.";
+      appendTgTestLog("Selected " + files.length + " HTML file(s).");
+    };
+
+    function extractTestObjectFromHtml(htmlText) {
+      var mTest = htmlText.match(/var\s+TEST\s*=\s*(\{[\s\S]*?\});\s*<\/script>/i);
+      if (mTest) {
+        return { kind: "test_var", obj: JSON.parse(mTest[1]) };
+      }
+      var mB64 = htmlText.match(/var\s+base64Data\s*=\s*"([^"]+)"/);
+      if (mB64) {
+        var decoded = decodeURIComponent(escape(atob(mB64[1])));
+        return { kind: "phantom_b64", obj: JSON.parse(decoded) };
+      }
+      throw new Error("var TEST ya base64Data nahi mila.");
+    }
+
+    function convertUploadedHtmlToPhantomPayload(htmlText, fallbackTitle) {
+      var parsed = extractTestObjectFromHtml(htmlText);
+      var cleanFallbackTitle = sanitizeSpidyText(fallbackTitle) || "Team_Phantom_Test";
+
+      if (parsed.kind === "phantom_b64") {
+        var p = parsed.obj || {};
+        if (!p.data) p.data = { title: cleanFallbackTitle, sections: [] };
+        p.data.title = sanitizeSpidyText(p.data.title) || cleanFallbackTitle;
+        return p;
+      }
+
+      var t = parsed.obj || {};
+      var title = sanitizeSpidyText(t.title) || cleanFallbackTitle;
+      var durationSec = Math.max(60, Math.round((Number(t.duration) || 60) * 60));
+      var rawSecs = Array.isArray(t.sections) && t.sections.length ? t.sections : ["Section 1"];
+      var rawQs = Array.isArray(t.questions) ? t.questions : [];
+
+      var secMap = {};
+      rawSecs.forEach(function(name, idx) {
+        secMap[idx] = { _id: "sec_" + idx, title: sanitizeSpidyText(name) || ("Section " + (idx + 1)), questions: [] };
+      });
+
+      var solutionsMap = {};
+      var posList = [];
+      var negList = [];
+
+      rawQs.forEach(function(q, idx) {
+        var qid = "q_" + (q.n || (idx + 1)) + "_" + (idx + 1);
+        var sIdx = Number.isInteger(q.s) ? q.s : 0;
+        if (!secMap[sIdx]) {
+          secMap[sIdx] = { _id: "sec_" + sIdx, title: "Section " + (sIdx + 1), questions: [] };
+        }
+
+        var posM = Number.isFinite(Number(q.p)) ? Number(q.p) : 1;
+        var negM = Number.isFinite(Number(q.ng)) ? Math.abs(Number(q.ng)) : 0;
+        posList.push(posM);
+        negList.push(negM);
+
+        var langs = q.L || {};
+        var ansObj = q.a || {};
+
+        function makeLangPack(code) {
+          var block = langs[code] || langs.en || {};
+          var opts = (Array.isArray(block.o) ? block.o : []).map(function(optHtml, oIdx) {
+            return { prompt: String(oIdx + 1), value: sanitizeSpidyText(optHtml) };
+          });
+          return { value: sanitizeSpidyText(block.q || ""), options: opts };
+        }
+
+        var qEntry = {
+          _id: qid,
+          QSNo: q.n || (idx + 1),
+          posMarks: posM,
+          negMarks: negM,
+          en: makeLangPack("en")
+        };
+        if (langs.hi || langs.hn) {
+          qEntry.hn = makeLangPack(langs.hn ? "hn" : "hi");
+        }
+        secMap[sIdx].questions.push(qEntry);
+
+        var rawAns = (ansObj.en !== undefined) ? ansObj.en : (ansObj.hi !== undefined ? ansObj.hi : ansObj.hn);
+        var correctPrompt = (typeof rawAns === "number" && rawAns >= 0) ? String(rawAns + 1) : "";
+
+        var solEntry = { correctOption: correctPrompt, sol: {} };
+        Object.keys(langs).forEach(function(code) {
+          var b = langs[code];
+          if (b && b.sol) {
+            var targetLang = (code === "hi" || code === "hn") ? "hn" : code;
+            solEntry.sol[targetLang] = { value: sanitizeSpidyText(b.sol) };
+          }
+        });
+        solutionsMap[qid] = solEntry;
+      });
+
+      return {
+        success: true,
+        data: {
+          title: title,
+          duration: durationSec,
+          sections: Object.keys(secMap).map(function(k) { return secMap[k]; })
+        },
+        phantomSolutions: solutionsMap,
+        phantomConfig: {
+          posMarks: posList.length ? posList[0] : 1,
+          negMarks: negList.length ? negList[0] : 0,
+          testDuration: durationSec
+        }
+      };
+    }
+
+    window.convertAndSendTelegramTests = async function() {
+      var endpoint = document.getElementById("tgTestEndpointInput").value.trim();
+      var secret = document.getElementById("tgTestSecretInput").value.trim();
+      var chatId = document.getElementById("tgTestChatIdInput").value.trim();
+      var threadSelect = document.getElementById("tgTestThreadSelect");
+      var threadId = parseInt(threadSelect.value, 10) || null;
+      var threadName = threadSelect.options[threadSelect.selectedIndex] ? threadSelect.options[threadSelect.selectedIndex].text : "";
+
+      if (!selectedTgTestFiles.length) {
+        appendTgTestLog("Error: Pehle kam se kam 1 HTML file upload karo.");
+        return;
+      }
+      if (selectedTgTestFiles.length > MAX_TG_TEST_FILES) {
+        appendTgTestLog("Error: Maximum " + MAX_TG_TEST_FILES + " files allowed per batch.");
+        return;
+      }
+      if (!endpoint) {
+        appendTgTestLog("Error: BOT WORKER ENDPOINT required.");
+        return;
+      }
+
+      var btn = document.getElementById("sendTgTestsBtn");
+      btn.disabled = true;
+      appendTgTestLog("Starting batch repack & send for " + selectedTgTestFiles.length + " file(s) -> Thread: " + threadName);
+
+      var okCount = 0, failCount = 0;
+      for (var i = 0; i < selectedTgTestFiles.length; i++) {
+        var file = selectedTgTestFiles[i];
+        try {
+          var rawHtml = await file.text();
+          var fallbackTitle = file.name.replace(/\.html?$/i, "");
+          var payload = convertUploadedHtmlToPhantomPayload(rawHtml, fallbackTitle);
+          var qCount = (payload.data.sections || []).reduce(function(acc, s) {
+            return acc + ((s.questions || []).length);
+          }, 0);
+
+          var built = window.buildCbtHtmlString(payload);
+          var cfg = payload.phantomConfig || {};
+
+          var headers = { "Content-Type": "application/json" };
+          if (secret) headers["x-panel-key"] = secret;
+
+          var res = await fetch(endpoint, {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({
+              chat_id: chatId,
+              message_thread_id: threadId,
+              thread_name: threadName,
+              filename: built.safeFilename,
+              title: payload.data.title,
+              question_count: qCount,
+              duration_sec: cfg.testDuration || 0,
+              pos_marks: cfg.posMarks || 0,
+              neg_marks: cfg.negMarks || 0,
+              html_content: built.htmlTemplate
+            })
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            failCount++;
+            appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] FAIL " + file.name + ": " + JSON.stringify(data));
+          } else {
+            okCount++;
+            appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] SENT " + built.safeFilename + " (" + qCount + " Qs)");
+          }
+        } catch (err) {
+          failCount++;
+          appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] ERROR " + file.name + ": " + err.message);
+        }
+        await new Promise(function(r) { setTimeout(r, 1200); });
+      }
+
+      btn.disabled = false;
+      appendTgTestLog("Batch done -> Sent: " + okCount + " | Failed: " + failCount);
+    };
+
     function detectConfigFromRoots(roots, questionCount) {
       function findSettingDeep(root, aliases) {
         var seen = new Set();
@@ -980,7 +1246,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       alert("JSON se auto-fill ho gaya: Time=" + (det.timeMins ?? "-") + "m, +" + (det.posMarks ?? "-") + ", -" + (det.negMarks ?? "-"));
     };
 
-    function buildCbtHtmlDocument(quizData) {
+    function renderCbtHtmlDocument(quizData) {
       var quizTitle = String((quizData.data && quizData.data.title) ? quizData.data.title : "Testbook_Quiz");
       var safeFilename = (quizTitle.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 100) || "Testbook_Quiz") + ".html";
       var escapedQuizTitle = quizTitle.replace(/[&<>"']/g, function(ch) { return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'; });
@@ -1443,15 +1709,24 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '</body>\n' +
         '</html>';
 
-      var blob = new Blob([htmlTemplate], { type: 'text/html;charset=utf-8' });
+      return { htmlTemplate: htmlTemplate, safeFilename: safeFilename };
+    }
+
+    window.buildCbtHtmlString = function(quizData) {
+      return renderCbtHtmlDocument(quizData);
+    };
+
+    function buildCbtHtmlDocument(quizData) {
+      var built = renderCbtHtmlDocument(quizData);
+      var blob = new Blob([built.htmlTemplate], { type: 'text/html;charset=utf-8' });
       var link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = safeFilename;
+      link.download = built.safeFilename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
 
-      alert("सफलता! CBT क्विज़ पोर्टल '" + safeFilename + "' सफलतापूर्वक डाउनलोड हो चुका है।");
+      alert("सफलता! CBT क्विज़ पोर्टल '" + built.safeFilename + "' सफलतापूर्वक डाउनलोड हो चुका है।");
     }
 
     window.generateQuiz = function() {
