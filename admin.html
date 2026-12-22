@@ -566,11 +566,14 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // Direct Bot -> Group Notification Hook (NO FIREBASE READS)
+    // Direct Bot -> Group Notification Hook (PAID SQUADRON ONLY)
     const NOTIFY_LECTURE_URL = "https://p53j8b.bot-keep.xyz/notify-lecture";
     const NOTIFY_PANEL_KEY = "Hima Phantom 74";
 
-    async function notifyTelegramLectureUpdate(payload) {
+    async function notifyTelegramLectureUpdate(payload, accessTier = "paid") {
+      if (String(accessTier || "").toLowerCase().trim() !== "paid") {
+        return false;
+      }
       try {
         const res = await fetch(NOTIFY_LECTURE_URL, {
           method: "POST",
@@ -1186,7 +1189,8 @@
       btn.innerText = "TRANSMITTING...";
       btn.disabled = true;
 
-      const targetCollection = accessTier === 'free' ? "free_tactical_curriculum" : "tactical_curriculum";
+      const isPaidSquadron = accessTier === 'paid';
+      const targetCollection = isPaidSquadron ? "tactical_curriculum" : "free_tactical_curriculum";
       const { encodedUrlJson, dummyUrlData } = buildObfuscatedLinkPayload(rawUrl);
 
       try {
@@ -1197,8 +1201,14 @@
           accessTier,
           createdAt: serverTimestamp()
         });
-        await notifyTelegramLectureUpdate({ squadron, subject, title, mode });
-        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].`, true);
+        let notified = false;
+        if (isPaidSquadron) {
+          notified = await notifyTelegramLectureUpdate({ squadron, subject, title, mode, accessTier }, accessTier);
+        }
+        const notifyNote = isPaidSquadron
+          ? (notified ? " Telegram notified." : " Telegram notify skipped/failed.")
+          : " Free Vault: Telegram notification suppressed.";
+        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].${notifyNote}`, true);
         document.getElementById("titleInput").value = "";
         document.getElementById("urlInput").value = "";
         document.getElementById("descriptionInput").value = "";
@@ -1230,7 +1240,8 @@
       btn.innerText = "PROCESSING BULK...";
       btn.disabled = true;
 
-      const targetCollection = accessTier === 'free' ? "free_tactical_curriculum" : "tactical_curriculum";
+      const isPaidSquadron = accessTier === 'paid';
+      const targetCollection = isPaidSquadron ? "tactical_curriculum" : "free_tactical_curriculum";
 
       try {
         let batch = writeBatch(db);
@@ -1259,7 +1270,9 @@
             createdAt: serverTimestamp()
           });
 
-          notifyItems.push({ squadron, subject, title: fullTitle, mode });
+          if (isPaidSquadron) {
+            notifyItems.push({ squadron, subject, title: fullTitle, mode, accessTier });
+          }
 
           count++;
           batchCount++;
@@ -1272,10 +1285,14 @@
         }
 
         if (batchCount > 0) await batch.commit();
-        if (notifyItems.length > 0) {
-          await notifyTelegramLectureUpdate({ lectures: notifyItems });
+        let notified = false;
+        if (isPaidSquadron && notifyItems.length > 0) {
+          notified = await notifyTelegramLectureUpdate({ lectures: notifyItems, accessTier }, accessTier);
         }
-        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!`, true);
+        const notifyNote = isPaidSquadron
+          ? (notified ? " Telegram notified." : " Telegram notify skipped/failed.")
+          : " Free Vault: Telegram notification suppressed.";
+        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!${notifyNote}`, true);
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
       } catch (e) {
