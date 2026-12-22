@@ -378,10 +378,10 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       <div id="inlineButtonLog" class="extractor-log">[Ready] Inline Button sender initialized.</div>
     </div>
 
-    <!-- SECTION 5: TELEGRAM TEST (MAX 50 HTML FILES -> REPACK -> SEND) -->
+    <!-- SECTION 5: TELEGRAM TEST (UNLIMITED HTML FILES -> REPACK -> SEND) -->
     <div id="sectionTelegramTest" class="mode-section">
       <div class="format-hint">
-        Ek saath <strong>max 50 HTML files</strong> upload karo. Har file se sirf <strong>questions, options, correct option, explanation, positive/negative marks, aur timing</strong> nikal kar <code>Spidy</code> / credits strip honge, phir <strong>TEAM PHANTOM CBT</strong> banakar selected thread mein 1-by-1 bheja jayega.
+        Ek saath <strong>unlimited HTML files</strong> upload karo. Har file se sirf <strong>questions, options, correct option, explanation, positive/negative marks, aur timing</strong> nikal kar <code>Spidy</code> / credits strip honge, phir <strong>TEAM PHANTOM CBT</strong> banakar selected thread mein 1-by-1 bheja jayega.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
@@ -429,15 +429,15 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         </div>
       </div>
 
-      <label for="tgTestFilesInput">UPLOAD HTML FILES (MAX 50 AT ONCE)</label>
+      <label for="tgTestFilesInput">UPLOAD HTML FILES (UNLIMITED)</label>
       <input id="tgTestFilesInput" type="file" accept=".html,text/html" multiple onchange="handleTgTestFilesChange(this)" />
-      <div id="tgTestFileSummary" style="font-size:12.5px;color:#94a3b8;margin:-8px 0 14px;">0 / 50 files selected.</div>
+      <div id="tgTestFileSummary" style="font-size:12.5px;color:#94a3b8;margin:-8px 0 14px;">0 files selected (unlimited).</div>
 
       <button type="button" id="sendTgTestsBtn" onclick="convertAndSendTelegramTests()" style="width: 100%; padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">
         EXTRACT, REPACK CBT &amp; SEND TO TELEGRAM
       </button>
 
-      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test batch repacker initialized (limit: 50 files).</div>
+      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test batch repacker initialized (unlimited files).</div>
     </div>
   </main>
 
@@ -965,8 +965,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       }
     };
 
-    // ================= TELEGRAM TEST (MAX 50 HTML -> SPIDY CLEAN -> REPACK) =================
-    var MAX_TG_TEST_FILES = 50;
+    // ================= TELEGRAM TEST (UNLIMITED HTML -> SPIDY CLEAN -> REPACK) =================
     var selectedTgTestFiles = [];
 
     function appendTgTestLog(msg) {
@@ -988,15 +987,8 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
     window.handleTgTestFilesChange = function(inputEl) {
       var files = Array.from((inputEl && inputEl.files) || []);
-      if (files.length > MAX_TG_TEST_FILES) {
-        alert("Ek baar mein maximum " + MAX_TG_TEST_FILES + " HTML files upload kar sakte ho.");
-        inputEl.value = "";
-        selectedTgTestFiles = [];
-        document.getElementById("tgTestFileSummary").textContent = "0 / 50 files selected (limit exceeded).";
-        return;
-      }
       selectedTgTestFiles = files;
-      document.getElementById("tgTestFileSummary").textContent = files.length + " / " + MAX_TG_TEST_FILES + " files ready.";
+      document.getElementById("tgTestFileSummary").textContent = files.length + " files selected (unlimited).";
       appendTgTestLog("Selected " + files.length + " HTML file(s).");
     };
 
@@ -1117,10 +1109,6 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
       if (!selectedTgTestFiles.length) {
         appendTgTestLog("Error: Pehle kam se kam 1 HTML file upload karo.");
-        return;
-      }
-      if (selectedTgTestFiles.length > MAX_TG_TEST_FILES) {
-        appendTgTestLog("Error: Maximum " + MAX_TG_TEST_FILES + " files allowed per batch.");
         return;
       }
       if (!endpoint) {
