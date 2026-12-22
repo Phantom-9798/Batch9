@@ -566,6 +566,31 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+    // Direct Bot -> Group Notification Hook (NO FIREBASE READS)
+    const NOTIFY_LECTURE_URL = "https://p53j8b.bot-keep.xyz/notify-lecture";
+    const NOTIFY_PANEL_KEY = "Hima Phantom 74";
+
+    async function notifyTelegramLectureUpdate(payload) {
+      try {
+        const res = await fetch(NOTIFY_LECTURE_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-panel-key": NOTIFY_PANEL_KEY
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          console.warn("Telegram notify-lecture non-OK status:", res.status);
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.warn("Telegram notify-lecture failed:", err);
+        return false;
+      }
+    }
+
     // =========================================================
     // ~4,000-5,000 WORD SCATTERED SIGN + WORD LINK OBFUSCATION
     // =========================================================
@@ -1172,6 +1197,7 @@
           accessTier,
           createdAt: serverTimestamp()
         });
+        await notifyTelegramLectureUpdate({ squadron, subject, title, mode });
         showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].`, true);
         document.getElementById("titleInput").value = "";
         document.getElementById("urlInput").value = "";
@@ -1210,6 +1236,7 @@
         let batch = writeBatch(db);
         let count = 0;
         let batchCount = 0;
+        const notifyItems = [];
 
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i].trim();
@@ -1232,6 +1259,8 @@
             createdAt: serverTimestamp()
           });
 
+          notifyItems.push({ squadron, subject, title: fullTitle, mode });
+
           count++;
           batchCount++;
 
@@ -1243,6 +1272,9 @@
         }
 
         if (batchCount > 0) await batch.commit();
+        if (notifyItems.length > 0) {
+          await notifyTelegramLectureUpdate({ lectures: notifyItems });
+        }
         showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!`, true);
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
