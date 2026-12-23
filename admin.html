@@ -566,14 +566,11 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // Direct Bot -> Group Notification Hook (PAID SQUADRON ONLY)
+    // Direct Bot -> Group Notification Hook (PAID SQUADRONS + FREE VAULT)
     const NOTIFY_LECTURE_URL = "https://p53j8b.bot-keep.xyz/notify-lecture";
     const NOTIFY_PANEL_KEY = "Hima Phantom 74";
 
-    async function notifyTelegramLectureUpdate(payload, accessTier = "paid") {
-      if (String(accessTier || "").toLowerCase().trim() !== "paid") {
-        return false;
-      }
+    async function notifyTelegramLectureUpdate(payload) {
       try {
         const res = await fetch(NOTIFY_LECTURE_URL, {
           method: "POST",
@@ -1201,13 +1198,15 @@
           accessTier,
           createdAt: serverTimestamp()
         });
-        let notified = false;
-        if (isPaidSquadron) {
-          notified = await notifyTelegramLectureUpdate({ squadron, subject, title, mode, accessTier }, accessTier);
-        }
-        const notifyNote = isPaidSquadron
-          ? (notified ? " Telegram notified." : " Telegram notify skipped/failed.")
-          : " Free Vault: Telegram notification suppressed.";
+        const notified = await notifyTelegramLectureUpdate({
+          squadron,
+          subject,
+          chapter,
+          title,
+          mode,
+          accessTier
+        });
+        const notifyNote = notified ? " Telegram notified." : " Telegram notify skipped/failed.";
         showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].${notifyNote}`, true);
         document.getElementById("titleInput").value = "";
         document.getElementById("urlInput").value = "";
@@ -1270,9 +1269,7 @@
             createdAt: serverTimestamp()
           });
 
-          if (isPaidSquadron) {
-            notifyItems.push({ squadron, subject, title: fullTitle, mode, accessTier });
-          }
+          notifyItems.push({ squadron, subject, chapter, title: fullTitle, mode, accessTier });
 
           count++;
           batchCount++;
@@ -1286,12 +1283,10 @@
 
         if (batchCount > 0) await batch.commit();
         let notified = false;
-        if (isPaidSquadron && notifyItems.length > 0) {
-          notified = await notifyTelegramLectureUpdate({ lectures: notifyItems, accessTier }, accessTier);
+        if (notifyItems.length > 0) {
+          notified = await notifyTelegramLectureUpdate({ lectures: notifyItems, accessTier });
         }
-        const notifyNote = isPaidSquadron
-          ? (notified ? " Telegram notified." : " Telegram notify skipped/failed.")
-          : " Free Vault: Telegram notification suppressed.";
+        const notifyNote = notified ? " Telegram notified." : " Telegram notify skipped/failed.";
         showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!${notifyNote}`, true);
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
@@ -1482,7 +1477,7 @@
     };
 
     // =========================================================
-    // DELETE SINGLE BATCH ACCESS FROM ALL HOLDERS ON/AFTER EXPIRY
+    // DELETE SINGLE BATCH ACCESS + CLICKED GROUP FROM ALL HOLDERS
     // =========================================================
     window.deleteBatchAccess = async (batchKey, scheduleLabel) => {
       const cleanBatch = String(batchKey || "").toLowerCase().trim();
@@ -1494,7 +1489,7 @@
         return;
       }
 
-      if (!confirm(`Delete "${cleanBatch}" from allowedBatches for all students who have it?`)) {
+      if (!confirm(`Delete "${cleanBatch}" from allowedBatches and clickedGroups (where present) for all students who have it?`)) {
         return;
       }
 
@@ -1506,35 +1501,54 @@
 
       try {
         const snap = await getDocs(collection(db, "cadets"));
-        const targetRefs = [];
+        const targetUpdates = [];
 
         snap.forEach((docSnap) => {
           const d = docSnap.data() || {};
           const batches = Array.isArray(d.allowedBatches)
             ? d.allowedBatches.map(b => String(b).toLowerCase().trim())
             : [];
-          if (batches.includes(cleanBatch)) {
-            targetRefs.push(docSnap.ref);
+          const hasBatch = batches.includes(cleanBatch);
+
+          const hasClickedGroupsArray = Array.isArray(d.clickedGroups);
+          const clickedGroups = hasClickedGroupsArray
+            ? d.clickedGroups.map(g => String(g).toLowerCase().trim())
+            : [];
+          const hasClickedGroup = hasClickedGroupsArray && clickedGroups.includes(cleanBatch);
+
+          if (hasBatch || hasClickedGroup) {
+            const updatePayload = {};
+            if (hasBatch) {
+              updatePayload.allowedBatches = arrayRemove(cleanBatch);
+            }
+            if (hasClickedGroup) {
+              updatePayload.clickedGroups = arrayRemove(cleanBatch);
+            }
+            targetUpdates.push({ ref: docSnap.ref, updatePayload, hasBatch });
           }
         });
 
-        let removedCount = 0;
-        for (let i = 0; i < targetRefs.length; i += 400) {
+        let removedBatchCount = 0;
+        let removedClickedCount = 0;
+
+        for (let i = 0; i < targetUpdates.length; i += 400) {
           const batch = writeBatch(db);
-          const chunk = targetRefs.slice(i, i + 400);
-          chunk.forEach((ref) => {
-            batch.update(ref, {
-              allowedBatches: arrayRemove(cleanBatch)
-            });
-            removedCount++;
+          const chunk = targetUpdates.slice(i, i + 400);
+          chunk.forEach(({ ref, updatePayload, hasBatch }) => {
+            batch.update(ref, updatePayload);
+            if (hasBatch) removedBatchCount++;
+            if (updatePayload.clickedGroups) removedClickedCount++;
           });
           await batch.commit();
         }
 
         hasManualCadetRead = true;
-        batchHoldersCount[cleanBatch] = Math.max(0, (batchHoldersCount[cleanBatch] || 0) - removedCount);
+        batchHoldersCount[cleanBatch] = Math.max(0, (batchHoldersCount[cleanBatch] || 0) - removedBatchCount);
         refreshExpiryAndMigrationUI();
-        showStatus(`[DELETE ACCESS] Removed "${cleanBatch}" from ${removedCount} student(s).`, true);
+        showStatus(
+          `[DELETE ACCESS] Removed "${cleanBatch}" from allowedBatches (${removedBatchCount}) and clickedGroups (${removedClickedCount}).`,
+          true
+        );
       } catch (err) {
         showStatus(`[DELETE FAILURE] ${err.message}`, false);
         refreshExpiryAndMigrationUI();
