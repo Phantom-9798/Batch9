@@ -14,7 +14,7 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) — v6.10.5 -->
+  <!-- Zoom Meeting SDK (Web) — v6.10.5 (sequential, no defer to avoid webSdkJob tasks error) -->
   <script>
     const ZOOM_SDK_VER = "6.10.5";
     document.write(
@@ -22,25 +22,12 @@
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
     );
   </script>
-  <script>
-    (() => {
-      const v = "6.10.5";
-      const libs = [
-        `https://source.zoom.us/${v}/lib/vendor/react.min.js`,
-        `https://source.zoom.us/${v}/lib/vendor/react-dom.min.js`,
-        `https://source.zoom.us/${v}/lib/vendor/redux.min.js`,
-        `https://source.zoom.us/${v}/lib/vendor/redux-thunk.min.js`,
-        `https://source.zoom.us/${v}/lib/vendor/lodash.min.js`,
-        `https://source.zoom.us/${v}/zoom-meeting-${v}.min.js`
-      ];
-      for (const src of libs) {
-        const s = document.createElement("script");
-        s.src = src;
-        s.defer = true;
-        document.head.appendChild(s);
-      }
-    })();
-  </script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/react.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/react-dom.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux-thunk.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/lib/vendor/lodash.min.js"></script>
+  <script src="https://source.zoom.us/6.10.5/zoom-meeting-6.10.5.min.js"></script>
 
   <style>
     *, *::before, *::after {
@@ -328,7 +315,7 @@
           <div class="info-box">
             <div class="info-row">
               <span class="info-key">Name</span>
-              <span class="info-val" id="cadetNameVal">Cadet</span>
+              <span class="info-val" id="cadetNameVal">Not set</span>
             </div>
             <div class="info-row">
               <span class="info-key">Email</span>
@@ -367,6 +354,8 @@
     let sessionSecrets = null;
     let micEnabled = true;
     let camEnabled = true;
+    let sdkPrepared = false;
+    let joinTimeoutId = null;
 
     const statusChip = document.getElementById("statusChip");
     const statusDot = document.getElementById("statusDot");
@@ -375,6 +364,13 @@
     const posterNote = document.getElementById("posterNote");
     const btnContinue = document.getElementById("btnContinue");
     const btnFallbackJoin = document.getElementById("btnFallbackJoin");
+
+    function clearJoinTimeout() {
+      if (joinTimeoutId) {
+        clearTimeout(joinTimeoutId);
+        joinTimeoutId = null;
+      }
+    }
 
     function getLocalJwtEpoch() {
       try {
@@ -441,37 +437,54 @@
       }
     }
 
+    function extractNameFromObject(obj) {
+      if (!obj || typeof obj !== "object") return "";
+      const data = obj?.data && typeof obj.data === "object" ? obj.data : obj;
+      const candidate = String(
+        data?.name ||
+        data?.fullName ||
+        data?.full_name ||
+        data?.displayName ||
+        data?.display_name ||
+        data?.cadetName ||
+        data?.userName ||
+        data?.user_name ||
+        ""
+      ).trim();
+      return candidate;
+    }
+
     function resolveSavedProfileName(cfg) {
       const directKeys = [
         "phantom_user_name",
+        "phantom_name",
         "phantom_profile_name",
         "phantom_display_name",
         "phantom_cadet_name",
+        "phantom_full_name",
         "user_name",
-        "profileName"
+        "profileName",
+        "fullName"
       ];
 
       for (const k of directKeys) {
         const v = (localStorage.getItem(k) || sessionStorage.getItem(k) || "").trim();
-        if (v && v.toLowerCase() !== "cadet") return v;
+        if (v) return v;
       }
 
       const jsonKeys = [
         "phantom_user_profile",
         "phantom_cadet_data",
         "phantom_user_data",
-        "phantom_cadet_cache"
+        "phantom_cadet_cache",
+        "phantom_session_user"
       ];
       for (const k of jsonKeys) {
         try {
           const raw = localStorage.getItem(k) || sessionStorage.getItem(k);
           if (!raw) continue;
-          const obj = JSON.parse(raw);
-          const data = obj?.data && typeof obj.data === "object" ? obj.data : obj;
-          const found = String(
-            data?.name || data?.fullName || data?.displayName || data?.cadetName || ""
-          ).trim();
-          if (found && found.toLowerCase() !== "cadet") return found;
+          const found = extractNameFromObject(JSON.parse(raw));
+          if (found) return found;
         } catch {}
       }
 
@@ -480,30 +493,56 @@
         if (uid) {
           const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
           if (rawCache) {
-            const parsed = JSON.parse(rawCache);
-            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
-            const found = String(data?.name || data?.fullName || data?.displayName || "").trim();
-            if (found && found.toLowerCase() !== "cadet") return found;
+            const found = extractNameFromObject(JSON.parse(rawCache));
+            if (found) return found;
           }
         }
       } catch {}
 
       const cfgName = String(cfg?.userName || "").trim();
-      return cfgName || "Cadet";
+      if (cfgName && cfgName.toLowerCase() !== "cadet") return cfgName;
+
+      const emailVal = resolveSavedProfileEmail(cfg);
+      if (emailVal && emailVal !== "Not provided" && emailVal.includes("@")) {
+        return emailVal.split("@")[0];
+      }
+
+      return "Not set";
     }
 
-    function hydrateIdentityPoster(cfg) {
-      const nameVal = resolveSavedProfileName(cfg);
+    function resolveSavedProfileEmail(cfg) {
       const emailVal = (
         cfg?.userEmail ||
         localStorage.getItem("phantom_user_email") ||
         localStorage.getItem("phantom_email") ||
         sessionStorage.getItem("phantom_user_email") ||
         sessionStorage.getItem("phantom_email") ||
-        "Not provided"
+        ""
       ).trim();
 
-      document.getElementById("cadetNameVal").textContent = nameVal || "Cadet";
+      if (emailVal) return emailVal;
+
+      try {
+        const uid = (localStorage.getItem("phantom_uid") || "").trim();
+        if (uid) {
+          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
+            const found = String(data?.email || data?.userEmail || "").trim();
+            if (found) return found;
+          }
+        }
+      } catch {}
+
+      return "Not provided";
+    }
+
+    function hydrateIdentityPoster(cfg) {
+      const nameVal = resolveSavedProfileName(cfg);
+      const emailVal = resolveSavedProfileEmail(cfg);
+
+      document.getElementById("cadetNameVal").textContent = nameVal || "Not set";
       document.getElementById("cadetEmailVal").textContent = emailVal || "Not provided";
     }
 
@@ -557,6 +596,7 @@
     }
 
     function exitToBatchMode() {
+      clearJoinTimeout();
       try {
         if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
           window.ZoomMtg.leaveMeeting({});
@@ -566,6 +606,7 @@
     }
 
     function stopClassSession() {
+      clearJoinTimeout();
       try {
         if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
           window.ZoomMtg.leaveMeeting({});
@@ -599,13 +640,27 @@
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
         posterNote.textContent = "SDK session unavailable. Check DevTools Console for 404/CDN errors or use Zoom Web Fallback.";
         setStatus("SDK LOCKED", false);
+        btnFallbackJoin.classList.remove("hidden");
         return;
       }
 
+      clearJoinTimeout();
+      joinTimeoutId = setTimeout(() => {
+        setStatus("TIMEOUT", false);
+        posterNote.textContent = "Connection timed out. Tap Open Zoom Web Fallback or retry.";
+        btnFallbackJoin.classList.remove("hidden");
+      }, 20000);
+
       try {
-        window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
-        window.ZoomMtg.preLoadWasm();
-        window.ZoomMtg.prepareWebSDK();
+        if (!sdkPrepared) {
+          window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
+          window.ZoomMtg.preLoadWasm();
+          window.ZoomMtg.prepareWebSDK();
+          sdkPrepared = true;
+        }
+
+        const resolvedName = resolveSavedProfileName(cfg);
+        const resolvedEmail = resolveSavedProfileEmail(cfg);
 
         window.ZoomMtg.init({
           leaveUrl: `${window.location.origin}/${getExitUrl()}`,
@@ -615,26 +670,36 @@
               sdkKey: cfg.sdkKey,
               meetingNumber: String(cfg.mn),
               passWord: String(cfg.pwd || ""),
-              userName: resolveSavedProfileName(cfg),
-              userEmail: cfg.userEmail || document.getElementById("cadetEmailVal").textContent || "",
+              userName: resolvedName === "Not set" ? "Participant" : resolvedName,
+              userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail,
               success: () => {
+                clearJoinTimeout();
                 setStatus("LIVE", true);
                 posterLayer.classList.add("hidden");
               },
-              error: () => {
+              error: (err) => {
+                clearJoinTimeout();
+                console.error("Zoom join error:", err);
                 setStatus("RETRY NEEDED", false);
-                posterNote.textContent = "SDK join rejected. Tap Open Zoom Web Fallback or retry.";
+                posterNote.textContent = `SDK join failed (${err?.reason || err?.errorCode || "check console"}). Use Zoom Web Fallback.`;
+                btnFallbackJoin.classList.remove("hidden");
               }
             });
           },
-          error: () => {
+          error: (err) => {
+            clearJoinTimeout();
+            console.error("Zoom init error:", err);
             setStatus("RETRY NEEDED", false);
-            posterNote.textContent = "Unable to initialize stream. Tap Open Zoom Web Fallback or retry.";
+            posterNote.textContent = `SDK init failed (${err?.reason || err?.errorCode || "check console"}). Use Zoom Web Fallback.`;
+            btnFallbackJoin.classList.remove("hidden");
           }
         });
-      } catch {
+      } catch (err) {
+        clearJoinTimeout();
+        console.error("Zoom exception:", err);
         setStatus("ERROR", false);
         posterNote.textContent = "Stream error. Tap Open Zoom Web Fallback or retry.";
+        btnFallbackJoin.classList.remove("hidden");
       }
     }
 
