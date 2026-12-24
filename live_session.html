@@ -15,6 +15,16 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
+  <!-- Zoom Meeting SDK (Web) -->
+  <link type="text/css" rel="stylesheet" href="https://source.zoom.us/3.11.0/css/bootstrap.css" />
+  <link type="text/css" rel="stylesheet" href="https://source.zoom.us/3.11.0/css/react-select.css" />
+  <script src="https://source.zoom.us/3.11.0/lib/vendor/react.min.js" defer></script>
+  <script src="https://source.zoom.us/3.11.0/lib/vendor/react-dom.min.js" defer></script>
+  <script src="https://source.zoom.us/3.11.0/lib/vendor/redux.min.js" defer></script>
+  <script src="https://source.zoom.us/3.11.0/lib/vendor/redux-thunk.min.js" defer></script>
+  <script src="https://source.zoom.us/3.11.0/lib/vendor/lodash.min.js" defer></script>
+  <script src="https://source.zoom.us/3.11.0/zoom-meeting-3.11.0.min.js" defer></script>
+
   <style>
     *, *::before, *::after {
       margin: 0;
@@ -163,7 +173,7 @@
       position: absolute;
       inset: 0;
       display: flex;
-      align-items: safe center;
+      align-items: center;
       justify-content: center;
       padding: 14px;
       padding-bottom: max(18px, env(safe-area-inset-bottom));
@@ -178,7 +188,7 @@
     .poster-card {
       width: 100%;
       max-width: 440px;
-      max-height: calc(100dvh - 110px);
+      max-height: calc(100dvh - 104px);
       overflow-y: auto;
       margin: auto;
       background: linear-gradient(160deg, rgba(11, 20, 46, 0.98), rgba(4, 9, 24, 0.98));
@@ -318,7 +328,10 @@
           </p>
 
           <button type="button" class="continue-btn" id="btnContinue">Continue</button>
-          <button type="button" class="ctrl-btn danger w-full mt-3 py-2.5" id="posterExit">Exit Class</button>
+          <button type="button" class="ctrl-btn w-full mt-2.5 py-2.5 hidden" id="btnFallbackJoin">
+            Open Zoom Web Fallback
+          </button>
+          <button type="button" class="ctrl-btn danger w-full mt-2.5 py-2.5" id="posterExit">Exit Class</button>
         </div>
       </div>
     </main>
@@ -342,6 +355,7 @@
     const posterLayer = document.getElementById("posterLayer");
     const posterNote = document.getElementById("posterNote");
     const btnContinue = document.getElementById("btnContinue");
+    const btnFallbackJoin = document.getElementById("btnFallbackJoin");
 
     function setStatus(label, isLive) {
       statusText.textContent = label;
@@ -419,6 +433,19 @@
         } catch {}
       }
 
+      try {
+        const uid = (localStorage.getItem("phantom_uid") || "").trim();
+        if (uid) {
+          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
+            const found = String(data?.name || data?.fullName || data?.displayName || "").trim();
+            if (found && found.toLowerCase() !== "cadet") return found;
+          }
+        }
+      } catch {}
+
       const cfgName = String(cfg?.userName || "").trim();
       return cfgName || "Cadet";
     }
@@ -438,6 +465,18 @@
       document.getElementById("cadetEmailVal").textContent = emailVal || "Not provided";
     }
 
+    function updateFallbackButton(cfg) {
+      const url = String(cfg?.fallbackUrl || "").trim();
+      if (url && /^https?:\/\//i.test(url)) {
+        btnFallbackJoin.classList.remove("hidden");
+        btnFallbackJoin.onclick = () => {
+          window.open(url, "_blank", "noopener,noreferrer");
+        };
+      } else {
+        btnFallbackJoin.classList.add("hidden");
+      }
+    }
+
     async function loadSessionConfig() {
       try {
         const res = await fetch(`${LIVE_API_BASE}/api/live-session`, { cache: "no-store" });
@@ -447,6 +486,7 @@
           if (cfg && typeof cfg === "object") {
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
+            updateFallbackButton(cfg);
             if (cfg.isLive && cfg.mn) {
               setStatus("LIVE READY", true);
               posterNote.textContent = "Session verified. Tap Continue to resume the live class.";
@@ -458,6 +498,7 @@
       } catch {}
 
       hydrateIdentityPoster(null);
+      updateFallbackButton(null);
       setStatus("STANDBY", false);
       posterNote.textContent = "No active live class right now.";
       btnContinue.disabled = true;
@@ -493,12 +534,13 @@
       }
 
       hydrateIdentityPoster(cfg);
+      updateFallbackButton(cfg);
       posterLayer.classList.remove("hidden");
       posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
 
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
-        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration.";
+        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration (SDK_KEY / SIG) or use Zoom Web Fallback.";
         setStatus("SDK LOCKED", false);
         return;
       }
@@ -524,18 +566,18 @@
               },
               error: () => {
                 setStatus("RETRY NEEDED", false);
-                posterNote.textContent = "Unable to join right now. Tap Continue to retry.";
+                posterNote.textContent = "Unable to join right now. Tap Continue to retry or use Zoom Web Fallback.";
               }
             });
           },
           error: () => {
             setStatus("RETRY NEEDED", false);
-            posterNote.textContent = "Unable to initialize stream. Tap Continue to retry.";
+            posterNote.textContent = "Unable to initialize stream. Tap Continue to retry or use Zoom Web Fallback.";
           }
         });
       } catch {
         setStatus("ERROR", false);
-        posterNote.textContent = "Stream error. Tap Continue to retry.";
+        posterNote.textContent = "Stream error. Tap Continue to retry or use Zoom Web Fallback.";
       }
     }
 
