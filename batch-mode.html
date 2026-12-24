@@ -526,14 +526,24 @@
   </footer>
 
   <script>
-    // --- SCRAMBLED JSON ENVELOPE + CLICK/OPEN SYNC (NO POLLING, NO CREDENTIALS) ---
+    // --- SCRAMBLED JSON ENVELOPE + PERSISTENT RIBBON SYNC (NO AUTO-DISABLE ON EXIT) ---
     const LIVE_ENV_KEY = "tp_live_env_v1";
+    const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const liveBroadcast = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    let currentLiveEnvelope = { isLive: false, batch: "cds", ready: false };
+    let currentLiveEnvelope = { isLive: false, batch: "cds", ready: false, epoch: 0 };
+
+    function getLocalJwtEpoch() {
+      try {
+        const n = Number(localStorage.getItem(JWT_EPOCH_KEY) || "0");
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      } catch {
+        return 0;
+      }
+    }
 
     function decodeScrambledEnvelope(env) {
       try {
@@ -545,13 +555,15 @@
           return {
             isLive: Boolean(parsed.state === 1 || parsed.isLive),
             batch: String(parsed.sq || parsed.batch || "cds").toLowerCase().trim(),
-            ready: Boolean(parsed.room && parsed.room.length > 0)
+            ready: Boolean(parsed.room && parsed.room.length > 0),
+            epoch: parsed.epoch !== undefined ? Number(parsed.epoch) : undefined
           };
         }
         return {
           isLive: Boolean(env.isLive),
           batch: String(env.batch || "cds").toLowerCase().trim(),
-          ready: Boolean(env.mn)
+          ready: Boolean(env.mn),
+          epoch: env.epoch !== undefined ? Number(env.epoch) : undefined
         };
       } catch {
         return null;
@@ -573,6 +585,7 @@
           state: payload?.isLive ? 1 : 0,
           sq: String(payload?.batch || "cds").toLowerCase().trim(),
           room: payload?.mn ? "ok" : "",
+          epoch: Number(payload?.epoch ?? getLocalJwtEpoch()),
           ts: Date.now()
         };
         const bundle = btoa(unescape(encodeURIComponent(JSON.stringify(compact)))).split("").reverse().join("");
@@ -591,6 +604,12 @@
       }
     }
 
+    function isBatchMatchingCurrent(cfgBatch) {
+      const currentSq = getCurrentSquadronKey();
+      const b = String(cfgBatch || "cds").toLowerCase().trim();
+      return !b || b === "cds" || b === currentSq;
+    }
+
     function syncLiveRibbon() {
       const ribbon = document.getElementById("phantomLiveRibbon");
       const badge = document.getElementById("phantomLiveLabel");
@@ -600,11 +619,11 @@
       if (!ribbon || !badge || !dot || !text || !joinBtn) return;
 
       const localState = readEnvelopeLocally();
-      const state = localState || currentLiveEnvelope || { isLive: false, batch: "cds", ready: false };
-      const currentSq = getCurrentSquadronKey();
-      const cfgBatch = String(state?.batch || "cds").toLowerCase().trim();
-      const batchMatch = !cfgBatch || cfgBatch === "cds" || cfgBatch === currentSq;
-      const isActive = Boolean(state && state.isLive && state.ready && batchMatch);
+      const state = localState || currentLiveEnvelope || { isLive: false, batch: "cds", ready: false, epoch: undefined };
+      const batchMatch = isBatchMatchingCurrent(state?.batch);
+      const localEpoch = getLocalJwtEpoch();
+      const epochValid = state?.epoch === undefined || Number(state.epoch) >= localEpoch;
+      const isActive = Boolean(state && state.isLive && state.ready && batchMatch && epochValid);
 
       ribbon.classList.toggle("is-live", isActive);
       joinBtn.disabled = !isActive;
@@ -626,11 +645,22 @@
         if (!res.ok) return;
         const cfg = await res.json();
         const decoded = decodeScrambledEnvelope(cfg);
-        if (decoded) {
-          storeEnvelopeLocally(cfg);
-          currentLiveEnvelope = decoded;
+        if (!decoded) return;
+
+        const localState = readEnvelopeLocally();
+        const localEpoch = getLocalJwtEpoch();
+        const backendEpochValid = decoded.epoch === undefined || Number(decoded.epoch) >= localEpoch;
+
+        // Keep local active ribbon enabled unless admin explicitly stopped/revoked (epoch bumped or no local active room)
+        if (!decoded.isLive && localState && localState.isLive && localState.ready && isBatchMatchingCurrent(localState.batch) && backendEpochValid) {
+          currentLiveEnvelope = localState;
           syncLiveRibbon();
+          return;
         }
+
+        storeEnvelopeLocally(cfg);
+        currentLiveEnvelope = decoded;
+        syncLiveRibbon();
       } catch {}
     }
 
@@ -641,7 +671,8 @@
       if (joinBtn) {
         joinBtn.addEventListener("click", () => {
           const state = readEnvelopeLocally() || currentLiveEnvelope;
-          if (!state || !state.isLive || !state.ready) return;
+          const epochValid = state?.epoch === undefined || Number(state.epoch) >= getLocalJwtEpoch();
+          if (!state || !state.isLive || !state.ready || !epochValid) return;
           const sq = encodeURIComponent(getCurrentSquadronKey());
           window.location.href = `live_session.html?batch=${sq}`;
         });
@@ -651,23 +682,30 @@
       renderMyDownloadsTab();
     });
 
+    window.addEventListener("pageshow", () => {
+      syncLiveRibbon();
+      fetchBackendLiveSessionOnce();
+    });
+
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
+        syncLiveRibbon();
         fetchBackendLiveSessionOnce();
       }
     });
 
     window.addEventListener("storage", (e) => {
-      if (e.key === LIVE_ENV_KEY || e.key === "phantom_active_squadron") {
-        currentLiveEnvelope = readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false };
+      if (e.key === LIVE_ENV_KEY || e.key === JWT_EPOCH_KEY || e.key === "phantom_active_squadron") {
+        currentLiveEnvelope = readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false, epoch: 0 };
         syncLiveRibbon();
       }
     });
 
+    // Only Admin Panel LIVE_UPDATED changes the ribbon; LIVE_ENDED from player does NOT disable it
     liveBroadcast?.addEventListener("message", (ev) => {
       if (ev.data?.type === "LIVE_UPDATED" && ev.data.record) {
         storeEnvelopeLocally(ev.data.record);
-        currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false };
+        currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false, epoch: 0 };
         syncLiveRibbon();
       }
     });
