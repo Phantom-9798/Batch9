@@ -356,6 +356,7 @@
 
   <script>
     const LIVE_ENV_KEY = "tp_live_env_v1";
+    const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const EXIT_TARGET = "batch-mode.html";
     const SDK_LIB_BASE = `https://source.zoom.us/${ZOOM_SDK_VER}/lib`;
@@ -374,6 +375,27 @@
     const posterNote = document.getElementById("posterNote");
     const btnContinue = document.getElementById("btnContinue");
     const btnFallbackJoin = document.getElementById("btnFallbackJoin");
+
+    function getLocalJwtEpoch() {
+      try {
+        const n = Number(localStorage.getItem(JWT_EPOCH_KEY) || "0");
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    function getExitUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const sq = (
+        params.get("batch") ||
+        sessionStorage.getItem("phantom_active_squadron") ||
+        localStorage.getItem("phantom_active_squadron") ||
+        sessionSecrets?.batch ||
+        ""
+      ).toLowerCase().trim();
+      return sq ? `${EXIT_TARGET}?batch=${encodeURIComponent(sq)}` : EXIT_TARGET;
+    }
 
     function setStatus(label, isLive) {
       statusText.textContent = label;
@@ -398,7 +420,8 @@
             sig: String(parsed.sig || "").trim(),
             userName: String(parsed.userName || "").trim(),
             userEmail: String(parsed.userEmail || "").trim(),
-            fallbackUrl: String(parsed.fallbackUrl || "").trim()
+            fallbackUrl: String(parsed.fallbackUrl || "").trim(),
+            epoch: parsed.epoch !== undefined ? Number(parsed.epoch) : undefined
           };
         }
         return {
@@ -410,7 +433,8 @@
           sig: String(env.sig || "").trim(),
           userName: String(env.userName || "").trim(),
           userEmail: String(env.userEmail || "").trim(),
-          fallbackUrl: String(env.fallbackUrl || "").trim()
+          fallbackUrl: String(env.fallbackUrl || "").trim(),
+          epoch: env.epoch !== undefined ? Number(env.epoch) : undefined
         };
       } catch {
         return null;
@@ -505,10 +529,20 @@
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
             updateFallbackButton(cfg);
-            if (cfg.isLive && cfg.mn) {
+
+            const localEpoch = getLocalJwtEpoch();
+            const epochValid = cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
+
+            if (cfg.isLive && cfg.mn && epochValid) {
               setStatus("LIVE READY", true);
               posterNote.textContent = "Session verified. Tap Continue to resume the live class.";
               btnContinue.disabled = false;
+              return;
+            }
+            if (cfg.isLive && cfg.mn && !epochValid) {
+              setStatus("REVOKED", false);
+              posterNote.textContent = "Previous session/JWT was revoked. Ask admin to start a fresh session or use Zoom Web Fallback.";
+              btnContinue.disabled = true;
               return;
             }
           }
@@ -528,8 +562,7 @@
           window.ZoomMtg.leaveMeeting({});
         }
       } catch {}
-      liveChannel?.postMessage({ type: "LIVE_ENDED" });
-      window.location.replace(EXIT_TARGET);
+      window.location.replace(getExitUrl());
     }
 
     function stopClassSession() {
@@ -545,9 +578,15 @@
 
     function resumeLiveClass() {
       const cfg = sessionSecrets;
-      if (!cfg || !cfg.isLive || !cfg.mn) {
-        posterNote.textContent = "Live session is currently offline.";
+      const localEpoch = getLocalJwtEpoch();
+      const epochValid = !cfg || cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
+
+      if (!cfg || !cfg.isLive || !cfg.mn || !epochValid) {
+        posterNote.textContent = !epochValid
+          ? "Session/JWT revoked. Please wait for a fresh live session or use Zoom Web Fallback."
+          : "Live session is currently offline.";
         posterLayer.classList.remove("hidden");
+        setStatus(!epochValid ? "REVOKED" : "STANDBY", false);
         return;
       }
 
@@ -569,7 +608,7 @@
         window.ZoomMtg.prepareWebSDK();
 
         window.ZoomMtg.init({
-          leaveUrl: `${window.location.origin}/${EXIT_TARGET}`,
+          leaveUrl: `${window.location.origin}/${getExitUrl()}`,
           success: () => {
             window.ZoomMtg.join({
               signature: cfg.sig,
@@ -637,7 +676,7 @@
     });
 
     window.addEventListener("storage", (ev) => {
-      if (ev.key === LIVE_ENV_KEY) loadSessionConfig();
+      if (ev.key === LIVE_ENV_KEY || ev.key === JWT_EPOCH_KEY) loadSessionConfig();
     });
 
     loadSessionConfig();
