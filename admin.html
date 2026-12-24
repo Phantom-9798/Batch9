@@ -663,6 +663,7 @@
       : null;
 
     let liveAutoStopTimer = null;
+    let lastBackendSynced = false;
 
     function buildScrambledEnvelope(record) {
       const compact = {
@@ -750,13 +751,13 @@
         };
         if (payload) opts.body = JSON.stringify(payload);
         const res = await fetch(`${LIVE_API_BASE}${endpoint}`, opts);
-        if (!res.ok) {
-          return { ok: false, status: res.status };
-        }
         const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, status: res.status, detail: data?.detail || "" };
+        }
         return { ok: true, status: res.status, data };
       } catch {
-        return { ok: false, status: 0 };
+        return { ok: false, status: 0, detail: "Network error" };
       }
     }
 
@@ -788,7 +789,8 @@
       if (!badge) return;
       const state = readScrambledEnvelope();
       if (state && state.isLive && state.ready) {
-        badge.textContent = `STATUS: LIVE (${String(state.batch || "cds").toUpperCase()})`;
+        const syncTag = lastBackendSynced ? "SYNCED" : "LOCAL";
+        badge.textContent = `STATUS: LIVE (${String(state.batch || "cds").toUpperCase()} • ${syncTag})`;
         badge.style.background = "rgba(250, 204, 21, 0.2)";
         badge.style.color = "#fde047";
         badge.style.borderColor = "#facc15";
@@ -889,17 +891,25 @@
       writeScrambledEnvelope(record);
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
       armLiveAutoStop(record);
-      refreshLivePanelBadge();
 
       const apiRes = await pushLiveStateToBackend("/api/live-session/start", {
         ...record,
         durationMinutes: durationMinutes > 0 ? durationMinutes : 120
       });
 
+      lastBackendSynced = Boolean(apiRes.ok);
+      if (apiRes.ok && apiRes.data?.envelope) {
+        const decoded = decodeScrambledEnvelope(apiRes.data.envelope);
+        if (decoded) {
+          localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(apiRes.data.envelope));
+        }
+      }
+      refreshLivePanelBadge();
+
       if (apiRes.ok) {
         showStatus(`[LIVE ACTIVE] Backend synced (${apiRes.status}) & envelope armed for [${batch.toUpperCase()}].`, true);
       } else {
-        showStatus(`[LIVE ENVELOPE LOCAL] Backend POST failed (HTTP ${apiRes.status || "ERR"}). Check panel key / CORS on ${LIVE_API_BASE}.`, false);
+        showStatus(`[LIVE LOCAL ONLY] Backend POST failed (HTTP ${apiRes.status || "ERR"}: ${apiRes.detail || "Check panel key / CORS"}).`, false);
       }
     };
 
@@ -915,13 +925,18 @@
 
       writeScrambledEnvelope(record);
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
-      refreshLivePanelBadge();
 
       const apiRes = await pushLiveStateToBackend("/api/live-session/stop");
+      lastBackendSynced = Boolean(apiRes.ok);
+      if (apiRes.ok && apiRes.data?.envelope) {
+        localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(apiRes.data.envelope));
+      }
+      refreshLivePanelBadge();
+
       if (apiRes.ok) {
         showStatus(`[LIVE OFFLINE] ${reason}. Backend synced (${apiRes.status}).`, true);
       } else {
-        showStatus(`[LIVE OFFLINE LOCAL] ${reason}. Backend stop failed (HTTP ${apiRes.status || "ERR"}).`, false);
+        showStatus(`[LIVE OFFLINE LOCAL] ${reason}. Backend stop failed (HTTP ${apiRes.status || "ERR"}: ${apiRes.detail || "Check panel key / CORS"}).`, false);
       }
     };
 
