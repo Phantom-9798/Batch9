@@ -15,9 +15,9 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) — Update ZOOM_SDK_VER if 3.11.0 is retired -->
+  <!-- Zoom Meeting SDK (Web) — v6.10.5 -->
   <script>
-    const ZOOM_SDK_VER = "3.13.0";
+    const ZOOM_SDK_VER = "6.10.5";
     document.write(
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
@@ -25,7 +25,7 @@
   </script>
   <script>
     (() => {
-      const v = "3.13.0";
+      const v = "6.10.5";
       const libs = [
         `https://source.zoom.us/${v}/lib/vendor/react.min.js`,
         `https://source.zoom.us/${v}/lib/vendor/react-dom.min.js`,
@@ -559,7 +559,7 @@
       setStatus("CONNECTING", true);
 
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
-        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration or use Zoom Web Fallback.";
+        posterNote.textContent = "SDK session unavailable. Check DevTools Console for 404/CDN errors or use Zoom Web Fallback.";
         setStatus("SDK LOCKED", false);
         return;
       }
@@ -585,7 +585,7 @@
               },
               error: () => {
                 setStatus("RETRY NEEDED", false);
-                posterNote.textContent = "SDK version/join rejected. Tap Open Zoom Web Fallback or retry.";
+                posterNote.textContent = "SDK join rejected. Tap Open Zoom Web Fallback or retry.";
               }
             });
           },
