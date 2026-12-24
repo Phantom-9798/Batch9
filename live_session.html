@@ -15,18 +15,20 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK for Web — Component View (UMD/CDN build) -->
+  <!-- Zoom Meeting SDK (Web) — single-version sequential load (no defer) -->
   <script>
-    // Keep all Zoom CDN assets on the same SDK version.
-    const ZOOM_SDK_VER = "6.10.5";
+    const ZOOM_SDK_VER = "5.0.2";
+    document.write(
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
+    );
     const zoomLibs = [
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react-dom.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux-thunk.min.js`,
-      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react-redux.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/lodash.min.js`,
-      `https://source.zoom.us/zoom-meeting-embedded-${ZOOM_SDK_VER}.min.js`
+      `https://source.zoom.us/${ZOOM_SDK_VER}/zoom-meeting-${ZOOM_SDK_VER}.min.js`
     ];
     for (const src of zoomLibs) {
       document.write(`<script src="${src}"><\/script>`);
@@ -34,10 +36,7 @@
   </script>
 
   <style>
-    /* Keep the page reset away from Zoom's injected Component View DOM. */
-    *:not(#zoom-stage):not(#zoom-stage *),
-    *:not(#zoom-stage):not(#zoom-stage *)::before,
-    *:not(#zoom-stage):not(#zoom-stage *)::after {
+    *, *::before, *::after {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -178,16 +177,6 @@
     #zoom-stage {
       width: 100%;
       height: 100%;
-      min-height: 0;
-      overflow: hidden;
-      background: #020617;
-    }
-
-    #meetingSDKElement {
-      width: 100%;
-      height: 100%;
-      min-height: 100%;
-      overflow: hidden;
     }
 
     .poster-layer {
@@ -316,7 +305,7 @@
     </header>
 
     <main class="stage-wrap">
-      <div id="zoom-stage"><div id="meetingSDKElement"></div></div>
+      <div id="zoom-stage"></div>
 
       <div class="poster-layer" id="posterLayer">
         <div class="poster-card">
@@ -360,6 +349,7 @@
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const EXIT_TARGET = "batch-mode.html";
+    const SDK_LIB_BASE = `https://source.zoom.us/${ZOOM_SDK_VER}/lib`;
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
@@ -367,10 +357,8 @@
     let sessionSecrets = null;
     let micEnabled = true;
     let camEnabled = true;
-    let zoomClient = null;
+    let sdkPrepared = false;
     let sdkInitialized = false;
-    let sdkInitPromise = null;
-    let joinPromise = null;
     let joinTimeoutId = null;
     let isJoining = false;
 
@@ -587,122 +575,58 @@
       btnContinue.disabled = true;
     }
 
-    async function exitToBatchMode() {
+    function exitToBatchMode() {
       clearJoinTimeout();
       isJoining = false;
       try {
-        if (zoomClient && sdkInitialized) await zoomClient.leaveMeeting();
-      } catch (err) {
-        console.warn("Zoom leave warning:", err);
-      }
+        if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
+          window.ZoomMtg.leaveMeeting({});
+        }
+      } catch {}
       window.location.replace(getExitUrl());
     }
 
-    async function stopClassSession() {
+    function stopClassSession() {
       clearJoinTimeout();
       isJoining = false;
       try {
-        if (zoomClient && sdkInitialized) await zoomClient.leaveMeeting();
-      } catch (err) {
-        console.warn("Zoom leave warning:", err);
-      }
+        if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
+          window.ZoomMtg.leaveMeeting({});
+        }
+      } catch {}
       setStatus("STOPPED", false);
       posterNote.textContent = "Class paused. Tap Continue to resume.";
       posterLayer.classList.remove("hidden");
     }
 
-    function getZoomClient() {
-      if (zoomClient) return zoomClient;
+    function doZoomJoin(cfg) {
+      const resolvedName = resolveSavedProfileName(cfg);
+      const resolvedEmail = resolveSavedProfileEmail(cfg);
 
-      if (!window.ZoomMtgEmbedded || typeof window.ZoomMtgEmbedded.createClient !== "function") {
-        throw new Error("Zoom Component View SDK did not load. Check the Zoom CDN requests in DevTools Network.");
-      }
-
-      zoomClient = window.ZoomMtgEmbedded.createClient();
-      if (typeof zoomClient.on === "function") {
-        zoomClient.on("connection-change", (payload) => {
-          const state = String(payload?.state || "").toLowerCase();
-          console.info("Zoom connection state:", payload);
-          if (state === "connected") {
-            setStatus("LIVE", true);
-            posterLayer.classList.add("hidden");
-          } else if (state === "reconnecting" || state === "connecting") {
-            setStatus("CONNECTING", true);
-          } else if (state === "closed") {
-            setStatus("STANDBY", false);
-          }
-        });
-      }
-      return zoomClient;
-    }
-
-    function withPhaseTimeout(promise, phase, timeoutMs = 60000) {
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error(`${phase} is taking longer than ${timeoutMs / 1000} seconds. Check Console and Network for the original SDK error.`));
-        }, timeoutMs);
-        Promise.resolve(promise).then(
-          (value) => { clearTimeout(timer); resolve(value); },
-          (error) => { clearTimeout(timer); reject(error); }
-        );
+      window.ZoomMtg.join({
+        signature: cfg.sig,
+        sdkKey: cfg.sdkKey,
+        meetingNumber: String(cfg.mn),
+        passWord: String(cfg.pwd || ""),
+        userName: resolvedName === "Not set" ? "Participant" : resolvedName,
+        userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail,
+        success: () => {
+          clearJoinTimeout();
+          isJoining = false;
+          setStatus("LIVE", true);
+          posterLayer.classList.add("hidden");
+        },
+        error: (err) => {
+          clearJoinTimeout();
+          isJoining = false;
+          console.error("Zoom join error:", err);
+          setStatus("RETRY NEEDED", false);
+          posterNote.textContent = `Embedded join failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+        }
       });
     }
 
-    function getZoomErrorText(err) {
-      if (!err) return "Unknown Zoom SDK error";
-      if (typeof err === "string") return err;
-      return err.message || err.reason || err.errorMessage || err.errorCode || JSON.stringify(err);
-    }
-
-    async function ensureZoomInitialized(client) {
-      if (sdkInitialized) return;
-      if (!sdkInitPromise) {
-        const root = document.getElementById("meetingSDKElement");
-        if (!root) throw new Error("Zoom meeting container #meetingSDKElement was not found.");
-        sdkInitPromise = client.init({
-          zoomAppRoot: root,
-          language: "en-US",
-          patchJsMedia: true,
-          leaveOnPageUnload: true,
-          debug: false
-        }).then(() => {
-          sdkInitialized = true;
-          console.info("Zoom Component View initialized successfully.");
-        }).catch((err) => {
-          sdkInitPromise = null;
-          throw err;
-        });
-      }
-      await withPhaseTimeout(sdkInitPromise, "Zoom SDK initialization");
-    }
-
-    async function joinZoomMeeting(client, cfg) {
-      if (!joinPromise) {
-        const resolvedName = resolveSavedProfileName(cfg);
-        const resolvedEmail = resolveSavedProfileEmail(cfg);
-        joinPromise = client.join({
-          signature: cfg.sig,
-          sdkKey: cfg.sdkKey,
-          meetingNumber: String(cfg.mn),
-          password: String(cfg.pwd || ""),
-          userName: resolvedName === "Not set" ? "Participant" : resolvedName,
-          userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail
-        }).then((result) => {
-          console.info("Zoom Component View joined successfully.", result || "");
-          setStatus("LIVE", true);
-          posterLayer.classList.add("hidden");
-          return result;
-        }).catch((err) => {
-          console.error("Zoom Component View join error:", err);
-          throw err;
-        }).finally(() => {
-          joinPromise = null;
-        });
-      }
-      await withPhaseTimeout(joinPromise, "Zoom meeting join");
-    }
-
-    async function resumeLiveClass() {
+    function resumeLiveClass() {
       const cfg = sessionSecrets;
       const localEpoch = getLocalJwtEpoch();
       const epochValid = !cfg || cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
@@ -718,34 +642,61 @@
 
       if (isJoining) return;
       isJoining = true;
+
       hydrateIdentityPoster(cfg);
       posterLayer.classList.remove("hidden");
-      posterNote.textContent = "Loading Zoom Component View...";
+      posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
+
+      if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
+        isJoining = false;
+        posterNote.textContent = "SDK unavailable. Check DevTools Console for script/CDN errors.";
+        setStatus("SDK LOCKED", false);
+        return;
+      }
+
       clearJoinTimeout();
+      joinTimeoutId = setTimeout(() => {
+        isJoining = false;
+        setStatus("RETRY NEEDED", false);
+        posterNote.textContent = "Embedded SDK stalled. Tap Continue to retry.";
+      }, 25000);
 
       try {
-        if (!cfg.sdkKey || !cfg.sig) {
-          throw new Error("The live-session API did not provide SDK Key or Meeting SDK Signature.");
+        if (!sdkPrepared) {
+          window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
+          window.ZoomMtg.preLoadWasm();
+          window.ZoomMtg.prepareWebSDK();
+          sdkPrepared = true;
         }
 
-        const client = getZoomClient();
-        posterNote.textContent = "Initializing embedded Zoom meeting...";
-        await ensureZoomInitialized(client);
+        if (sdkInitialized) {
+          doZoomJoin(cfg);
+          return;
+        }
 
-        posterNote.textContent = "Joining live class...";
-        await joinZoomMeeting(client, cfg);
-
-        clearJoinTimeout();
-        isJoining = false;
-        setStatus("LIVE", true);
-        posterLayer.classList.add("hidden");
+        window.ZoomMtg.init({
+          leaveUrl: `${window.location.origin}/${getExitUrl()}`,
+          disableCORP: true,
+          isSupportAV: true,
+          success: () => {
+            sdkInitialized = true;
+            doZoomJoin(cfg);
+          },
+          error: (err) => {
+            clearJoinTimeout();
+            isJoining = false;
+            console.error("Zoom init error:", err);
+            setStatus("RETRY NEEDED", false);
+            posterNote.textContent = `Embedded init failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+          }
+        });
       } catch (err) {
         clearJoinTimeout();
         isJoining = false;
-        console.error("Zoom Component View error:", err);
-        setStatus("RETRY NEEDED", false);
-        posterNote.textContent = `Zoom connection failed: ${getZoomErrorText(err)}. Check Console for details, then tap Continue to retry.`;
+        console.error("Zoom exception:", err);
+        setStatus("ERROR", false);
+        posterNote.textContent = "Embedded stream error. Tap Continue to retry.";
       }
     }
 
@@ -755,23 +706,18 @@
     document.getElementById("btnExit").addEventListener("click", exitToBatchMode);
     document.getElementById("posterExit").addEventListener("click", exitToBatchMode);
 
-    document.getElementById("btnMic").addEventListener("click", async (e) => {
-      if (!zoomClient || !sdkInitialized) return;
-      const nextEnabled = !micEnabled;
-      try {
-        await zoomClient.mute(!nextEnabled);
-        micEnabled = nextEnabled;
-        e.currentTarget.textContent = micEnabled ? "Mic: On" : "Mic: Muted";
-        e.currentTarget.classList.toggle("muted", !micEnabled);
-      } catch (err) {
-        console.error("Zoom microphone control error:", err);
-        posterNote.textContent = `Microphone control failed: ${getZoomErrorText(err)}`;
-      }
+    document.getElementById("btnMic").addEventListener("click", (e) => {
+      micEnabled = !micEnabled;
+      e.currentTarget.textContent = micEnabled ? "Mic: On" : "Mic: Muted";
+      e.currentTarget.classList.toggle("muted", !micEnabled);
+      try { window.ZoomMtg?.mute?.({ mute: !micEnabled }); } catch {}
     });
 
-    document.getElementById("btnCam").addEventListener("click", () => {
-      if (!zoomClient || !sdkInitialized) return;
-      posterNote.textContent = "Use the Camera control inside the embedded Zoom meeting toolbar to turn your camera on or off.";
+    document.getElementById("btnCam").addEventListener("click", (e) => {
+      camEnabled = !camEnabled;
+      e.currentTarget.textContent = camEnabled ? "Cam: On" : "Cam: Off";
+      e.currentTarget.classList.toggle("muted", !camEnabled);
+      try { window.ZoomMtg?.muteVideo?.({ mute: !camEnabled }); } catch {}
     });
 
     document.getElementById("btnFullscreen").addEventListener("click", async () => {
