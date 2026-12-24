@@ -540,12 +540,12 @@
         </div>
       </div>
 
-      <!-- ================= MODE 7: LIVE SESSION (SCRAMBLED ENVELOPE + BACKEND + BROADCAST SYNC) ================= -->
+      <!-- ================= MODE 7: LIVE SESSION (CLICK-ONLY BACKEND + SCRAMBLED ENVELOPE) ================= -->
       <div id="liveSection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.28); border: 1px solid rgba(250, 204, 21, 0.55); padding: 16px; border-radius: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div>
-            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR & AUTO-STOP SYNC (NO FIREBASE)</h3>
-            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Local sync scrambled envelope (<code>tp_live_env_v1</code>) mein pack hota hai, backend <code>/api/live-session/start</code> &amp; <code>/stop</code> connected hai, plus JWT <code>exp</code> / timer auto-stop armed rahega.</p>
+            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR &amp; CLICK-ONLY SYNC (NO FIREBASE)</h3>
+            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Sirf <b>START</b> / <b>STOP</b> click par backend <code>/api/live-session/start</code> &amp; <code>/stop</code> call hoga (no background polling). Local sync scrambled envelope (<code>tp_live_env_v1</code>) mein rahega.</p>
           </div>
           <span id="livePanelBadge" style="padding: 5px 12px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: bold; background: #1e293b; color: #94a3b8; border: 1px solid #334155;">
             STATUS: OFFLINE
@@ -558,7 +558,7 @@
         </div>
 
         <button type="button" onclick="parseLiveSnippetIntoFields()" class="action-btn" style="background: #eab308; color: #000; margin-top: 0; margin-bottom: 16px;">
-          DECODE & EXTRACT SNIPPET FIELDS
+          DECODE &amp; EXTRACT SNIPPET FIELDS
         </button>
 
         <div class="grid-4">
@@ -653,7 +653,7 @@
     const db = getFirestore(app);
 
     // =========================================================
-    // LIVE SESSION SCRAMBLED ENVELOPE + BACKEND + AUTO-STOP SYNC
+    // LIVE SESSION SCRAMBLED ENVELOPE + CLICK-ONLY BACKEND SYNC
     // =========================================================
     const LIVE_ENV_KEY = "tp_live_env_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
