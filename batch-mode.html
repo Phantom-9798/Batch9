@@ -50,17 +50,13 @@
       localStorage.setItem("phantom_active_squadron", targetBatch);
     } catch (e) {}
 
-    // --- CACHE HELPERS (6 HOURS TTL) ---
-    const PHANTOM_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-
-    function readSessionCache(key, allowExpired = false) {
+    // --- REAL-TIME CACHE HELPERS (NO TTL EXPIRY) ---
+    function readSessionCache(key) {
       try {
         const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || !("ts" in parsed)) return null;
-        const age = Date.now() - Number(parsed.ts || 0);
-        if (!allowExpired && age > PHANTOM_CACHE_TTL_MS) return null;
+        if (!parsed || typeof parsed !== "object" || !("data" in parsed)) return null;
         return parsed.data;
       } catch (e) {
         return null;
@@ -149,10 +145,13 @@
       if (typeof window.renderMyDownloadsTab === "function") {
         window.renderMyDownloadsTab();
       }
+      if (typeof window.syncLiveRibbon === "function") {
+        window.syncLiveRibbon();
+      }
       return true;
     }
 
-    // --- CUSTOM EMAIL OTP SESSION VALIDATION (WITH CACHE + SINGLE getDoc) ---
+    // --- CUSTOM EMAIL OTP SESSION VALIDATION (REAL-TIME) ---
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
     let modeRenderedOnce = false;
@@ -161,37 +160,37 @@
       window.location.href = "intro.html";
     } else {
       const cadetCacheKey = "phantom_cadet_cache_" + localUid;
-      const cachedCadet = readSessionCache(cadetCacheKey, false);
+      const cachedCadet = readSessionCache(cadetCacheKey);
 
       if (cachedCadet && applyCadetModeAccess(cachedCadet, localToken)) {
         modeRenderedOnce = true;
-      } else {
-        getDoc(doc(db, "cadets", localUid)).then((docSnap) => {
-          if (isTakeoverLogoutTriggered) return;
-          if (!docSnap.exists()) {
-            if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
-              clearSessionCache(cadetCacheKey);
-              window.location.href = "intro.html";
-            }
-            return;
-          }
-
-          const data = docSnap.data();
-          writeSessionCache(cadetCacheKey, data);
-
-          if (!applyCadetModeAccess(data, localToken)) {
-            return;
-          }
-
-          modeRenderedOnce = true;
-        }).catch((err) => {
-          console.warn("Cadet doc fallback:", err);
-          const staleCadet = readSessionCache(cadetCacheKey, true);
-          if (staleCadet && !modeRenderedOnce) {
-            applyCadetModeAccess(staleCadet, localToken);
-          }
-        });
       }
+
+      getDoc(doc(db, "cadets", localUid)).then((docSnap) => {
+        if (isTakeoverLogoutTriggered) return;
+        if (!docSnap.exists()) {
+          if (!localStorage.getItem("phantom_uid") || !localStorage.getItem("phantom_session_token")) {
+            clearSessionCache(cadetCacheKey);
+            window.location.href = "intro.html";
+          }
+          return;
+        }
+
+        const data = docSnap.data();
+        writeSessionCache(cadetCacheKey, data);
+
+        if (!applyCadetModeAccess(data, localToken)) {
+          return;
+        }
+
+        modeRenderedOnce = true;
+      }).catch((err) => {
+        console.warn("Cadet doc fallback:", err);
+        const staleCadet = readSessionCache(cadetCacheKey);
+        if (staleCadet && !modeRenderedOnce) {
+          applyCadetModeAccess(staleCadet, localToken);
+        }
+      });
     }
 
     window.selectMode = function(mode) {
@@ -265,6 +264,70 @@
       transform: translateY(-2px);
     }
     .phantom-btn:active { transform: scale(0.96); }
+
+    /* Top Live Ribbon (Active Yellow Glow vs Offline Disabled) */
+    .phantom-live-ribbon {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 20px;
+      margin-bottom: 20px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: #94a3b8;
+      transition: all 0.25s ease;
+      flex-wrap: wrap;
+    }
+    .phantom-live-ribbon.is-live {
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.55), rgba(161, 98, 7, 0.35));
+      border-color: #facc15;
+      color: #fef9c3;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.38), inset 0 0 16px rgba(253, 224, 71, 0.16);
+    }
+    .phantom-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #94a3b8;
+    }
+    .phantom-live-ribbon.is-live .phantom-live-badge {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: #fde047;
+      color: #fde047;
+    }
+    .phantom-live-join-btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.85);
+      color: #64748b;
+      cursor: not-allowed;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .phantom-live-ribbon.is-live .phantom-live-join-btn {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      border-color: #fef08a;
+      color: #020617;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+    }
 
     #phantomStudyTimerWidget {
       position: fixed;
@@ -442,6 +505,22 @@
     </section>
 
     <div id="batchModesContainer" class="w-full">
+      <!-- TOP LIVE SESSION RIBBON (Above Live & Recorded Cards) -->
+      <div id="phantomLiveRibbon" class="phantom-live-ribbon" aria-live="polite">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="phantom-live-badge" id="phantomLiveBadge">
+            <span class="w-2 h-2 rounded-full bg-slate-400" id="phantomLiveDot"></span>
+            <span id="phantomLiveLabel">STANDBY</span>
+          </span>
+          <div class="text-xs sm:text-sm font-body" id="phantomLiveText">
+            Mentor is live now. Tap Join to watch the lecture.
+          </div>
+        </div>
+        <button type="button" id="phantomLiveJoinBtn" class="phantom-live-join-btn" disabled>
+          JOIN &rarr;
+        </button>
+      </div>
+
       <div class="text-center mb-8 w-full">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-orbitron font-bold tracking-widest uppercase mb-2" id="batchBadge">
           OPERATIONAL BRIEFING
@@ -525,6 +604,75 @@
   </footer>
 
   <script>
+    // --- REAL-TIME LIVE SESSION RIBBON SYNC ---
+    const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    const liveBroadcast = ("BroadcastChannel" in window)
+      ? new BroadcastChannel("teamphantom_live_channel")
+      : null;
+
+    function readLiveSessionState() {
+      try {
+        const raw = localStorage.getItem(LIVE_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function syncLiveRibbon() {
+      const ribbon = document.getElementById("phantomLiveRibbon");
+      const badge = document.getElementById("phantomLiveLabel");
+      const dot = document.getElementById("phantomLiveDot");
+      const text = document.getElementById("phantomLiveText");
+      const joinBtn = document.getElementById("phantomLiveJoinBtn");
+      if (!ribbon || !badge || !dot || !text || !joinBtn) return;
+
+      const cfg = readLiveSessionState();
+      const currentSq = getCurrentSquadronKey();
+      const batchMatch = !cfg?.batch || String(cfg.batch).toLowerCase().trim() === currentSq;
+      const isActive = Boolean(cfg && cfg.isLive && cfg.mn && batchMatch);
+
+      ribbon.classList.toggle("is-live", isActive);
+      joinBtn.disabled = !isActive;
+
+      if (isActive) {
+        badge.textContent = "LIVE NOW";
+        dot.className = "w-2 h-2 rounded-full bg-yellow-300 animate-ping";
+        text.textContent = "Mentor is live now. Tap Join to watch the lecture.";
+      } else {
+        badge.textContent = "OFFLINE";
+        dot.className = "w-2 h-2 rounded-full bg-slate-400";
+        text.textContent = "No active live class right now. Mentor is offline.";
+      }
+    }
+
+    window.syncLiveRibbon = syncLiveRibbon;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const joinBtn = document.getElementById("phantomLiveJoinBtn");
+      if (joinBtn) {
+        joinBtn.addEventListener("click", () => {
+          const cfg = readLiveSessionState();
+          if (!cfg || !cfg.isLive || !cfg.mn) return;
+          const sq = encodeURIComponent(getCurrentSquadronKey());
+          window.location.href = `live_session.html?batch=${sq}`;
+        });
+      }
+      syncLiveRibbon();
+    });
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === LIVE_STORAGE_KEY || e.key === "phantom_active_squadron") {
+        syncLiveRibbon();
+      }
+    });
+
+    liveBroadcast?.addEventListener("message", (ev) => {
+      if (ev.data?.type === "LIVE_UPDATED") {
+        syncLiveRibbon();
+      }
+    });
+
     // --- IN-PAGE MY DOWNLOADS TAB (Filtered strictly by current squadron) ---
     function getCurrentSquadronKey() {
       if (window.PHANTOM_ACTIVE_SQUADRON) {
