@@ -544,8 +544,8 @@
       <div id="liveSection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.28); border: 1px solid rgba(250, 204, 21, 0.55); padding: 16px; border-radius: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div>
-            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR & SYNC (NO FIREBASE)</h3>
-            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Raw Zoom snippet paste karo, decode karke neeche fields mein bharo, aur <b>START LIVE SESSION</b> se <code>batch-mode.html</code> ribbon ko instant live karo.</p>
+            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR & AUTO-STOP SYNC (NO FIREBASE)</h3>
+            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">External host ka end-of-meeting webhook browser mein nahi aata, isliye JWT <code>exp</code> / timer aur same-browser <code>LIVE_ENDED</code> event se auto-stop armed rahega.</p>
           </div>
           <span id="livePanelBadge" style="padding: 5px 12px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: bold; background: #1e293b; color: #94a3b8; border: 1px solid #334155;">
             STATUS: OFFLINE
@@ -561,7 +561,7 @@
           DECODE & EXTRACT SNIPPET FIELDS
         </button>
 
-        <div class="grid-3">
+        <div class="grid-4">
           <div>
             <label>TARGET SQUADRON / BATCH</label>
             <select id="liveBatchSelect" style="color: #fde047;">
@@ -580,6 +580,10 @@
           <div>
             <label>DECODED PASSCODE (PWD)</label>
             <input id="livePwdInput" type="text" placeholder="Decoded passcode" style="font-family: monospace; color: #34d399;">
+          </div>
+          <div>
+            <label>AUTO-STOP CAP (MIN, 0=JWT ONLY)</label>
+            <input id="liveAutoStopMins" type="number" min="0" value="120" style="font-family: monospace; color: #fbbf24;">
           </div>
         </div>
 
@@ -612,7 +616,7 @@
 
         <div class="grid-2">
           <button type="button" onclick="startLiveSessionSync()" class="action-btn" style="background: #10b981; color: #000;">
-            ▶ START LIVE SESSION (SYNC BATCH-MODE)
+            ▶ START LIVE SESSION (AUTO-STOP ARMED)
           </button>
           <button type="button" onclick="stopLiveSessionSync()" class="action-btn" style="background: #dc2626; color: #fff;">
             ■ STOP LIVE SESSION (SET OFFLINE)
@@ -649,12 +653,58 @@
     const db = getFirestore(app);
 
     // =========================================================
-    // LIVE SESSION LOCALSTORAGE + BROADCAST SYNC (NO FIREBASE)
+    // LIVE SESSION LOCALSTORAGE + AUTO-STOP + BROADCAST SYNC
     // =========================================================
     const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
+
+    let liveAutoStopTimer = null;
+
+    function decodeJwtExpMs(sig) {
+      try {
+        const parts = String(sig || "").split(".");
+        if (parts.length < 2) return null;
+        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+        const payload = JSON.parse(atob(padded));
+        if (payload && typeof payload.exp === "number") {
+          return payload.exp * 1000;
+        }
+      } catch {}
+      return null;
+    }
+
+    function clearLiveAutoStopTimer() {
+      if (liveAutoStopTimer) {
+        clearTimeout(liveAutoStopTimer);
+        liveAutoStopTimer = null;
+      }
+    }
+
+    function armLiveAutoStop(record) {
+      clearLiveAutoStopTimer();
+      if (!record || !record.isLive) return;
+
+      const now = Date.now();
+      const jwtExpMs = decodeJwtExpMs(record.sig);
+      const manualMins = Number(document.getElementById("liveAutoStopMins")?.value || 0);
+      const manualExpMs = manualMins > 0 ? (record.updatedAt || now) + manualMins * 60000 : null;
+
+      const candidates = [jwtExpMs, manualExpMs].filter((t) => typeof t === "number" && t > now);
+      if (!candidates.length) {
+        window.stopLiveSessionSync("JWT/timer window expired");
+        return;
+      }
+
+      const targetExpMs = Math.min(...candidates);
+      const delayMs = Math.max(0, targetExpMs - now);
+
+      liveAutoStopTimer = setTimeout(() => {
+        window.stopLiveSessionSync("Auto-stop window reached");
+      }, delayMs);
+    }
 
     function refreshLivePanelBadge() {
       const badge = document.getElementById("livePanelBadge");
@@ -692,8 +742,17 @@
         if (cfg.userName) document.getElementById("liveUserNameInput").value = cfg.userName;
         if (cfg.userEmail) document.getElementById("liveUserEmailInput").value = cfg.userEmail;
         if (cfg.fallbackUrl) document.getElementById("liveFallbackInput").value = cfg.fallbackUrl;
+        if (cfg.isLive) armLiveAutoStop(cfg);
       } catch {}
     }
+
+    liveChannel?.addEventListener("message", (event) => {
+      if (event.data?.type === "LIVE_UPDATED") {
+        refreshLivePanelBadge();
+      } else if (event.data?.type === "LIVE_ENDED") {
+        window.stopLiveSessionSync("Session ended in live player");
+      }
+    });
 
     window.parseLiveSnippetIntoFields = () => {
       const raw = document.getElementById("liveRawSnippet")?.value || "";
@@ -763,11 +822,13 @@
 
       localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(record));
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
+      armLiveAutoStop(record);
       refreshLivePanelBadge();
-      showStatus(`[LIVE ACTIVE] Session synced to localStorage & BroadcastChannel for [${batch.toUpperCase()}].`, true);
+      showStatus(`[LIVE ACTIVE] Session synced with auto-stop armed for [${batch.toUpperCase()}].`, true);
     };
 
-    window.stopLiveSessionSync = () => {
+    window.stopLiveSessionSync = (reason = "Manual stop") => {
+      clearLiveAutoStopTimer();
       const prev = (() => {
         try { return JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY) || "{}"); } catch { return {}; }
       })();
@@ -779,7 +840,7 @@
       localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(record));
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
       refreshLivePanelBadge();
-      showStatus("[LIVE OFFLINE] Live session stopped and batch-mode ribbon disabled.", true);
+      showStatus(`[LIVE OFFLINE] ${reason}. batch-mode ribbon disabled.`, true);
     };
 
     // Direct Bot -> Group Notification Hook (PAID SQUADRONS + FREE VAULT)
