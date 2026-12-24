@@ -540,12 +540,12 @@
         </div>
       </div>
 
-      <!-- ================= MODE 7: LIVE SESSION (LOCALSTORAGE + BROADCAST SYNC, NO FIREBASE) ================= -->
+      <!-- ================= MODE 7: LIVE SESSION (BACKEND + LOCALSTORAGE + BROADCAST SYNC) ================= -->
       <div id="liveSection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.28); border: 1px solid rgba(250, 204, 21, 0.55); padding: 16px; border-radius: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div>
             <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR & AUTO-STOP SYNC (NO FIREBASE)</h3>
-            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">External host ka end-of-meeting webhook browser mein nahi aata, isliye JWT <code>exp</code> / timer aur same-browser <code>LIVE_ENDED</code> event se auto-stop armed rahega.</p>
+            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Backend <code>/api/live-session/start</code> &amp; <code>/stop</code> ke saath connected hai, plus JWT <code>exp</code> / timer auto-stop armed rahega.</p>
           </div>
           <span id="livePanelBadge" style="padding: 5px 12px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: bold; background: #1e293b; color: #94a3b8; border: 1px solid #334155;">
             STATUS: OFFLINE
@@ -653,9 +653,11 @@
     const db = getFirestore(app);
 
     // =========================================================
-    // LIVE SESSION LOCALSTORAGE + AUTO-STOP + BROADCAST SYNC
+    // LIVE SESSION BACKEND + LOCALSTORAGE + AUTO-STOP + BROADCAST SYNC
     // =========================================================
     const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
+    const LIVE_PANEL_KEY = "Hima Phantom 74";
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
@@ -680,6 +682,27 @@
       if (liveAutoStopTimer) {
         clearTimeout(liveAutoStopTimer);
         liveAutoStopTimer = null;
+      }
+    }
+
+    async function pushLiveStateToBackend(endpoint, payload = null) {
+      try {
+        const opts = {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-panel-key": LIVE_PANEL_KEY
+          }
+        };
+        if (payload) opts.body = JSON.stringify(payload);
+        const res = await fetch(`${LIVE_API_BASE}${endpoint}`, opts);
+        if (!res.ok) {
+          return { ok: false, status: res.status };
+        }
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, status: res.status, data };
+      } catch {
+        return { ok: false, status: 0 };
       }
     }
 
@@ -792,7 +815,7 @@
       showStatus(`[LIVE EXTRACTED] MN: ${mn || "-"} | PWD: ${pwd || "-"} | SDK: ${sdkKey ? "OK" : "MISSING"}`, Boolean(mn));
     };
 
-    window.startLiveSessionSync = () => {
+    window.startLiveSessionSync = async () => {
       const batch = document.getElementById("liveBatchSelect").value;
       const mn = document.getElementById("liveMnInput").value.trim();
       const pwd = document.getElementById("livePwdInput").value.trim();
@@ -801,6 +824,7 @@
       const userName = document.getElementById("liveUserNameInput").value.trim();
       const userEmail = document.getElementById("liveUserEmailInput").value.trim();
       const fallbackUrl = document.getElementById("liveFallbackInput").value.trim() || (mn ? `https://zoom.us/wc/join/${mn}` : "");
+      const durationMinutes = Number(document.getElementById("liveAutoStopMins")?.value || 120);
 
       if (!mn) {
         showStatus("[LIVE SYNC ERROR] Meeting ID (MN) is required to start live session.", false);
@@ -824,10 +848,20 @@
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
       armLiveAutoStop(record);
       refreshLivePanelBadge();
-      showStatus(`[LIVE ACTIVE] Session synced with auto-stop armed for [${batch.toUpperCase()}].`, true);
+
+      const apiRes = await pushLiveStateToBackend("/api/live-session/start", {
+        ...record,
+        durationMinutes: durationMinutes > 0 ? durationMinutes : 120
+      });
+
+      if (apiRes.ok) {
+        showStatus(`[LIVE ACTIVE] Backend synced (${apiRes.status}) & auto-stop armed for [${batch.toUpperCase()}].`, true);
+      } else {
+        showStatus(`[LIVE LOCAL ONLY] Backend POST failed (HTTP ${apiRes.status || "ERR"}). Check panel key / CORS on ${LIVE_API_BASE}.`, false);
+      }
     };
 
-    window.stopLiveSessionSync = (reason = "Manual stop") => {
+    window.stopLiveSessionSync = async (reason = "Manual stop") => {
       clearLiveAutoStopTimer();
       const prev = (() => {
         try { return JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY) || "{}"); } catch { return {}; }
@@ -840,7 +874,13 @@
       localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(record));
       liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
       refreshLivePanelBadge();
-      showStatus(`[LIVE OFFLINE] ${reason}. batch-mode ribbon disabled.`, true);
+
+      const apiRes = await pushLiveStateToBackend("/api/live-session/stop");
+      if (apiRes.ok) {
+        showStatus(`[LIVE OFFLINE] ${reason}. Backend synced (${apiRes.status}).`, true);
+      } else {
+        showStatus(`[LIVE OFFLINE LOCAL] ${reason}. Backend stop failed (HTTP ${apiRes.status || "ERR"}).`, false);
+      }
     };
 
     // Direct Bot -> Group Notification Hook (PAID SQUADRONS + FREE VAULT)
