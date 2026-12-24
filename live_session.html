@@ -15,20 +15,25 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) — v3.13.0 (sequential, no defer) -->
+  <!-- Zoom Meeting SDK (Web) — single-version sequential load (no defer) -->
   <script>
-    const ZOOM_SDK_VER = "3.13.0";
+    const ZOOM_SDK_VER = "5.0.2";
     document.write(
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
     );
+    const zoomLibs = [
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react-dom.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux-thunk.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/lodash.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/zoom-meeting-${ZOOM_SDK_VER}.min.js`
+    ];
+    for (const src of zoomLibs) {
+      document.write(`<script src="${src}"><\/script>`);
+    }
   </script>
-  <script src="https://source.zoom.us/3.13.0/lib/vendor/react.min.js"></script>
-  <script src="https://source.zoom.us/3.13.0/lib/vendor/react-dom.min.js"></script>
-  <script src="https://source.zoom.us/3.13.0/lib/vendor/redux.min.js"></script>
-  <script src="https://source.zoom.us/3.13.0/lib/vendor/redux-thunk.min.js"></script>
-  <script src="https://source.zoom.us/3.13.0/lib/vendor/lodash.min.js"></script>
-  <script src="https://source.zoom.us/3.13.0/zoom-meeting-3.13.0.min.js"></script>
 
   <style>
     *, *::before, *::after {
