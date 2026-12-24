@@ -15,20 +15,20 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) — v6.10.5 (sequential, no defer to avoid webSdkJob tasks error) -->
+  <!-- Zoom Meeting SDK (Web) — v3.13.0 (sequential, no defer) -->
   <script>
-    const ZOOM_SDK_VER = "6.10.5";
+    const ZOOM_SDK_VER = "3.13.0";
     document.write(
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
     );
   </script>
-  <script src="https://source.zoom.us/6.10.5/lib/vendor/react.min.js"></script>
-  <script src="https://source.zoom.us/6.10.5/lib/vendor/react-dom.min.js"></script>
-  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux.min.js"></script>
-  <script src="https://source.zoom.us/6.10.5/lib/vendor/redux-thunk.min.js"></script>
-  <script src="https://source.zoom.us/6.10.5/lib/vendor/lodash.min.js"></script>
-  <script src="https://source.zoom.us/6.10.5/zoom-meeting-6.10.5.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/lib/vendor/react.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/lib/vendor/react-dom.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/lib/vendor/redux.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/lib/vendor/redux-thunk.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/lib/vendor/lodash.min.js"></script>
+  <script src="https://source.zoom.us/3.13.0/zoom-meeting-3.13.0.min.js"></script>
 
   <style>
     *, *::before, *::after {
@@ -329,13 +329,10 @@
           </div>
 
           <p class="font-body text-xs text-slate-300 mb-4" id="posterNote">
-            Tap Continue to resume the live class.
+            Tap Continue to join the live class.
           </p>
 
           <button type="button" class="continue-btn" id="btnContinue">Continue</button>
-          <button type="button" class="ctrl-btn w-full mt-2.5 py-2.5 hidden" id="btnFallbackJoin">
-            Limited Emergency Fallback (No Share)
-          </button>
           <button type="button" class="ctrl-btn danger w-full mt-2.5 py-2.5" id="posterExit">Exit Class</button>
         </div>
       </div>
@@ -345,7 +342,6 @@
   <script>
     const LIVE_ENV_KEY = "tp_live_env_v1";
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
-    const FALLBACK_GRANT_KEY = "tp_fb_grant_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const EXIT_TARGET = "batch-mode.html";
     const SDK_LIB_BASE = `https://source.zoom.us/${ZOOM_SDK_VER}/lib`;
@@ -357,14 +353,9 @@
     let micEnabled = true;
     let camEnabled = true;
     let sdkPrepared = false;
+    let sdkInitialized = false;
     let joinTimeoutId = null;
     let isJoining = false;
-    let retryUsed = false;
-
-    // Closure-scoped fallback vault (not exposed on window or DOM attributes)
-    const fallbackVault = new WeakMap();
-    let activeFallbackToken = null;
-    let fallbackUsesLeft = 0;
 
     const statusChip = document.getElementById("statusChip");
     const statusDot = document.getElementById("statusDot");
@@ -372,7 +363,6 @@
     const posterLayer = document.getElementById("posterLayer");
     const posterNote = document.getElementById("posterNote");
     const btnContinue = document.getElementById("btnContinue");
-    const btnFallbackJoin = document.getElementById("btnFallbackJoin");
 
     function clearJoinTimeout() {
       if (joinTimeoutId) {
@@ -425,7 +415,6 @@
             sig: String(parsed.sig || "").trim(),
             userName: String(parsed.userName || "").trim(),
             userEmail: String(parsed.userEmail || "").trim(),
-            fallbackUrl: String(parsed.fallbackUrl || "").trim(),
             epoch: parsed.epoch !== undefined ? Number(parsed.epoch) : undefined
           };
         }
@@ -438,7 +427,6 @@
           sig: String(env.sig || "").trim(),
           userName: String(env.userName || "").trim(),
           userEmail: String(env.userEmail || "").trim(),
-          fallbackUrl: String(env.fallbackUrl || "").trim(),
           epoch: env.epoch !== undefined ? Number(env.epoch) : undefined
         };
       } catch {
@@ -462,6 +450,32 @@
       ).trim();
     }
 
+    function resolveSavedProfileEmail(cfg) {
+      const emailVal = (
+        cfg?.userEmail ||
+        localStorage.getItem("phantom_user_email") ||
+        localStorage.getItem("phantom_email") ||
+        sessionStorage.getItem("phantom_user_email") ||
+        sessionStorage.getItem("phantom_email") ||
+        ""
+      ).trim();
+      if (emailVal) return emailVal;
+
+      try {
+        const uid = (localStorage.getItem("phantom_uid") || "").trim();
+        if (uid) {
+          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
+            const found = String(data?.email || data?.userEmail || "").trim();
+            if (found) return found;
+          }
+        }
+      } catch {}
+      return "Not provided";
+    }
+
     function resolveSavedProfileName(cfg) {
       const directKeys = [
         "phantom_user_name",
@@ -474,7 +488,6 @@
         "profileName",
         "fullName"
       ];
-
       for (const k of directKeys) {
         const v = (localStorage.getItem(k) || sessionStorage.getItem(k) || "").trim();
         if (v) return v;
@@ -514,95 +527,13 @@
       if (emailVal && emailVal !== "Not provided" && emailVal.includes("@")) {
         return emailVal.split("@")[0];
       }
-
       return "Not set";
     }
 
-    function resolveSavedProfileEmail(cfg) {
-      const emailVal = (
-        cfg?.userEmail ||
-        localStorage.getItem("phantom_user_email") ||
-        localStorage.getItem("phantom_email") ||
-        sessionStorage.getItem("phantom_user_email") ||
-        sessionStorage.getItem("phantom_email") ||
-        ""
-      ).trim();
-
-      if (emailVal) return emailVal;
-
-      try {
-        const uid = (localStorage.getItem("phantom_uid") || "").trim();
-        if (uid) {
-          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
-          if (rawCache) {
-            const parsed = JSON.parse(rawCache);
-            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
-            const found = String(data?.email || data?.userEmail || "").trim();
-            if (found) return found;
-          }
-        }
-      } catch {}
-
-      return "Not provided";
-    }
-
     function hydrateIdentityPoster(cfg) {
-      const nameVal = resolveSavedProfileName(cfg);
-      const emailVal = resolveSavedProfileEmail(cfg);
-
-      document.getElementById("cadetNameVal").textContent = nameVal || "Not set";
-      document.getElementById("cadetEmailVal").textContent = emailVal || "Not provided";
+      document.getElementById("cadetNameVal").textContent = resolveSavedProfileName(cfg);
+      document.getElementById("cadetEmailVal").textContent = resolveSavedProfileEmail(cfg);
     }
-
-    function armFallbackGrant(cfg) {
-      const url = String(cfg?.fallbackUrl || "").trim();
-      if (!/^https?:\/\//i.test(url)) {
-        activeFallbackToken = null;
-        fallbackUsesLeft = 0;
-        btnFallbackJoin.classList.add("hidden");
-        return;
-      }
-      const tokenObj = { id: crypto?.randomUUID?.() || String(Date.now()) };
-      fallbackVault.set(tokenObj, {
-        url,
-        expiresAt: Date.now() + 10000
-      });
-      activeFallbackToken = tokenObj;
-      fallbackUsesLeft = 1;
-    }
-
-    function revealFallbackButton() {
-      if (!activeFallbackToken || fallbackUsesLeft <= 0) return;
-      btnFallbackJoin.disabled = false;
-      btnFallbackJoin.textContent = "Limited Emergency Fallback (1x / 10s)";
-      btnFallbackJoin.classList.remove("hidden");
-    }
-
-    btnFallbackJoin.addEventListener("click", () => {
-      if (!activeFallbackToken || fallbackUsesLeft <= 0) {
-        btnFallbackJoin.disabled = true;
-        btnFallbackJoin.textContent = "Fallback Limit Reached";
-        return;
-      }
-      const entry = fallbackVault.get(activeFallbackToken);
-      if (!entry || Date.now() > entry.expiresAt) {
-        fallbackVault.delete(activeFallbackToken);
-        activeFallbackToken = null;
-        btnFallbackJoin.disabled = true;
-        btnFallbackJoin.textContent = "Fallback Expired";
-        return;
-      }
-      fallbackUsesLeft = 0;
-      fallbackVault.delete(activeFallbackToken);
-      activeFallbackToken = null;
-      btnFallbackJoin.disabled = true;
-      btnFallbackJoin.textContent = "Opening (No Share)...";
-      try {
-        sessionStorage.setItem(FALLBACK_GRANT_KEY, String(Date.now()));
-      } catch {}
-      // Same-tab controlled navigation (avoids target="_blank" & opener sharing)
-      window.location.replace(entry.url);
-    });
 
     async function loadSessionConfig() {
       try {
@@ -613,20 +544,19 @@
           if (cfg && typeof cfg === "object") {
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
-            armFallbackGrant(cfg);
 
             const localEpoch = getLocalJwtEpoch();
             const epochValid = cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
 
             if (cfg.isLive && cfg.mn && epochValid) {
               setStatus("LIVE READY", true);
-              posterNote.textContent = "Session verified. Tap Continue to resume the live class.";
+              posterNote.textContent = "Session verified. Tap Continue to join the embedded class.";
               btnContinue.disabled = false;
               return;
             }
             if (cfg.isLive && cfg.mn && !epochValid) {
               setStatus("REVOKED", false);
-              posterNote.textContent = "Previous session/JWT was revoked. Ask admin to start a fresh session.";
+              posterNote.textContent = "Session/JWT revoked. Ask admin to start a fresh session.";
               btnContinue.disabled = true;
               return;
             }
@@ -635,7 +565,6 @@
       } catch {}
 
       hydrateIdentityPoster(null);
-      armFallbackGrant(null);
       setStatus("STANDBY", false);
       posterNote.textContent = "No active live class right now.";
       btnContinue.disabled = true;
@@ -665,76 +594,31 @@
       posterLayer.classList.remove("hidden");
     }
 
-    function attemptZoomJoin(cfg, isRetry = false) {
+    function doZoomJoin(cfg) {
       const resolvedName = resolveSavedProfileName(cfg);
       const resolvedEmail = resolveSavedProfileEmail(cfg);
 
-      clearJoinTimeout();
-      joinTimeoutId = setTimeout(() => {
-        if (!isRetry && !retryUsed) {
-          retryUsed = true;
-          posterNote.textContent = "Handshake slow — retrying embedded stream...";
-          attemptZoomJoin(cfg, true);
-          return;
+      window.ZoomMtg.join({
+        signature: cfg.sig,
+        sdkKey: cfg.sdkKey,
+        meetingNumber: String(cfg.mn),
+        passWord: String(cfg.pwd || ""),
+        userName: resolvedName === "Not set" ? "Participant" : resolvedName,
+        userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail,
+        success: () => {
+          clearJoinTimeout();
+          isJoining = false;
+          setStatus("LIVE", true);
+          posterLayer.classList.add("hidden");
+        },
+        error: (err) => {
+          clearJoinTimeout();
+          isJoining = false;
+          console.error("Zoom join error:", err);
+          setStatus("RETRY NEEDED", false);
+          posterNote.textContent = `Embedded join failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
         }
-        isJoining = false;
-        setStatus("RETRY NEEDED", false);
-        posterNote.textContent = "Embedded SDK stalled (tasks/handshake timeout). Tap Continue to retry or use limited fallback.";
-        revealFallbackButton();
-      }, 20000);
-
-      try {
-        if (!sdkPrepared) {
-          window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
-          window.ZoomMtg.preLoadWasm();
-          window.ZoomMtg.prepareWebSDK();
-          sdkPrepared = true;
-        }
-
-        window.ZoomMtg.init({
-          leaveUrl: `${window.location.origin}/${getExitUrl()}`,
-          success: () => {
-            window.ZoomMtg.join({
-              signature: cfg.sig,
-              sdkKey: cfg.sdkKey,
-              meetingNumber: String(cfg.mn),
-              passWord: String(cfg.pwd || ""),
-              userName: resolvedName === "Not set" ? "Participant" : resolvedName,
-              userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail,
-              success: () => {
-                clearJoinTimeout();
-                isJoining = false;
-                retryUsed = false;
-                setStatus("LIVE", true);
-                posterLayer.classList.add("hidden");
-              },
-              error: (err) => {
-                clearJoinTimeout();
-                isJoining = false;
-                console.error("Zoom join error:", err);
-                setStatus("RETRY NEEDED", false);
-                posterNote.textContent = `SDK join failed (${err?.reason || err?.errorCode || "check console"}).`;
-                revealFallbackButton();
-              }
-            });
-          },
-          error: (err) => {
-            clearJoinTimeout();
-            isJoining = false;
-            console.error("Zoom init error:", err);
-            setStatus("RETRY NEEDED", false);
-            posterNote.textContent = `SDK init failed (${err?.reason || err?.errorCode || "check console"}).`;
-            revealFallbackButton();
-          }
-        });
-      } catch (err) {
-        clearJoinTimeout();
-        isJoining = false;
-        console.error("Zoom exception:", err);
-        setStatus("ERROR", false);
-        posterNote.textContent = "Stream error. Tap Continue to retry.";
-        revealFallbackButton();
-      }
+      });
     }
 
     function resumeLiveClass() {
@@ -753,23 +637,62 @@
 
       if (isJoining) return;
       isJoining = true;
-      retryUsed = false;
 
       hydrateIdentityPoster(cfg);
-      armFallbackGrant(cfg);
       posterLayer.classList.remove("hidden");
       posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
 
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
         isJoining = false;
-        posterNote.textContent = "SDK session unavailable. Check DevTools Console for 404/CDN errors.";
+        posterNote.textContent = "SDK unavailable. Check DevTools Console for script/CDN errors.";
         setStatus("SDK LOCKED", false);
-        revealFallbackButton();
         return;
       }
 
-      attemptZoomJoin(cfg, false);
+      clearJoinTimeout();
+      joinTimeoutId = setTimeout(() => {
+        isJoining = false;
+        setStatus("RETRY NEEDED", false);
+        posterNote.textContent = "Embedded SDK stalled. Tap Continue to retry.";
+      }, 25000);
+
+      try {
+        if (!sdkPrepared) {
+          window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
+          window.ZoomMtg.preLoadWasm();
+          window.ZoomMtg.prepareWebSDK();
+          sdkPrepared = true;
+        }
+
+        if (sdkInitialized) {
+          doZoomJoin(cfg);
+          return;
+        }
+
+        window.ZoomMtg.init({
+          leaveUrl: `${window.location.origin}/${getExitUrl()}`,
+          disableCORP: true,
+          isSupportAV: true,
+          success: () => {
+            sdkInitialized = true;
+            doZoomJoin(cfg);
+          },
+          error: (err) => {
+            clearJoinTimeout();
+            isJoining = false;
+            console.error("Zoom init error:", err);
+            setStatus("RETRY NEEDED", false);
+            posterNote.textContent = `Embedded init failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+          }
+        });
+      } catch (err) {
+        clearJoinTimeout();
+        isJoining = false;
+        console.error("Zoom exception:", err);
+        setStatus("ERROR", false);
+        posterNote.textContent = "Embedded stream error. Tap Continue to retry.";
+      }
     }
 
     btnContinue.addEventListener("click", resumeLiveClass);
