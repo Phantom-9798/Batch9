@@ -526,7 +526,7 @@
   </footer>
 
   <script>
-    // --- SCRAMBLED JSON ENVELOPE + PERSISTENT RIBBON SYNC (NO AUTO-DISABLE ON EXIT) ---
+    // --- SCRAMBLED JSON ENVELOPE + LIVE ADMIN SYNC (NO AUTO-DISABLE ON EXIT) ---
     const LIVE_ENV_KEY = "tp_live_env_v1";
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
@@ -647,17 +647,7 @@
         const decoded = decodeScrambledEnvelope(cfg);
         if (!decoded) return;
 
-        const localState = readEnvelopeLocally();
-        const localEpoch = getLocalJwtEpoch();
-        const backendEpochValid = decoded.epoch === undefined || Number(decoded.epoch) >= localEpoch;
-
-        // Keep local active ribbon enabled unless admin explicitly stopped/revoked (epoch bumped or no local active room)
-        if (!decoded.isLive && localState && localState.isLive && localState.ready && isBatchMatchingCurrent(localState.batch) && backendEpochValid) {
-          currentLiveEnvelope = localState;
-          syncLiveRibbon();
-          return;
-        }
-
+        // Always honor backend state (START = live, STOP/REVOKE = offline)
         storeEnvelopeLocally(cfg);
         currentLiveEnvelope = decoded;
         syncLiveRibbon();
@@ -703,10 +693,13 @@
 
     // Only Admin Panel LIVE_UPDATED changes the ribbon; LIVE_ENDED from player does NOT disable it
     liveBroadcast?.addEventListener("message", (ev) => {
-      if (ev.data?.type === "LIVE_UPDATED" && ev.data.record) {
-        storeEnvelopeLocally(ev.data.record);
-        currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false, epoch: 0 };
+      if (ev.data?.type === "LIVE_UPDATED") {
+        if (ev.data.record) {
+          storeEnvelopeLocally(ev.data.record);
+          currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false, epoch: 0 };
+        }
         syncLiveRibbon();
+        fetchBackendLiveSessionOnce();
       }
     });
 
