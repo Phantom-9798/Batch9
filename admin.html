@@ -103,6 +103,7 @@
     .tab-btn.active-uploader { color: #60a5fa; border-bottom-color: #60a5fa; }
     .tab-btn.active-manager { color: #f87171; border-bottom-color: #f87171; }
     .tab-btn.active-expiry { color: #f59e0b; border-bottom-color: #f59e0b; }
+    .tab-btn.active-live { color: #fde047; border-bottom-color: #fde047; }
     
     .action-btn {
       width: 100%;
@@ -206,6 +207,7 @@
         <button id="uploaderTabBtn" onclick="switchMode('uploader')" class="tab-btn">[4] TEST UPLOADER</button>
         <button id="managerTabBtn" onclick="switchMode('manager')" class="tab-btn">[5] PURGE MANAGER</button>
         <button id="expiryTabBtn" onclick="switchMode('expiry')" class="tab-btn">[6] BATCH EXPIRY & MIGRATION</button>
+        <button id="liveTabBtn" onclick="switchMode('live')" class="tab-btn">[7] LIVE SESSION</button>
       </div>
 
       <!-- ================= MODE 1: SINGLE LECTURE ================= -->
@@ -538,6 +540,86 @@
         </div>
       </div>
 
+      <!-- ================= MODE 7: LIVE SESSION (LOCALSTORAGE + BROADCAST SYNC, NO FIREBASE) ================= -->
+      <div id="liveSection" class="hidden">
+        <div style="background: rgba(120, 53, 15, 0.28); border: 1px solid rgba(250, 204, 21, 0.55); padding: 16px; border-radius: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR & SYNC (NO FIREBASE)</h3>
+            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Raw Zoom snippet paste karo, decode karke neeche fields mein bharo, aur <b>START LIVE SESSION</b> se <code>batch-mode.html</code> ribbon ko instant live karo.</p>
+          </div>
+          <span id="livePanelBadge" style="padding: 5px 12px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: bold; background: #1e293b; color: #94a3b8; border: 1px solid #334155;">
+            STATUS: OFFLINE
+          </span>
+        </div>
+
+        <div>
+          <label>PASTE RAW ZOOM SNIPPET (MN, PWD / atob, SDK_KEY, SIG)</label>
+          <textarea id="liveRawSnippet" rows="6" placeholder="Const MN = '82405695651';&#10;const SDK_KEY = 'oi90s3OySe6B_Wl62DlKWA';&#10;const PWD = atob('NzUyODcz');&#10;const SIG = 'eyJ...';" style="font-family: monospace; color: #fde047; font-size: 12px;"></textarea>
+        </div>
+
+        <button type="button" onclick="parseLiveSnippetIntoFields()" class="action-btn" style="background: #eab308; color: #000; margin-top: 0; margin-bottom: 16px;">
+          DECODE & EXTRACT SNIPPET FIELDS
+        </button>
+
+        <div class="grid-3">
+          <div>
+            <label>TARGET SQUADRON / BATCH</label>
+            <select id="liveBatchSelect" style="color: #fde047;">
+              <option value="cds">CDS (Default)</option>
+              <option value="cds-kilo">CDS OTA (cds-kilo)</option>
+              <option value="cds-math">CDS Maths (cds-math)</option>
+              <option value="nda">NDA (nda)</option>
+              <option value="afcat">AFCAT (afcat)</option>
+              <option value="capf">CAPF (capf)</option>
+            </select>
+          </div>
+          <div>
+            <label>MEETING ID (MN)</label>
+            <input id="liveMnInput" type="text" placeholder="e.g. 82405695651" style="font-family: monospace; color: #34d399;">
+          </div>
+          <div>
+            <label>DECODED PASSCODE (PWD)</label>
+            <input id="livePwdInput" type="text" placeholder="Decoded passcode" style="font-family: monospace; color: #34d399;">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label>SDK KEY</label>
+            <input id="liveSdkKeyInput" type="text" placeholder="SDK Key" style="font-family: monospace;">
+          </div>
+          <div>
+            <label>FALLBACK URL (AUTO / EDITABLE)</label>
+            <input id="liveFallbackInput" type="text" placeholder="https://zoom.us/wc/join/..." style="font-family: monospace;">
+          </div>
+        </div>
+
+        <div>
+          <label>JWT SIGNATURE (SIG — 2HR WINDOW / REFERENCE)</label>
+          <textarea id="liveSigInput" rows="3" placeholder="eyJhbGciOiJIUzI1NiIs..." style="font-family: monospace; font-size: 12px;"></textarea>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label>USER NAME (OPTIONAL)</label>
+            <input id="liveUserNameInput" type="text" placeholder="Cadet / Raj sinha">
+          </div>
+          <div>
+            <label>USER EMAIL (OPTIONAL)</label>
+            <input id="liveUserEmailInput" type="email" placeholder="cadet@example.com">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <button type="button" onclick="startLiveSessionSync()" class="action-btn" style="background: #10b981; color: #000;">
+            ▶ START LIVE SESSION (SYNC BATCH-MODE)
+          </button>
+          <button type="button" onclick="stopLiveSessionSync()" class="action-btn" style="background: #dc2626; color: #fff;">
+            ■ STOP LIVE SESSION (SET OFFLINE)
+          </button>
+        </div>
+      </div>
+
       <div id="statusMessage" class="hidden" style="margin-top: 16px; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px;"></div>
 
     </div>
@@ -565,6 +647,140 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+
+    // =========================================================
+    // LIVE SESSION LOCALSTORAGE + BROADCAST SYNC (NO FIREBASE)
+    // =========================================================
+    const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    const liveChannel = ("BroadcastChannel" in window)
+      ? new BroadcastChannel("teamphantom_live_channel")
+      : null;
+
+    function refreshLivePanelBadge() {
+      const badge = document.getElementById("livePanelBadge");
+      if (!badge) return;
+      try {
+        const raw = localStorage.getItem(LIVE_STORAGE_KEY);
+        const cfg = raw ? JSON.parse(raw) : null;
+        if (cfg && cfg.isLive && cfg.mn) {
+          badge.textContent = `STATUS: LIVE (${String(cfg.batch || "cds").toUpperCase()} • ${cfg.mn})`;
+          badge.style.background = "rgba(250, 204, 21, 0.2)";
+          badge.style.color = "#fde047";
+          badge.style.borderColor = "#facc15";
+        } else {
+          badge.textContent = "STATUS: OFFLINE";
+          badge.style.background = "#1e293b";
+          badge.style.color = "#94a3b8";
+          badge.style.borderColor = "#334155";
+        }
+      } catch {
+        badge.textContent = "STATUS: OFFLINE";
+      }
+    }
+
+    function hydrateLiveFieldsFromStorage() {
+      try {
+        const raw = localStorage.getItem(LIVE_STORAGE_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (!cfg) return;
+        if (cfg.batch) document.getElementById("liveBatchSelect").value = cfg.batch;
+        if (cfg.mn) document.getElementById("liveMnInput").value = cfg.mn;
+        if (cfg.pwd) document.getElementById("livePwdInput").value = cfg.pwd;
+        if (cfg.sdkKey) document.getElementById("liveSdkKeyInput").value = cfg.sdkKey;
+        if (cfg.sig) document.getElementById("liveSigInput").value = cfg.sig;
+        if (cfg.userName) document.getElementById("liveUserNameInput").value = cfg.userName;
+        if (cfg.userEmail) document.getElementById("liveUserEmailInput").value = cfg.userEmail;
+        if (cfg.fallbackUrl) document.getElementById("liveFallbackInput").value = cfg.fallbackUrl;
+      } catch {}
+    }
+
+    window.parseLiveSnippetIntoFields = () => {
+      const raw = document.getElementById("liveRawSnippet")?.value || "";
+      if (!raw.trim()) {
+        showStatus("[LIVE EXTRACTOR] Paste a raw Zoom snippet first.", false);
+        return;
+      }
+      const clean = raw.replace(/\bConst\b/g, "const");
+      const mn = (clean.match(/\bMN\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+      const sdkKey = (clean.match(/\bSDK_KEY\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+      const sig = (clean.match(/\bSIG\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+      const userName = (clean.match(/\bUSER_NAME\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+      const userEmail = (clean.match(/\bUSER_EMAIL\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+
+      let pwd = (clean.match(/\bPWD\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
+      const b64Match = clean.match(/atob\(\s*['"]([^'"]+)['"]\s*\)/)?.[1]?.trim();
+      if (!pwd && b64Match) {
+        try { pwd = atob(b64Match); } catch { pwd = ""; }
+      }
+
+      const batchMatch = clean.match(/encodeURIComponent\(\s*['"]([^'"]+)['"]\s*\)/)?.[1]?.trim();
+      if (batchMatch) {
+        const batchSel = document.getElementById("liveBatchSelect");
+        if (Array.from(batchSel.options).some(o => o.value === batchMatch)) {
+          batchSel.value = batchMatch;
+        }
+      }
+
+      document.getElementById("liveMnInput").value = mn;
+      document.getElementById("livePwdInput").value = pwd;
+      document.getElementById("liveSdkKeyInput").value = sdkKey;
+      document.getElementById("liveSigInput").value = sig;
+      document.getElementById("liveUserNameInput").value = userName;
+      document.getElementById("liveUserEmailInput").value = userEmail;
+      document.getElementById("liveFallbackInput").value = mn ? `https://zoom.us/wc/join/${mn}` : "";
+
+      showStatus(`[LIVE EXTRACTED] MN: ${mn || "-"} | PWD: ${pwd || "-"} | SDK: ${sdkKey ? "OK" : "MISSING"}`, Boolean(mn));
+    };
+
+    window.startLiveSessionSync = () => {
+      const batch = document.getElementById("liveBatchSelect").value;
+      const mn = document.getElementById("liveMnInput").value.trim();
+      const pwd = document.getElementById("livePwdInput").value.trim();
+      const sdkKey = document.getElementById("liveSdkKeyInput").value.trim();
+      const sig = document.getElementById("liveSigInput").value.trim();
+      const userName = document.getElementById("liveUserNameInput").value.trim();
+      const userEmail = document.getElementById("liveUserEmailInput").value.trim();
+      const fallbackUrl = document.getElementById("liveFallbackInput").value.trim() || (mn ? `https://zoom.us/wc/join/${mn}` : "");
+
+      if (!mn) {
+        showStatus("[LIVE SYNC ERROR] Meeting ID (MN) is required to start live session.", false);
+        return;
+      }
+
+      const record = {
+        isLive: true,
+        updatedAt: Date.now(),
+        batch,
+        mn,
+        pwd,
+        sdkKey,
+        sig,
+        userName,
+        userEmail,
+        fallbackUrl
+      };
+
+      localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(record));
+      liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
+      refreshLivePanelBadge();
+      showStatus(`[LIVE ACTIVE] Session synced to localStorage & BroadcastChannel for [${batch.toUpperCase()}].`, true);
+    };
+
+    window.stopLiveSessionSync = () => {
+      const prev = (() => {
+        try { return JSON.parse(localStorage.getItem(LIVE_STORAGE_KEY) || "{}"); } catch { return {}; }
+      })();
+      const record = {
+        ...prev,
+        isLive: false,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(record));
+      liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
+      refreshLivePanelBadge();
+      showStatus("[LIVE OFFLINE] Live session stopped and batch-mode ribbon disabled.", true);
+    };
 
     // Direct Bot -> Group Notification Hook (PAID SQUADRONS + FREE VAULT)
     const NOTIFY_LECTURE_URL = "https://p53j8b.bot-keep.xyz/notify-lecture";
@@ -1034,6 +1250,8 @@
         document.getElementById("authGate").classList.add("hidden");
         document.getElementById("adminConsole").classList.remove("hidden");
         refreshExpiryAndMigrationUI();
+        hydrateLiveFieldsFromStorage();
+        refreshLivePanelBadge();
       } catch (err) {
         alert("AUTH ERROR: " + (err && err.message ? err.message : "Firebase Auth sign-in failed"));
       } finally {
@@ -1063,6 +1281,7 @@
       const uploaderSec = document.getElementById("uploaderSection");
       const managerSec = document.getElementById("managerSection");
       const expirySec = document.getElementById("expirySection");
+      const liveSec = document.getElementById("liveSection");
       
       const sBtn = document.getElementById("singleTabBtn");
       const bBtn = document.getElementById("bulkTabBtn");
@@ -1070,6 +1289,7 @@
       const uBtn = document.getElementById("uploaderTabBtn");
       const mBtn = document.getElementById("managerTabBtn");
       const xBtn = document.getElementById("expiryTabBtn");
+      const lBtn = document.getElementById("liveTabBtn");
 
       singleSec.classList.add("hidden");
       bulkSec.classList.add("hidden");
@@ -1077,6 +1297,7 @@
       uploaderSec.classList.add("hidden");
       managerSec.classList.add("hidden");
       expirySec.classList.add("hidden");
+      liveSec.classList.add("hidden");
       
       sBtn.className = "tab-btn";
       bBtn.className = "tab-btn";
@@ -1084,6 +1305,7 @@
       uBtn.className = "tab-btn";
       mBtn.className = "tab-btn";
       xBtn.className = "tab-btn";
+      lBtn.className = "tab-btn";
 
       if (mode === 'single') {
         singleSec.classList.remove("hidden");
@@ -1105,6 +1327,11 @@
         expirySec.classList.remove("hidden");
         xBtn.className = "tab-btn active-expiry";
         refreshExpiryAndMigrationUI();
+      } else if (mode === 'live') {
+        liveSec.classList.remove("hidden");
+        lBtn.className = "tab-btn active-live";
+        hydrateLiveFieldsFromStorage();
+        refreshLivePanelBadge();
       }
     };
 
