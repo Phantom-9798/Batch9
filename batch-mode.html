@@ -111,13 +111,11 @@
         return false;
       }
 
-      // Single Device Guard (Takeover by another device)
       if (data.activeSession && localToken && data.activeSession !== localToken) {
         triggerOtherDeviceLogout();
         return false;
       }
 
-      // Status verification
       if (data.status !== "active") {
         cleanupCadetWatch();
         alert("Notice: Cadet account is currently not active.");
@@ -127,7 +125,6 @@
         return false;
       }
 
-      // Batch Enrollment Check (Individual batch keys only)
       const allowedBatches = Array.isArray(data.allowedBatches)
         ? data.allowedBatches.map(b => String(b).toLowerCase().trim())
         : [];
@@ -138,7 +135,6 @@
         return false;
       }
 
-      // Set UI Header
       const displayLabel = BATCH_DISPLAY_NAMES[targetBatch] || targetBatch.toUpperCase();
       document.getElementById("batchBadge").innerText = `${displayLabel} SQUADRON`;
       document.getElementById("batchTitle").innerText = `${displayLabel} BATCH ACCESS`;
@@ -219,7 +215,6 @@
       font-weight: 700;
     }
 
-    /* Force Full Solid Rich Navy Blue Background */
     html, body {
       background-color: #020617 !important;
       background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
@@ -237,7 +232,6 @@
       width: 100%;
     }
 
-    /* Falling Stars & Small Bubbles Canvas Background */
     #starBubbleCanvas {
       position: fixed;
       top: 0;
@@ -343,58 +337,6 @@
       box-shadow: 0 0 24px rgba(250, 204, 21, 0.55);
     }
 
-    #phantomStudyTimerWidget {
-      position: fixed;
-      top: 15px;
-      right: 20px;
-      z-index: 99999;
-      background: rgba(4, 7, 13, 0.95);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
-      padding: 6px 12px;
-      border-radius: 10px;
-      font-family: 'Orbitron', sans-serif;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      backdrop-filter: blur(8px);
-    }
-    #phantomStudyTimerWidget .pulse-dot {
-      width: 8px;
-      height: 8px;
-      background-color: #ffd700;
-      border-radius: 50%;
-      animation: phantomPulse 1.5s infinite;
-    }
-    @keyframes phantomPulse {
-      0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #ffd700; }
-      100% { transform: scale(0.95); opacity: 0.8; }
-    }
-
-    #phantomFocusDock {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 99998;
-      background: rgba(6, 12, 30, 0.96);
-      border: 1px solid rgba(255, 215, 0, 0.5);
-      box-shadow: 0 0 25px rgba(0, 0, 0, 0.9);
-      padding: 8px 18px;
-      border-radius: 9999px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-family: 'Orbitron', sans-serif;
-      backdrop-filter: blur(10px);
-      font-size: 11px;
-      color: #ffd700;
-      font-weight: bold;
-      letter-spacing: 1px;
-    }
-
-    /* Reduced card size styling */
     .armor-panel-compact {
       background: rgba(6, 12, 30, 0.96);
       border: 2px solid rgba(255, 215, 0, 0.7);
@@ -435,7 +377,6 @@
       border-color: #fde047;
     }
 
-    /* IN-PAGE MY DOWNLOADS TAB PANEL */
     #myDownloadsTabPanel {
       display: none;
       width: 100%;
@@ -452,7 +393,7 @@
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
 
-  <!-- TOP HEADER (Full Width Fit) -->
+  <!-- TOP HEADER -->
   <header class="w-full pt-5 pb-3 px-6 border-b border-amber-500/20 bg-black/60 backdrop-blur-md sticky top-0 z-50">
     <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-4">
@@ -484,10 +425,9 @@
     </div>
   </header>
 
-  <!-- MAIN DEPLOYMENT SELECTION (Full Width & Balanced Screen Fit) -->
+  <!-- MAIN DEPLOYMENT SELECTION -->
   <main class="w-full max-w-5xl mx-auto px-6 py-8 flex-grow flex flex-col justify-center items-center">
 
-    <!-- TAB SWITCH BAR -->
     <div class="mode-switch-bar">
       <button type="button" id="tabBtnDeployment" onclick="closeMyDownloadsTab()" class="mode-tab-btn active">
         ⚡ SQUADRON MODES
@@ -497,7 +437,6 @@
       </button>
     </div>
 
-    <!-- IN-PAGE MY DOWNLOADS TAB SECTION -->
     <section id="myDownloadsTabPanel" class="armor-panel-compact">
       <div class="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-amber-500/25">
         <div>
@@ -519,7 +458,7 @@
     </section>
 
     <div id="batchModesContainer" class="w-full">
-      <!-- TOP LIVE SESSION RIBBON (Wide & Bold) -->
+      <!-- TOP LIVE SESSION RIBBON -->
       <div id="phantomLiveRibbon" class="phantom-live-ribbon" aria-live="polite">
         <div class="flex flex-col gap-2 min-w-0 flex-1">
           <div class="flex items-center gap-3 flex-wrap">
@@ -550,70 +489,50 @@
         </p>
       </div>
 
-      <!-- DUAL CARDS GRID (Full Width Balanced Fit) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
-        
-        <!-- FOLDER 1: LIVE BATCH -->
         <div onclick="window.selectMode('live')" class="armor-panel-compact hover:border-emerald-400 transition-all duration-300 cursor-pointer group flex flex-col justify-between relative overflow-hidden">
           <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-xl group-hover:bg-emerald-500/20 transition"></div>
-          
           <div>
             <div class="flex items-center justify-between mb-4">
-              <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center text-2xl text-emerald-400 group-hover:scale-110 transition duration-300">
-                ⚡
-              </div>
+              <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center text-2xl text-emerald-400 group-hover:scale-110 transition duration-300">⚡</div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-emerald-300 text-[10px] font-orbitron font-bold tracking-wider uppercase">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 LIVE STREAM
               </span>
             </div>
-
-            <h3 class="font-orbitron text-xl font-black text-white group-hover:text-emerald-400 transition mb-2">
-              LIVE BATCH
-            </h3>
+            <h3 class="font-orbitron text-xl font-black text-white group-hover:text-emerald-400 transition mb-2">LIVE BATCH</h3>
             <p class="text-[11px] text-neutral-300 font-body leading-relaxed mb-5">
               Access daily operational classes, real-time curriculum progression, daily assignments, and current syllabus walkthroughs.
             </p>
           </div>
-
           <button class="w-full py-2.5 bg-neutral-900 group-hover:bg-emerald-600 border border-emerald-500/40 group-hover:border-emerald-400 text-emerald-300 group-hover:text-black font-orbitron font-extrabold text-[11px] rounded-lg uppercase tracking-wider transition duration-300 phantom-btn">
             ENTER LIVE SQUADRON &rarr;
           </button>
         </div>
 
-        <!-- FOLDER 2: RECORDED BATCH -->
         <div onclick="window.selectMode('recorded')" class="armor-panel-compact hover:border-amber-400 transition-all duration-300 cursor-pointer group flex flex-col justify-between relative overflow-hidden">
           <div class="absolute top-0 right-0 w-24 h-24 bg-amber-400/10 rounded-full blur-xl group-hover:bg-amber-400/20 transition"></div>
-          
           <div>
             <div class="flex items-center justify-between mb-4">
-              <div class="w-11 h-11 rounded-xl bg-amber-400/10 border border-amber-500/40 flex items-center justify-center text-2xl text-amber-400 group-hover:scale-110 transition duration-300">
-                📁
-              </div>
+              <div class="w-11 h-11 rounded-xl bg-amber-400/10 border border-amber-500/40 flex items-center justify-center text-2xl text-amber-400 group-hover:scale-110 transition duration-300">📁</div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-950/80 border border-amber-500/60 text-amber-300 text-[10px] font-orbitron font-bold tracking-wider uppercase">
                 FULL VAULT
               </span>
             </div>
-
-            <h3 class="font-orbitron text-xl font-black text-white group-hover:text-amber-400 transition mb-2">
-              RECORDED BATCH
-            </h3>
+            <h3 class="font-orbitron text-xl font-black text-white group-hover:text-amber-400 transition mb-2">RECORDED BATCH</h3>
             <p class="text-[11px] text-neutral-300 font-body leading-relaxed mb-5">
               Comprehensive archive of pre-recorded full syllabus lectures, high-speed revision sessions, and chapter dossiers.
             </p>
           </div>
-
           <button class="w-full py-2.5 bg-neutral-900 group-hover:bg-gradient-to-r group-hover:from-amber-400 group-hover:to-yellow-400 border border-amber-500/40 group-hover:border-amber-400 text-amber-300 group-hover:text-black font-orbitron font-extrabold text-[11px] rounded-lg uppercase tracking-wider transition duration-300 phantom-btn">
             ACCESS COMPLETE VAULT &rarr;
           </button>
         </div>
-
       </div>
     </div>
 
   </main>
 
-  <!-- FOOTER -->
   <footer class="w-full bg-black/95 border-t border-amber-500/20 py-3 px-4 text-center">
     <p class="text-[10px] font-body text-neutral-400 tracking-wider">
       &copy; 2026 TEAM PHANTOM. MILITARY PRECISION PROTOCOL.
@@ -621,8 +540,9 @@
   </footer>
 
   <script>
-    // --- REAL-TIME LIVE SESSION RIBBON SYNC ---
+    // --- REAL-TIME LIVE SESSION RIBBON SYNC (BACKEND + LOCALSTORAGE + BROADCAST) ---
     const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const liveBroadcast = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
@@ -646,7 +566,8 @@
 
       const cfg = readLiveSessionState();
       const currentSq = getCurrentSquadronKey();
-      const batchMatch = !cfg?.batch || String(cfg.batch).toLowerCase().trim() === currentSq;
+      const cfgBatch = String(cfg?.batch || "").toLowerCase().trim();
+      const batchMatch = !cfgBatch || cfgBatch === "cds" || cfgBatch === currentSq;
       const isActive = Boolean(cfg && cfg.isLive && cfg.mn && batchMatch);
 
       ribbon.classList.toggle("is-live", isActive);
@@ -663,6 +584,18 @@
       }
     }
 
+    async function fetchBackendLiveSession() {
+      try {
+        const res = await fetch(`${LIVE_API_BASE}/api/live-session`, { cache: "no-store" });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (cfg && typeof cfg === "object") {
+          localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(cfg));
+          syncLiveRibbon();
+        }
+      } catch {}
+    }
+
     window.syncLiveRibbon = syncLiveRibbon;
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -676,6 +609,9 @@
         });
       }
       syncLiveRibbon();
+      fetchBackendLiveSession();
+      setInterval(fetchBackendLiveSession, 8000);
+      renderMyDownloadsTab();
     });
 
     window.addEventListener("storage", (e) => {
