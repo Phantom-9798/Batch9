@@ -15,15 +15,33 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) -->
-  <link type="text/css" rel="stylesheet" href="https://source.zoom.us/3.11.0/css/bootstrap.css" />
-  <link type="text/css" rel="stylesheet" href="https://source.zoom.us/3.11.0/css/react-select.css" />
-  <script src="https://source.zoom.us/3.11.0/lib/vendor/react.min.js" defer></script>
-  <script src="https://source.zoom.us/3.11.0/lib/vendor/react-dom.min.js" defer></script>
-  <script src="https://source.zoom.us/3.11.0/lib/vendor/redux.min.js" defer></script>
-  <script src="https://source.zoom.us/3.11.0/lib/vendor/redux-thunk.min.js" defer></script>
-  <script src="https://source.zoom.us/3.11.0/lib/vendor/lodash.min.js" defer></script>
-  <script src="https://source.zoom.us/3.11.0/zoom-meeting-3.11.0.min.js" defer></script>
+  <!-- Zoom Meeting SDK (Web) — Update ZOOM_SDK_VER if 3.11.0 is retired -->
+  <script>
+    const ZOOM_SDK_VER = "3.13.0";
+    document.write(
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
+    );
+  </script>
+  <script>
+    (() => {
+      const v = "3.13.0";
+      const libs = [
+        `https://source.zoom.us/${v}/lib/vendor/react.min.js`,
+        `https://source.zoom.us/${v}/lib/vendor/react-dom.min.js`,
+        `https://source.zoom.us/${v}/lib/vendor/redux.min.js`,
+        `https://source.zoom.us/${v}/lib/vendor/redux-thunk.min.js`,
+        `https://source.zoom.us/${v}/lib/vendor/lodash.min.js`,
+        `https://source.zoom.us/${v}/zoom-meeting-${v}.min.js`
+      ];
+      for (const src of libs) {
+        const s = document.createElement("script");
+        s.src = src;
+        s.defer = true;
+        document.head.appendChild(s);
+      }
+    })();
+  </script>
 
   <style>
     *, *::before, *::after {
@@ -341,6 +359,7 @@
     const LIVE_ENV_KEY = "tp_live_env_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const EXIT_TARGET = "batch-mode.html";
+    const SDK_LIB_BASE = `https://source.zoom.us/${ZOOM_SDK_VER}/lib`;
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
@@ -540,13 +559,13 @@
       setStatus("CONNECTING", true);
 
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
-        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration (SDK_KEY / SIG) or use Zoom Web Fallback.";
+        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration or use Zoom Web Fallback.";
         setStatus("SDK LOCKED", false);
         return;
       }
 
       try {
-        window.ZoomMtg.setZoomJSLib("https://source.zoom.us/3.11.0/lib", "/av");
+        window.ZoomMtg.setZoomJSLib(SDK_LIB_BASE, "/av");
         window.ZoomMtg.preLoadWasm();
         window.ZoomMtg.prepareWebSDK();
 
@@ -566,18 +585,18 @@
               },
               error: () => {
                 setStatus("RETRY NEEDED", false);
-                posterNote.textContent = "Unable to join right now. Tap Continue to retry or use Zoom Web Fallback.";
+                posterNote.textContent = "SDK version/join rejected. Tap Open Zoom Web Fallback or retry.";
               }
             });
           },
           error: () => {
             setStatus("RETRY NEEDED", false);
-            posterNote.textContent = "Unable to initialize stream. Tap Continue to retry or use Zoom Web Fallback.";
+            posterNote.textContent = "Unable to initialize stream. Tap Open Zoom Web Fallback or retry.";
           }
         });
       } catch {
         setStatus("ERROR", false);
-        posterNote.textContent = "Stream error. Tap Continue to retry or use Zoom Web Fallback.";
+        posterNote.textContent = "Stream error. Tap Open Zoom Web Fallback or retry.";
       }
     }
 
