@@ -265,54 +265,68 @@
     }
     .phantom-btn:active { transform: scale(0.96); }
 
-    /* Top Live Ribbon (Active Yellow Glow vs Offline Disabled) */
+    /* Top Live Ribbon (Wide, Bold, Active Yellow Glow vs Offline Disabled) */
     .phantom-live-ribbon {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 14px 20px;
-      margin-bottom: 20px;
-      border-radius: 14px;
-      border: 1.5px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.85);
+      gap: 20px;
+      padding: 22px 28px;
+      margin-bottom: 24px;
+      border-radius: 16px;
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.96));
       color: #94a3b8;
       transition: all 0.25s ease;
       flex-wrap: wrap;
     }
     .phantom-live-ribbon.is-live {
-      background: linear-gradient(135deg, rgba(120, 53, 15, 0.55), rgba(161, 98, 7, 0.35));
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.72), rgba(161, 98, 7, 0.45));
       border-color: #facc15;
       color: #fef9c3;
-      box-shadow: 0 0 28px rgba(250, 204, 21, 0.38), inset 0 0 16px rgba(253, 224, 71, 0.16);
+      box-shadow: 0 0 36px rgba(250, 204, 21, 0.48), inset 0 0 22px rgba(253, 224, 71, 0.22);
+    }
+    .phantom-live-heading {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(18px, 2.4vw, 28px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.15;
+      color: #e2e8f0;
+    }
+    .phantom-live-ribbon.is-live .phantom-live-heading {
+      color: #fde047;
+      text-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
     }
     .phantom-live-badge {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 4px 10px;
+      gap: 8px;
+      padding: 5px 12px;
       border-radius: 999px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
+      font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      background: rgba(30, 41, 59, 0.9);
+      background: rgba(30, 41, 59, 0.92);
       border: 1px solid rgba(148, 163, 184, 0.4);
       color: #94a3b8;
+      white-space: nowrap;
     }
     .phantom-live-ribbon.is-live .phantom-live-badge {
-      background: rgba(250, 204, 21, 0.18);
+      background: rgba(250, 204, 21, 0.22);
       border-color: #fde047;
-      color: #fde047;
+      color: #fef08a;
     }
     .phantom-live-join-btn {
-      padding: 10px 20px;
-      border-radius: 10px;
+      padding: 13px 26px;
+      border-radius: 12px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 900;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       border: 1px solid rgba(148, 163, 184, 0.35);
       background: rgba(30, 41, 59, 0.85);
@@ -326,7 +340,7 @@
       border-color: #fef08a;
       color: #020617;
       cursor: pointer;
-      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.55);
     }
 
     #phantomStudyTimerWidget {
@@ -505,16 +519,19 @@
     </section>
 
     <div id="batchModesContainer" class="w-full">
-      <!-- TOP LIVE SESSION RIBBON (Above Live & Recorded Cards) -->
+      <!-- TOP LIVE SESSION RIBBON (Wide & Bold) -->
       <div id="phantomLiveRibbon" class="phantom-live-ribbon" aria-live="polite">
-        <div class="flex items-center gap-3 min-w-0">
-          <span class="phantom-live-badge" id="phantomLiveBadge">
-            <span class="w-2 h-2 rounded-full bg-slate-400" id="phantomLiveDot"></span>
-            <span id="phantomLiveLabel">STANDBY</span>
-          </span>
-          <div class="text-xs sm:text-sm font-body" id="phantomLiveText">
-            Mentor is live now. Tap Join to watch the lecture.
+        <div class="flex flex-col gap-2 min-w-0 flex-1">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h3 class="phantom-live-heading">LIVE SESSION</h3>
+            <span class="phantom-live-badge" id="phantomLiveBadge">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-400" id="phantomLiveDot"></span>
+              <span id="phantomLiveLabel">NO LIVE SESSION NOW</span>
+            </span>
           </div>
+          <p class="text-sm sm:text-base font-body" id="phantomLiveText">
+            No active live class right now. Mentor is offline.
+          </p>
         </div>
         <button type="button" id="phantomLiveJoinBtn" class="phantom-live-join-btn" disabled>
           JOIN &rarr;
@@ -636,12 +653,12 @@
       joinBtn.disabled = !isActive;
 
       if (isActive) {
-        badge.textContent = "LIVE NOW";
-        dot.className = "w-2 h-2 rounded-full bg-yellow-300 animate-ping";
+        badge.textContent = "STREAMING LIVE NOW";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-yellow-300 animate-ping";
         text.textContent = "Mentor is live now. Tap Join to watch the lecture.";
       } else {
-        badge.textContent = "OFFLINE";
-        dot.className = "w-2 h-2 rounded-full bg-slate-400";
+        badge.textContent = "NO LIVE SESSION NOW";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
         text.textContent = "No active live class right now. Mentor is offline.";
       }
     }
