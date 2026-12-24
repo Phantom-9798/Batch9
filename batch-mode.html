@@ -41,7 +41,6 @@
       "cds": "CDS"
     };
 
-    // URL Parameters
     const urlParams = new URLSearchParams(window.location.search);
     targetBatch = (urlParams.get('batch') || 'cds').toLowerCase().trim();
     window.PHANTOM_ACTIVE_SQUADRON = targetBatch;
@@ -50,7 +49,6 @@
       localStorage.setItem("phantom_active_squadron", targetBatch);
     } catch (e) {}
 
-    // --- REAL-TIME CACHE HELPERS (NO TTL EXPIRY) ---
     function readSessionCache(key) {
       try {
         const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
@@ -147,7 +145,6 @@
       return true;
     }
 
-    // --- CUSTOM EMAIL OTP SESSION VALIDATION (REAL-TIME) ---
     const localUid = localStorage.getItem("phantom_uid");
     const localToken = localStorage.getItem("phantom_session_token");
     let modeRenderedOnce = false;
@@ -232,16 +229,6 @@
       width: 100%;
     }
 
-    #starBubbleCanvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 1;
-    }
-
     .font-stencil { font-family: 'Black Ops One', cursive; }
     .font-orbitron { font-family: 'Orbitron', sans-serif; font-weight: 900; }
     .font-body { font-family: 'Inter', sans-serif; font-weight: 700; }
@@ -259,7 +246,6 @@
     }
     .phantom-btn:active { transform: scale(0.96); }
 
-    /* Top Live Ribbon (Wide, Bold, Active Yellow Glow vs Offline Disabled) */
     .phantom-live-ribbon {
       width: 100%;
       display: flex;
@@ -458,7 +444,7 @@
     </section>
 
     <div id="batchModesContainer" class="w-full">
-      <!-- TOP LIVE SESSION RIBBON -->
+      <!-- TOP LIVE SESSION RIBBON (NO CREDENTIALS / NO IDs SHOWN) -->
       <div id="phantomLiveRibbon" class="phantom-live-ribbon" aria-live="polite">
         <div class="flex flex-col gap-2 min-w-0 flex-1">
           <div class="flex items-center gap-3 flex-wrap">
@@ -540,18 +526,58 @@
   </footer>
 
   <script>
-    // --- REAL-TIME LIVE SESSION RIBBON SYNC (BACKEND + LOCALSTORAGE + BROADCAST) ---
-    const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    // --- SCRAMBLED JSON ENVELOPE + BACKEND SYNC (NO CREDENTIALS RENDERED) ---
+    const LIVE_ENV_KEY = "tp_live_env_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const liveBroadcast = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    function readLiveSessionState() {
+    let currentLiveEnvelope = { active: false, batch: "cds" };
+
+    function decodeScrambledEnvelope(env) {
       try {
-        const raw = localStorage.getItem(LIVE_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) {
+        if (!env || typeof env !== "object") return null;
+        if (typeof env.bundle === "string" && env.bundle.length > 0) {
+          const rev = env.bundle.split("").reverse().join("");
+          const jsonStr = decodeURIComponent(escape(atob(rev)));
+          const parsed = JSON.parse(jsonStr);
+          return {
+            isLive: Boolean(parsed.state === 1 || parsed.isLive),
+            batch: String(parsed.sq || parsed.batch || "cds").toLowerCase().trim(),
+            ready: Boolean(parsed.room && parsed.room.length > 0)
+          };
+        }
+        return {
+          isLive: Boolean(env.isLive),
+          batch: String(env.batch || "cds").toLowerCase().trim(),
+          ready: Boolean(env.mn)
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    function storeEnvelopeLocally(payload) {
+      try {
+        const compact = {
+          state: payload?.isLive ? 1 : 0,
+          sq: String(payload?.batch || "cds").toLowerCase().trim(),
+          room: payload?.mn ? "ok" : "",
+          ts: Date.now()
+        };
+        const bundle = btoa(unescape(encodeURIComponent(JSON.stringify(compact)))).split("").reverse().join("");
+        const envelope = { v: 1, bundle, nonce: Math.random().toString(36).slice(2, 8) };
+        localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(envelope));
+      } catch {}
+    }
+
+    function readEnvelopeLocally() {
+      try {
+        const raw = localStorage.getItem(LIVE_ENV_KEY);
+        if (!raw) return null;
+        return decodeScrambledEnvelope(JSON.parse(raw));
+      } catch {
         return null;
       }
     }
@@ -564,11 +590,11 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (!ribbon || !badge || !dot || !text || !joinBtn) return;
 
-      const cfg = readLiveSessionState();
+      const state = currentLiveEnvelope?.ready ? currentLiveEnvelope : (readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false });
       const currentSq = getCurrentSquadronKey();
-      const cfgBatch = String(cfg?.batch || "").toLowerCase().trim();
+      const cfgBatch = String(state?.batch || "cds").toLowerCase().trim();
       const batchMatch = !cfgBatch || cfgBatch === "cds" || cfgBatch === currentSq;
-      const isActive = Boolean(cfg && cfg.isLive && cfg.mn && batchMatch);
+      const isActive = Boolean(state && state.isLive && state.ready && batchMatch);
 
       ribbon.classList.toggle("is-live", isActive);
       joinBtn.disabled = !isActive;
@@ -590,7 +616,12 @@
         if (!res.ok) return;
         const cfg = await res.json();
         if (cfg && typeof cfg === "object") {
-          localStorage.setItem(LIVE_STORAGE_KEY, JSON.stringify(cfg));
+          storeEnvelopeLocally(cfg);
+          currentLiveEnvelope = {
+            isLive: Boolean(cfg.isLive),
+            batch: String(cfg.batch || "cds").toLowerCase().trim(),
+            ready: Boolean(cfg.mn)
+          };
           syncLiveRibbon();
         }
       } catch {}
@@ -602,8 +633,8 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (joinBtn) {
         joinBtn.addEventListener("click", () => {
-          const cfg = readLiveSessionState();
-          if (!cfg || !cfg.isLive || !cfg.mn) return;
+          const state = currentLiveEnvelope?.ready ? currentLiveEnvelope : readEnvelopeLocally();
+          if (!state || !state.isLive || !state.ready) return;
           const sq = encodeURIComponent(getCurrentSquadronKey());
           window.location.href = `live_session.html?batch=${sq}`;
         });
@@ -615,18 +646,24 @@
     });
 
     window.addEventListener("storage", (e) => {
-      if (e.key === LIVE_STORAGE_KEY || e.key === "phantom_active_squadron") {
+      if (e.key === LIVE_ENV_KEY || e.key === "phantom_active_squadron") {
+        currentLiveEnvelope = readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false };
         syncLiveRibbon();
       }
     });
 
     liveBroadcast?.addEventListener("message", (ev) => {
-      if (ev.data?.type === "LIVE_UPDATED") {
+      if (ev.data?.type === "LIVE_UPDATED" && ev.data.record) {
+        storeEnvelopeLocally(ev.data.record);
+        currentLiveEnvelope = {
+          isLive: Boolean(ev.data.record.isLive),
+          batch: String(ev.data.record.batch || "cds").toLowerCase().trim(),
+          ready: Boolean(ev.data.record.mn)
+        };
         syncLiveRibbon();
       }
     });
 
-    // --- IN-PAGE MY DOWNLOADS TAB (Filtered strictly by current squadron) ---
     function getCurrentSquadronKey() {
       if (window.PHANTOM_ACTIVE_SQUADRON) {
         return String(window.PHANTOM_ACTIVE_SQUADRON).toLowerCase();
@@ -787,54 +824,34 @@
     (function() {
       const todayStr = new Date().toDateString();
       const lastDate = localStorage.getItem("phantom_study_date");
-      
       if (lastDate !== todayStr) {
         localStorage.setItem("phantom_study_date", todayStr);
         localStorage.setItem("phantom_daily_seconds", "0");
       }
-
       let totalSeconds = parseInt(localStorage.getItem("phantom_daily_seconds") || "0");
       let sessionSeconds = 0;
-
       setInterval(() => {
         totalSeconds++;
         sessionSeconds++;
         localStorage.setItem("phantom_daily_seconds", totalSeconds.toString());
-
         const hrs = Math.floor(totalSeconds / 3600);
         const mins = Math.floor((totalSeconds % 3600) / 60);
         const secs = totalSeconds % 60;
-        const displayStr = `${hrs.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`;
         const displayEl = document.getElementById("phantomTimerDisplay");
         if (displayEl) {
-          displayEl.innerText = displayStr;
+          displayEl.innerText = `${hrs.toString().padStart(2, '0')}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`;
         }
-
         const pHrs = Math.floor(sessionSeconds / 3600);
         const pMins = Math.floor((sessionSeconds % 3600) / 60);
         const pSecs = sessionSeconds % 60;
-        const pDisplayStr = pHrs > 0 
-          ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
-          : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
-        
         const autoPomoEl = document.getElementById("autoPomoDisplay");
         if (autoPomoEl) {
-          autoPomoEl.innerText = pDisplayStr;
+          autoPomoEl.innerText = pHrs > 0
+            ? `${pHrs}:${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`
+            : `${pMins.toString().padStart(2, '0')}:${pSecs.toString().padStart(2, '0')}`;
         }
       }, 1000);
     })();
-
-    window.addEventListener('load', () => {
-      const audio = document.getElementById("ambientAudio");
-      if (audio) {
-        audio.volume = 0.4;
-        audio.play().catch(() => {
-          document.addEventListener('click', () => {
-            audio.play().catch(() => {});
-          }, { once: true });
-        });
-      }
-    });
   </script>
 <script src="assets/js/phantom-ui.js" defer></script>
 </body>
