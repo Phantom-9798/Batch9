@@ -3,11 +3,10 @@
 <head>
   <script src="assets/js/phantom-security.js"></script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TEAM PHANTOM | Live Session</title>
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Military Fonts (Matched from Deployment Mode HTML) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -26,14 +25,16 @@
     }
 
     html, body {
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      min-height: 100dvh;
+      height: 100dvh;
       overflow: hidden;
       background-color: #020617 !important;
       background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
       color: #f8fafc !important;
       -webkit-user-select: none;
       user-select: none;
+      -webkit-text-size-adjust: 100%;
     }
 
     .font-stencil { font-family: 'Black Ops One', cursive; }
@@ -42,46 +43,46 @@
 
     .live-shell {
       display: grid;
-      grid-template-rows: 68px 1fr;
-      width: 100vw;
-      height: 100vh;
+      grid-template-rows: auto 1fr;
+      width: 100%;
+      height: 100dvh;
     }
 
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 0 18px;
-      background: rgba(2, 6, 23, 0.92);
-      border-bottom: 1px solid rgba(255, 215, 0, 0.28);
+      gap: 10px;
+      padding: 10px 14px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      background: rgba(2, 6, 23, 0.94);
+      border-bottom: 1px solid rgba(255, 215, 0, 0.3);
       backdrop-filter: blur(10px);
       z-index: 40;
+      flex-wrap: wrap;
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
     }
 
     .logo-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
       background: #020617;
       border: 1px solid rgba(255, 215, 0, 0.75);
       padding: 2px;
-      box-shadow: 0 0 16px rgba(255, 215, 0, 0.22);
       flex-shrink: 0;
     }
-
     .logo-box img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      border-radius: 7px;
+      border-radius: 6px;
     }
 
     .status-chip {
@@ -92,30 +93,29 @@
       border-radius: 999px;
       font-family: 'Orbitron', sans-serif;
       font-size: 10px;
-      letter-spacing: 0.08em;
       background: rgba(6, 12, 30, 0.95);
       border: 1px solid rgba(255, 215, 0, 0.45);
       color: #fde047;
       white-space: nowrap;
     }
-
     .status-chip.live {
-      border-color: rgba(52, 211, 153, 0.65);
+      border-color: rgba(52, 211, 153, 0.7);
       color: #6ee7b7;
     }
 
     .controls-bar {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: nowrap;
+      gap: 6px;
       overflow-x: auto;
+      max-width: 100%;
       scrollbar-width: none;
+      padding-bottom: 2px;
     }
     .controls-bar::-webkit-scrollbar { display: none; }
 
     .ctrl-btn {
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 8px;
       border: 1px solid rgba(255, 215, 0, 0.35);
       background: rgba(6, 12, 30, 0.95);
@@ -123,31 +123,22 @@
       font-family: 'Orbitron', sans-serif;
       font-size: 10px;
       font-weight: 800;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       cursor: pointer;
-      text-decoration: none;
       white-space: nowrap;
-      transition: all 0.2s ease;
+      flex-shrink: 0;
     }
-
-    .ctrl-btn:hover {
-      border-color: #38bdf8;
-      box-shadow: 0 0 14px rgba(14, 165, 233, 0.35);
-    }
-
     .ctrl-btn.primary {
-      background: linear-gradient(135deg, #059669, #10b981);
-      border-color: #34d399;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      border-color: #fef08a;
       color: #020617;
     }
-
     .ctrl-btn.danger {
-      background: rgba(127, 29, 29, 0.9);
+      background: rgba(127, 29, 29, 0.92);
       border-color: #f87171;
       color: #fecaca;
     }
-
     .ctrl-btn.muted {
       background: rgba(146, 64, 14, 0.85);
       border-color: #fbbf24;
@@ -158,6 +149,7 @@
       position: relative;
       width: 100%;
       height: 100%;
+      min-height: 0;
       background: #020617;
       overflow: hidden;
     }
@@ -167,41 +159,83 @@
       height: 100%;
     }
 
-    .overlay-layer {
+    .poster-layer {
       position: absolute;
       inset: 0;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      background: rgba(2, 6, 23, 0.92);
-      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      background: rgba(2, 6, 23, 0.94);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
       z-index: 25;
     }
+    .poster-layer.hidden { display: none; }
 
-    .overlay-layer.hidden { display: none; }
-
-    .overlay-card {
+    .poster-card {
       width: 100%;
-      max-width: 520px;
-      background: rgba(6, 12, 30, 0.96);
-      border: 2px solid rgba(255, 215, 0, 0.65);
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 0 40px rgba(255, 215, 0, 0.16);
+      max-width: 440px;
+      background: linear-gradient(160deg, rgba(11, 20, 46, 0.98), rgba(4, 9, 24, 0.98));
+      border: 2px solid rgba(250, 204, 21, 0.75);
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 0 36px rgba(250, 204, 21, 0.22);
       text-align: center;
     }
 
-    .meta-grid {
-      margin: 14px 0 18px;
-      padding: 12px;
-      border-radius: 10px;
+    .poster-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 2px solid #facc15;
+      margin: 0 auto 12px;
+      display: block;
+    }
+
+    .info-box {
+      margin: 16px 0 20px;
+      padding: 14px;
+      border-radius: 12px;
       background: rgba(2, 6, 23, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 1px solid rgba(250, 204, 21, 0.28);
+      text-align: left;
+      display: grid;
+      gap: 10px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       font-family: 'Inter', sans-serif;
       font-size: 13px;
-      color: #cbd5e1;
-      line-height: 1.7;
-      text-align: left;
+      word-break: break-word;
+    }
+    .info-key { color: #94a3b8; flex-shrink: 0; }
+    .info-val { color: #f8fafc; text-align: right; }
+    .info-val.enc { color: #fde047; font-family: 'Orbitron', sans-serif; font-size: 11px; }
+
+    .continue-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 12px;
+      border: 1px solid #fef08a;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #020617;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .continue-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -216,11 +250,11 @@
             onerror="this.src='https://via.placeholder.com/150/020617/ffd700?text=PHANTOM';"
           />
         </div>
-        <div class="leading-tight">
-          <div class="font-stencil text-lg sm:text-2xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 tp-brand-wordmark">
+        <div class="leading-none">
+          <div class="font-stencil text-base sm:text-2xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 tp-brand-wordmark">
             TEAM PHANTOM
           </div>
-          <div class="tp-service-markers hidden sm:flex" aria-label="Army Air Force Navy">
+          <div class="tp-service-markers hidden md:flex" aria-label="Army Air Force Navy">
             <span><b>✦</b> LAND</span><span><b>✈</b> AIR</span><span><b>⚓</b> SEA</span>
           </div>
         </div>
@@ -231,14 +265,11 @@
       </div>
 
       <nav class="controls-bar" aria-label="Live Class Controls">
-        <button type="button" class="ctrl-btn primary" id="btnJoin">Join / Retry</button>
+        <button type="button" class="ctrl-btn primary" id="btnResume">Continue</button>
         <button type="button" class="ctrl-btn" id="btnMic">Mic: On</button>
         <button type="button" class="ctrl-btn" id="btnCam">Cam: On</button>
         <button type="button" class="ctrl-btn" id="btnStop">Stop</button>
         <button type="button" class="ctrl-btn" id="btnFullscreen">Fullscreen</button>
-        <a class="ctrl-btn" id="btnFallback" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">
-          Fallback
-        </a>
         <button type="button" class="ctrl-btn danger" id="btnExit">Exit Class</button>
       </nav>
     </header>
@@ -246,55 +277,61 @@
     <main class="stage-wrap">
       <div id="zoom-stage"></div>
 
-      <div class="overlay-layer" id="overlayLayer">
-        <div class="overlay-card">
-          <h2 class="font-orbitron text-lg sm:text-xl text-amber-300 uppercase" id="overlayTitle">
-            Initializing Live Stream
-          </h2>
-          <div class="meta-grid" id="overlayMeta">
-            Checking active session configuration from Admin Panel...
+      <div class="poster-layer" id="posterLayer">
+        <div class="poster-card">
+          <img
+            src="logo.jpeg"
+            alt="Team Phantom"
+            class="poster-logo"
+            onerror="this.src='https://via.placeholder.com/150/020617/ffd700?text=PHANTOM';"
+          />
+          <div class="font-stencil text-2xl text-amber-300 tracking-wider">TEAM PHANTOM</div>
+          <div class="font-orbitron text-[11px] text-cyan-300 tracking-widest mt-1">LIVE SESSION GATE</div>
+
+          <div class="info-box">
+            <div class="info-row">
+              <span class="info-key">Name</span>
+              <span class="info-val" id="cadetNameVal">Cadet</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">Email</span>
+              <span class="info-val" id="cadetEmailVal">Not provided</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key">SDK</span>
+              <span class="info-val enc">Encrypted</span>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center justify-center gap-2.5">
-            <button type="button" class="ctrl-btn primary" id="overlayRetry">Retry Join</button>
-            <a class="ctrl-btn" id="overlayFallback" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">
-              Open Fallback Link
-            </a>
-            <button type="button" class="ctrl-btn danger" id="overlayExit">Exit to Batch Mode</button>
-          </div>
+
+          <p class="font-body text-xs text-slate-300 mb-4" id="posterNote">
+            Tap Continue to resume the live class.
+          </p>
+
+          <button type="button" class="continue-btn" id="btnContinue">Continue</button>
+          <button type="button" class="ctrl-btn danger w-full mt-3 py-2.5" id="posterExit">Exit Class</button>
         </div>
       </div>
     </main>
   </div>
 
   <script>
-    const LIVE_STORAGE_KEY = "teamphantom_live_session_v1";
+    const LIVE_ENV_KEY = "tp_live_env_v1";
+    const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const EXIT_TARGET = "batch-mode.html";
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    const statusChip = document.getElementById("statusChip");
-    const statusDot = document.getElementById("statusDot");
-    const statusText = document.getElementById("statusText");
-    const overlayLayer = document.getElementById("overlayLayer");
-    const overlayTitle = document.getElementById("overlayTitle");
-    const overlayMeta = document.getElementById("overlayMeta");
-    const btnFallback = document.getElementById("btnFallback");
-    const overlayFallback = document.getElementById("overlayFallback");
-    const btnMic = document.getElementById("btnMic");
-    const btnCam = document.getElementById("btnCam");
-
+    let sessionSecrets = null;
     let micEnabled = true;
     let camEnabled = true;
 
-    function readLiveConfig() {
-      try {
-        const raw = localStorage.getItem(LIVE_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : null;
-      } catch {
-        return null;
-      }
-    }
+    const statusChip = document.getElementById("statusChip");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const posterLayer = document.getElementById("posterLayer");
+    const posterNote = document.getElementById("posterNote");
+    const btnContinue = document.getElementById("btnContinue");
 
     function setStatus(label, isLive) {
       statusText.textContent = label;
@@ -304,29 +341,45 @@
         : "w-2 h-2 rounded-full bg-amber-400";
     }
 
-    function syncFallbackLinks(cfg) {
-      const url = cfg?.fallbackUrl || (cfg?.mn ? `https://zoom.us/wc/join/${cfg.mn}` : "");
-      if (url) {
-        btnFallback.href = url;
-        btnFallback.style.display = "inline-flex";
-        overlayFallback.href = url;
-        overlayFallback.style.display = "inline-flex";
-      } else {
-        btnFallback.style.display = "none";
-        overlayFallback.style.display = "none";
-      }
+    function hydrateIdentityPoster(cfg) {
+      const nameVal = (
+        cfg?.userName ||
+        localStorage.getItem("phantom_user_name") ||
+        sessionStorage.getItem("phantom_user_name") ||
+        "Cadet"
+      ).trim();
+      const emailVal = (
+        cfg?.userEmail ||
+        localStorage.getItem("phantom_user_email") ||
+        sessionStorage.getItem("phantom_user_email") ||
+        "Not provided"
+      ).trim();
+
+      document.getElementById("cadetNameVal").textContent = nameVal || "Cadet";
+      document.getElementById("cadetEmailVal").textContent = emailVal || "Not provided";
     }
 
-    function showOverlay(title, htmlDetails, cfg, statusLabel, isLive) {
-      setStatus(statusLabel, isLive);
-      syncFallbackLinks(cfg);
-      overlayTitle.textContent = title;
-      overlayMeta.innerHTML = htmlDetails;
-      overlayLayer.classList.remove("hidden");
-    }
+    async function loadSessionConfig() {
+      try {
+        const res = await fetch(`${LIVE_API_BASE}/api/live-session`, { cache: "no-store" });
+        if (res.ok) {
+          const cfg = await res.json();
+          if (cfg && typeof cfg === "object") {
+            sessionSecrets = cfg;
+            hydrateIdentityPoster(cfg);
+            if (cfg.isLive && cfg.mn) {
+              setStatus("LIVE READY", true);
+              posterNote.textContent = "Session verified. Tap Continue to resume the live class.";
+              btnContinue.disabled = false;
+              return;
+            }
+          }
+        }
+      } catch {}
 
-    function hideOverlay() {
-      overlayLayer.classList.add("hidden");
+      setStatus("STANDBY", false);
+      posterNote.textContent = "No active live class right now.";
+      btnContinue.disabled = true;
     }
 
     function exitToBatchMode() {
@@ -335,6 +388,7 @@
           window.ZoomMtg.leaveMeeting({});
         }
       } catch {}
+      liveChannel?.postMessage({ type: "LIVE_ENDED" });
       window.location.replace(EXIT_TARGET);
     }
 
@@ -344,50 +398,29 @@
           window.ZoomMtg.leaveMeeting({});
         }
       } catch {}
-      const cfg = readLiveConfig();
-      showOverlay(
-        "Session Stopped",
-        `<div><b>Meeting ID:</b> ${cfg?.mn || "-"}</div><div><b>Passcode:</b> ${cfg?.pwd || "-"}</div>`,
-        cfg,
-        "STOPPED",
-        false
-      );
+      setStatus("STOPPED", false);
+      posterNote.textContent = "Class paused. Tap Continue to resume.";
+      posterLayer.classList.remove("hidden");
     }
 
-    function joinLiveSession() {
-      const cfg = readLiveConfig();
-      syncFallbackLinks(cfg);
-
+    function resumeLiveClass() {
+      const cfg = sessionSecrets;
       if (!cfg || !cfg.isLive || !cfg.mn) {
-        showOverlay(
-          "No Active Live Session",
-          "Admin Panel ke <b>Live Session</b> section se snippet parse karke <b>Start Live Session</b> dabayein.",
-          cfg,
-          "OFFLINE",
-          false
-        );
+        posterNote.textContent = "Live session is currently offline.";
+        posterLayer.classList.remove("hidden");
         return;
       }
 
-      const details = `
-        <div><b>Squadron / Batch:</b> ${(cfg.batch || "cds").toUpperCase()}</div>
-        <div><b>Meeting ID (MN):</b> ${cfg.mn}</div>
-        <div><b>Passcode (PWD):</b> ${cfg.pwd || "-"}</div>
-        <div><b>SDK Key:</b> ${cfg.sdkKey || "Missing"}</div>
-      `;
+      hydrateIdentityPoster(cfg);
+      posterLayer.classList.remove("hidden");
+      posterNote.textContent = "Connecting to live class...";
+      setStatus("CONNECTING", true);
 
       if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
-        showOverlay(
-          "SDK Embed Unavailable",
-          `${details}<div class="mt-2 text-amber-300">Valid SDK/signature ke bina embed lock ho sakta hai; Fallback link ya fresh backend signature use karein.</div>`,
-          cfg,
-          `LIVE • ${cfg.mn}`,
-          true
-        );
+        posterNote.textContent = "SDK session unavailable. Please check backend SDK configuration.";
+        setStatus("SDK LOCKED", false);
         return;
       }
-
-      showOverlay("Connecting to Live Class...", details, cfg, `CONNECTING • ${cfg.mn}`, true);
 
       try {
         window.ZoomMtg.setZoomJSLib("https://source.zoom.us/3.11.0/lib", "/av");
@@ -402,55 +435,46 @@
               sdkKey: cfg.sdkKey,
               meetingNumber: String(cfg.mn),
               passWord: String(cfg.pwd || ""),
-              userName: cfg.userName || "Cadet",
+              userName: cfg.userName || document.getElementById("cadetNameVal").textContent || "Cadet",
               userEmail: cfg.userEmail || "",
               success: () => {
-                setStatus(`LIVE • ${cfg.mn}`, true);
-                hideOverlay();
+                setStatus("LIVE", true);
+                posterLayer.classList.add("hidden");
               },
-              error: (err) => {
-                showOverlay(
-                  `Join Blocked (${err?.errorCode || "Auth/Expiry"})`,
-                  `${details}<div class="mt-2 text-rose-300">External/expired signature ya host lock ke karan join fail hua.</div>`,
-                  cfg,
-                  "JOIN ERROR",
-                  false
-                );
+              error: () => {
+                setStatus("RETRY NEEDED", false);
+                posterNote.textContent = "Unable to join right now. Tap Continue to retry.";
               }
             });
           },
-          error: (err) => {
-            showOverlay(
-              `SDK Init Failed (${err?.errorCode || "Error"})`,
-              details,
-              cfg,
-              "INIT ERROR",
-              false
-            );
+          error: () => {
+            setStatus("RETRY NEEDED", false);
+            posterNote.textContent = "Unable to initialize stream. Tap Continue to retry.";
           }
         });
-      } catch (e) {
-        showOverlay("SDK Runtime Error", details, cfg, "ERROR", false);
+      } catch {
+        setStatus("ERROR", false);
+        posterNote.textContent = "Stream error. Tap Continue to retry.";
       }
     }
 
-    document.getElementById("btnJoin").addEventListener("click", joinLiveSession);
-    document.getElementById("overlayRetry").addEventListener("click", joinLiveSession);
+    btnContinue.addEventListener("click", resumeLiveClass);
+    document.getElementById("btnResume").addEventListener("click", resumeLiveClass);
     document.getElementById("btnStop").addEventListener("click", stopClassSession);
     document.getElementById("btnExit").addEventListener("click", exitToBatchMode);
-    document.getElementById("overlayExit").addEventListener("click", exitToBatchMode);
+    document.getElementById("posterExit").addEventListener("click", exitToBatchMode);
 
-    btnMic.addEventListener("click", () => {
+    document.getElementById("btnMic").addEventListener("click", (e) => {
       micEnabled = !micEnabled;
-      btnMic.textContent = micEnabled ? "Mic: On" : "Mic: Muted";
-      btnMic.classList.toggle("muted", !micEnabled);
+      e.currentTarget.textContent = micEnabled ? "Mic: On" : "Mic: Muted";
+      e.currentTarget.classList.toggle("muted", !micEnabled);
       try { window.ZoomMtg?.mute?.({ mute: !micEnabled }); } catch {}
     });
 
-    btnCam.addEventListener("click", () => {
+    document.getElementById("btnCam").addEventListener("click", (e) => {
       camEnabled = !camEnabled;
-      btnCam.textContent = camEnabled ? "Cam: On" : "Cam: Off";
-      btnCam.classList.toggle("muted", !camEnabled);
+      e.currentTarget.textContent = camEnabled ? "Cam: On" : "Cam: Off";
+      e.currentTarget.classList.toggle("muted", !camEnabled);
       try { window.ZoomMtg?.muteVideo?.({ mute: !camEnabled }); } catch {}
     });
 
@@ -463,15 +487,16 @@
       }
     });
 
-    window.addEventListener("storage", (e) => {
-      if (e.key === LIVE_STORAGE_KEY) joinLiveSession();
+    liveChannel?.addEventListener("message", (ev) => {
+      if (ev.data?.type === "LIVE_UPDATED") loadSessionConfig();
     });
 
-    liveChannel?.addEventListener("message", (event) => {
-      if (event.data?.type === "LIVE_UPDATED") joinLiveSession();
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === LIVE_ENV_KEY) loadSessionConfig();
     });
 
-    joinLiveSession();
+    loadSessionConfig();
+    setInterval(loadSessionConfig, 10000);
   </script>
   <script src="assets/js/phantom-ui.js" defer></script>
 </body>
