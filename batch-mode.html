@@ -526,14 +526,14 @@
   </footer>
 
   <script>
-    // --- SCRAMBLED JSON ENVELOPE + BACKEND SYNC (NO CREDENTIALS RENDERED) ---
+    // --- SCRAMBLED JSON ENVELOPE + CLICK/OPEN SYNC (NO POLLING, NO CREDENTIALS) ---
     const LIVE_ENV_KEY = "tp_live_env_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const liveBroadcast = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    let currentLiveEnvelope = { active: false, batch: "cds" };
+    let currentLiveEnvelope = { isLive: false, batch: "cds", ready: false };
 
     function decodeScrambledEnvelope(env) {
       try {
@@ -560,6 +560,15 @@
 
     function storeEnvelopeLocally(payload) {
       try {
+        if (payload && typeof payload === "object" && typeof payload.bundle === "string") {
+          localStorage.setItem(LIVE_ENV_KEY, JSON.stringify({
+            v: 1,
+            bundle: payload.bundle,
+            noise: payload.noise || "",
+            nonce: payload.nonce || Math.random().toString(36).slice(2, 8)
+          }));
+          return;
+        }
         const compact = {
           state: payload?.isLive ? 1 : 0,
           sq: String(payload?.batch || "cds").toLowerCase().trim(),
@@ -590,7 +599,8 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (!ribbon || !badge || !dot || !text || !joinBtn) return;
 
-      const state = currentLiveEnvelope?.ready ? currentLiveEnvelope : (readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false });
+      const localState = readEnvelopeLocally();
+      const state = localState || currentLiveEnvelope || { isLive: false, batch: "cds", ready: false };
       const currentSq = getCurrentSquadronKey();
       const cfgBatch = String(state?.batch || "cds").toLowerCase().trim();
       const batchMatch = !cfgBatch || cfgBatch === "cds" || cfgBatch === currentSq;
@@ -610,18 +620,15 @@
       }
     }
 
-    async function fetchBackendLiveSession() {
+    async function fetchBackendLiveSessionOnce() {
       try {
         const res = await fetch(`${LIVE_API_BASE}/api/live-session`, { cache: "no-store" });
         if (!res.ok) return;
         const cfg = await res.json();
-        if (cfg && typeof cfg === "object") {
+        const decoded = decodeScrambledEnvelope(cfg);
+        if (decoded) {
           storeEnvelopeLocally(cfg);
-          currentLiveEnvelope = {
-            isLive: Boolean(cfg.isLive),
-            batch: String(cfg.batch || "cds").toLowerCase().trim(),
-            ready: Boolean(cfg.mn)
-          };
+          currentLiveEnvelope = decoded;
           syncLiveRibbon();
         }
       } catch {}
@@ -633,16 +640,21 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (joinBtn) {
         joinBtn.addEventListener("click", () => {
-          const state = currentLiveEnvelope?.ready ? currentLiveEnvelope : readEnvelopeLocally();
+          const state = readEnvelopeLocally() || currentLiveEnvelope;
           if (!state || !state.isLive || !state.ready) return;
           const sq = encodeURIComponent(getCurrentSquadronKey());
           window.location.href = `live_session.html?batch=${sq}`;
         });
       }
       syncLiveRibbon();
-      fetchBackendLiveSession();
-      setInterval(fetchBackendLiveSession, 8000);
+      fetchBackendLiveSessionOnce();
       renderMyDownloadsTab();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        fetchBackendLiveSessionOnce();
+      }
     });
 
     window.addEventListener("storage", (e) => {
@@ -655,11 +667,7 @@
     liveBroadcast?.addEventListener("message", (ev) => {
       if (ev.data?.type === "LIVE_UPDATED" && ev.data.record) {
         storeEnvelopeLocally(ev.data.record);
-        currentLiveEnvelope = {
-          isLive: Boolean(ev.data.record.isLive),
-          batch: String(ev.data.record.batch || "cds").toLowerCase().trim(),
-          ready: Boolean(ev.data.record.mn)
-        };
+        currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false };
         syncLiveRibbon();
       }
     });
