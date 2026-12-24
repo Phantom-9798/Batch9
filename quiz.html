@@ -478,6 +478,29 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       document.getElementById("sectionTelegramTest").classList.toggle("active", isTgTest);
     };
 
+    async function sendExtractorBatchReport(stage, endpoint, secret, payload, logFn) {
+      if (!endpoint) return;
+      var baseUrl = endpoint.replace(/\/(extract-test|send-repacked-html)\/?$/, "");
+      var reportUrl = baseUrl + (stage === "start" ? "/extractor/batch-start" : "/extractor/batch-end");
+      try {
+        var headers = { "Content-Type": "application/json" };
+        if (secret) headers["x-panel-key"] = secret;
+        var res = await fetch(reportUrl, {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok && typeof logFn === "function") {
+          var errText = await res.text();
+          logFn("Batch " + stage + " report warning (" + res.status + "): " + errText);
+        }
+      } catch (err) {
+        if (typeof logFn === "function") {
+          logFn("Batch " + stage + " report error: " + err.message);
+        }
+      }
+    }
+
     function appendInlineLog(msg) {
       var logEl = document.getElementById("inlineButtonLog");
       var now = new Date();
@@ -959,6 +982,13 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
           appendExtractorLog("Worker error (" + res.status + "): " + JSON.stringify(data));
           return;
         }
+        await sendExtractorBatchReport("start", endpoint, secret, {
+          chat_id: groupChatId,
+          message_thread_id: threadId,
+          thread_name: threadName,
+          exams: [threadName],
+          total_tests: testIds.length
+        }, appendExtractorLog);
         appendExtractorLog("Queued successfully! Response: " + JSON.stringify(data));
       } catch (err) {
         appendExtractorLog("Request error (CORS/network): " + err.message);
@@ -1119,6 +1149,13 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       var btn = document.getElementById("sendTgTestsBtn");
       btn.disabled = true;
       appendTgTestLog("Starting batch repack & send for " + selectedTgTestFiles.length + " file(s) -> Thread: " + threadName);
+      await sendExtractorBatchReport("start", endpoint, secret, {
+        chat_id: chatId,
+        message_thread_id: threadId,
+        thread_name: threadName,
+        exams: [threadName],
+        total_tests: selectedTgTestFiles.length
+      }, appendTgTestLog);
 
       var okCount = 0, failCount = 0;
       for (var i = 0; i < selectedTgTestFiles.length; i++) {
@@ -1192,6 +1229,17 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         }
         await new Promise(function(r) { setTimeout(r, 1200); });
       }
+
+      await sendExtractorBatchReport("end", endpoint, secret, {
+        chat_id: chatId,
+        message_thread_id: threadId,
+        thread_name: threadName,
+        exams: [threadName],
+        total_tests: selectedTgTestFiles.length,
+        success_count: okCount,
+        failed_count: failCount,
+        skipped_count: 0
+      }, appendTgTestLog);
 
       btn.disabled = false;
       appendTgTestLog("Batch done -> Sent: " + okCount + " | Failed: " + failCount);
