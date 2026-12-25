@@ -265,6 +265,7 @@
     }
     body:not(.is-live-active) .view-switch-overlay-btn { display: none !important; }
 
+    /* Hide native Zoom footer, clutter, "Talking:" banner, floating emojis & remote cursors */
     #wc-footer,
     .footer,
     .footer__btns-container,
@@ -277,9 +278,23 @@
     .notification-manager,
     #notificationManager,
     .meeting-header,
-    .zoom-meetingsdk-meeting-header {
+    .zoom-meetingsdk-meeting-header,
+    [class*="active-speaker" i],
+    [class*="speaker-indicator" i],
+    [class*="speaking" i]:not(canvas):not(video),
+    [class*="reaction" i],
+    [class*="emoji" i],
+    [class*="remote-cursor" i],
+    [class*="anno-cursor" i],
+    [class*="cursor-name" i],
+    [class*="share-cursor" i],
+    .reaction-anim-container,
+    .reactions-container,
+    .webinar-reaction-emoji-full-mode-launcher,
+    .sharee-container__indicator {
       display: none !important;
       visibility: hidden !important;
+      opacity: 0 !important;
       pointer-events: none !important;
     }
 
@@ -506,18 +521,38 @@
           "#re", ".my-notes-auth-modal__container", ".my-notes-container",
           ".notes-panel", ".lt-subtitle-wrap", "#wc-caption-pin-slot",
           "#notificationManager", ".notification-manager",
-          ".meeting-header", ".zoom-meetingsdk-meeting-header"
+          ".meeting-header", ".zoom-meetingsdk-meeting-header",
+          '[class*="active-speaker" i]', '[class*="speaker-indicator" i]',
+          '[class*="reaction" i]', '[class*="emoji" i]',
+          '[class*="remote-cursor" i]', '[class*="anno-cursor" i]',
+          '[class*="cursor-name" i]', '[class*="share-cursor" i]',
+          ".reaction-anim-container", ".reactions-container",
+          ".webinar-reaction-emoji-full-mode-launcher", ".sharee-container__indicator"
         ];
         hideSelectors.forEach((sel) => {
           document.querySelectorAll(sel).forEach((el) => {
+            if (el.tagName === "CANVAS" || el.tagName === "VIDEO") return;
             el.style.setProperty("display", "none", "important");
             el.style.setProperty("visibility", "hidden", "important");
+            el.style.setProperty("opacity", "0", "important");
             el.style.setProperty("pointer-events", "none", "important");
           });
         });
 
         const root = document.getElementById("zmmtg-root");
         if (root) {
+          root.querySelectorAll("div, span").forEach((el) => {
+            if (el.children.length > 0) return;
+            const txt = (el.textContent || "").trim();
+            if (/^talking\s*:/i.test(txt)) {
+              const box = el.closest('[class*="toast" i], [class*="banner" i], [class*="speaker" i], [class*="tip" i]') || el;
+              box.style.setProperty("display", "none", "important");
+              box.style.setProperty("visibility", "hidden", "important");
+              box.style.setProperty("opacity", "0", "important");
+              box.style.setProperty("pointer-events", "none", "important");
+            }
+          });
+
           const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
           let node;
           while ((node = walker.nextNode())) {
