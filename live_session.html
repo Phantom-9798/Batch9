@@ -21,8 +21,7 @@
     const ZOOM_SDK_VER = "6.10.0";
     const DEFAULT_ZOOM_SDK_KEY = "8ECdzn8HRUmdH8UdCqkYcg";
     document.write(
-      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" crossorigin="anonymous" />` +
-      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" crossorigin="anonymous" />`
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" crossorigin="anonymous" />`
     );
     const zoomLibs = [
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react.min.js`,
@@ -59,9 +58,7 @@
       -webkit-text-size-adjust: 100%;
     }
 
-    .tp-service-markers {
-      display: none !important;
-    }
+    .tp-service-markers { display: none !important; }
 
     .font-stencil { font-family: 'Black Ops One', cursive; }
     .font-orbitron { font-family: 'Orbitron', sans-serif; font-weight: 900; }
@@ -105,12 +102,7 @@
       border: 1px solid rgba(250, 204, 21, 0.8);
       flex-shrink: 0;
     }
-    .logo-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+    .logo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .status-chip {
       display: inline-flex;
@@ -125,10 +117,7 @@
       color: #fde047;
       white-space: nowrap;
     }
-    .status-chip.live {
-      border-color: rgba(52, 211, 153, 0.75);
-      color: #6ee7b7;
-    }
+    .status-chip.live { border-color: rgba(52, 211, 153, 0.75); color: #6ee7b7; }
 
     .controls-bar {
       display: flex;
@@ -155,21 +144,9 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .ctrl-btn.primary {
-      background: linear-gradient(135deg, #facc15, #f59e0b);
-      border-color: #fef08a;
-      color: #020617;
-    }
-    .ctrl-btn.danger {
-      background: rgba(127, 29, 29, 0.92);
-      border-color: #f87171;
-      color: #fecaca;
-    }
-    .ctrl-btn.muted {
-      background: rgba(146, 64, 14, 0.85);
-      border-color: #fbbf24;
-      color: #fef08a;
-    }
+    .ctrl-btn.primary { background: linear-gradient(135deg, #facc15, #f59e0b); border-color: #fef08a; color: #020617; }
+    .ctrl-btn.danger { background: rgba(127, 29, 29, 0.92); border-color: #f87171; color: #fecaca; }
+    .ctrl-btn.muted { background: rgba(146, 64, 14, 0.85); border-color: #fbbf24; color: #fef08a; }
 
     @media (max-width: 640px) {
       .brand-title-text { display: none; }
@@ -185,7 +162,6 @@
       overflow: hidden;
     }
 
-    #zoom-stage,
     #zmmtg-root {
       position: relative !important;
       width: 100% !important;
@@ -287,9 +263,7 @@
       font-weight: 800;
       cursor: pointer;
     }
-    body:not(.is-live-active) .view-switch-overlay-btn {
-      display: none !important;
-    }
+    body:not(.is-live-active) .view-switch-overlay-btn { display: none !important; }
 
     #wc-footer,
     .footer,
@@ -321,10 +295,7 @@
       z-index: 40;
     }
     .poster-layer.hidden,
-    body.is-live-active .poster-layer {
-      display: none !important;
-      pointer-events: none !important;
-    }
+    body.is-live-active .poster-layer { display: none !important; pointer-events: none !important; }
 
     .poster-card {
       width: 100%;
@@ -386,9 +357,7 @@
     }
     body.is-fullscreen-mode .topbar,
     :fullscreen .topbar,
-    :-webkit-full-screen .topbar {
-      padding: 4px 8px !important;
-    }
+    :-webkit-full-screen .topbar { padding: 4px 8px !important; }
   </style>
 </head>
 <body class="view-mode-presentation">
@@ -417,7 +386,8 @@
     </header>
 
     <main class="stage-wrap">
-      <div id="zoom-stage"></div>
+      <div id="zmmtg-root"></div>
+      <div id="aria-notify-area"></div>
 
       <button type="button" id="viewSwitchOverlayBtn" class="view-switch-overlay-btn" title="Switch between Presentation (Screen Share) and Video">
         <i class="bi bi-easel-fill"></i>
@@ -730,8 +700,11 @@
         error: (err) => {
           clearJoinTimeout();
           isJoining = false;
-          setStatus("RETRY NEEDED", false);
-          posterNote.textContent = `Embedded join failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+          const code = err?.errorCode ?? err?.result ?? "";
+          const msg = err?.reason || err?.message || "check console";
+          console.error("Zoom join error:", err);
+          setStatus(code ? `ERR ${code}` : "RETRY NEEDED", false);
+          posterNote.textContent = `Join failed (${code ? code + ": " : ""}${msg}). Tap Continue to retry.`;
           showPoster();
         }
       });
@@ -792,11 +765,12 @@
             disableInvite: true,
             showMeetingHeader: false,
             success: () => { sdkInitialized = true; doZoomJoin(cfg); },
-            error: () => {
+            error: (err) => {
               clearJoinTimeout();
               isJoining = false;
-              setStatus("RETRY NEEDED", false);
-              posterNote.textContent = "Init failed. Tap Continue to retry.";
+              const code = err?.errorCode ?? "";
+              setStatus(code ? `INIT ${code}` : "RETRY NEEDED", false);
+              posterNote.textContent = `Init failed (${code || "check console"}). Tap Continue to retry.`;
             }
           });
         };
