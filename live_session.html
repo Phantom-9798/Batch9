@@ -15,23 +15,25 @@
   />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
-  <!-- Zoom Meeting SDK (Web) — single-version sequential load (no defer) -->
+  <!-- Zoom Meeting SDK (Web) — v6.10.0 sequential load (no defer) -->
   <script>
-    const ZOOM_SDK_VER = "5.0.2";
+    const ZOOM_SDK_VER = "6.10.0";
+    const PINNED_ZOOM_SDK_KEY = "8ECdzn8HRUmdH8UdCqkYcg";
     document.write(
-      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" />` +
-      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" />`
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" crossorigin="anonymous" />` +
+      `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" crossorigin="anonymous" />`
     );
     const zoomLibs = [
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react-dom.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/redux-thunk.min.js`,
+      `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/react-redux.min.js`,
       `https://source.zoom.us/${ZOOM_SDK_VER}/lib/vendor/lodash.min.js`,
-      `https://source.zoom.us/${ZOOM_SDK_VER}/zoom-meeting-${ZOOM_SDK_VER}.min.js`
+      `https://source.zoom.us/zoom-meeting-${ZOOM_SDK_VER}.min.js`
     ];
     for (const src of zoomLibs) {
-      document.write(`<script src="${src}"><\/script>`);
+      document.write(`<script src="${src}" crossorigin="anonymous"><\/script>`);
     }
   </script>
 
@@ -416,7 +418,7 @@
             batch: String(parsed.sq || parsed.batch || env.batch || "cds").toLowerCase().trim(),
             mn: String(parsed.mn || "").trim(),
             pwd: String(parsed.pwd || "").trim(),
-            sdkKey: String(parsed.sdkKey || "").trim(),
+            sdkKey: PINNED_ZOOM_SDK_KEY,
             sig: String(parsed.sig || "").trim(),
             userName: String(parsed.userName || "").trim(),
             userEmail: String(parsed.userEmail || "").trim(),
@@ -428,7 +430,7 @@
           batch: String(env.batch || "cds").toLowerCase().trim(),
           mn: String(env.mn || "").trim(),
           pwd: String(env.pwd || "").trim(),
-          sdkKey: String(env.sdkKey || "").trim(),
+          sdkKey: PINNED_ZOOM_SDK_KEY,
           sig: String(env.sig || "").trim(),
           userName: String(env.userName || "").trim(),
           userEmail: String(env.userEmail || "").trim(),
@@ -547,6 +549,7 @@
           const rawEnv = await res.json();
           const cfg = decodeLiveEnvelope(rawEnv);
           if (cfg && typeof cfg === "object") {
+            cfg.sdkKey = PINNED_ZOOM_SDK_KEY;
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
 
@@ -605,7 +608,7 @@
 
       window.ZoomMtg.join({
         signature: cfg.sig,
-        sdkKey: cfg.sdkKey,
+        sdkKey: PINNED_ZOOM_SDK_KEY,
         meetingNumber: String(cfg.mn),
         passWord: String(cfg.pwd || ""),
         userName: resolvedName === "Not set" ? "Participant" : resolvedName,
@@ -648,7 +651,7 @@
       posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
 
-      if (!window.ZoomMtg || !cfg.sdkKey || !cfg.sig) {
+      if (!window.ZoomMtg || !PINNED_ZOOM_SDK_KEY || !cfg.sig) {
         isJoining = false;
         posterNote.textContent = "SDK unavailable. Check DevTools Console for script/CDN errors.";
         setStatus("SDK LOCKED", false);
@@ -670,27 +673,40 @@
           sdkPrepared = true;
         }
 
-        if (sdkInitialized) {
-          doZoomJoin(cfg);
-          return;
-        }
-
-        window.ZoomMtg.init({
-          leaveUrl: `${window.location.origin}/${getExitUrl()}`,
-          disableCORP: true,
-          isSupportAV: true,
-          success: () => {
-            sdkInitialized = true;
+        const startInitAndJoin = () => {
+          if (sdkInitialized) {
             doZoomJoin(cfg);
-          },
-          error: (err) => {
-            clearJoinTimeout();
-            isJoining = false;
-            console.error("Zoom init error:", err);
-            setStatus("RETRY NEEDED", false);
-            posterNote.textContent = `Embedded init failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+            return;
           }
-        });
+
+          window.ZoomMtg.init({
+            leaveUrl: `${window.location.origin}/${getExitUrl()}`,
+            disableCORP: !window.crossOriginIsolated,
+            disablePreview: true,
+            isSupportAV: true,
+            screenShare: true,
+            sharingMode: "fit",
+            defaultView: "speaker",
+            showMeetingHeader: false,
+            success: () => {
+              sdkInitialized = true;
+              doZoomJoin(cfg);
+            },
+            error: (err) => {
+              clearJoinTimeout();
+              isJoining = false;
+              console.error("Zoom init error:", err);
+              setStatus("RETRY NEEDED", false);
+              posterNote.textContent = `Embedded init failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+            }
+          });
+        };
+
+        if (window.ZoomMtg.i18n && typeof window.ZoomMtg.i18n.load === "function") {
+          window.ZoomMtg.i18n.load("en-US").then(startInitAndJoin).catch(startInitAndJoin);
+        } else {
+          startInitAndJoin();
+        }
       } catch (err) {
         clearJoinTimeout();
         isJoining = false;
