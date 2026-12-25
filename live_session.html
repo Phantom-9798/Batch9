@@ -19,7 +19,7 @@
   <!-- Zoom Meeting SDK (Web) — v6.10.0 sequential load (no defer) -->
   <script>
     const ZOOM_SDK_VER = "6.10.0";
-    const PINNED_ZOOM_SDK_KEY = "8ECdzn8HRUmdH8UdCqkYcg";
+    const DEFAULT_ZOOM_SDK_KEY = "8ECdzn8HRUmdH8UdCqkYcg";
     document.write(
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/bootstrap.css" crossorigin="anonymous" />` +
       `<link type="text/css" rel="stylesheet" href="https://source.zoom.us/${ZOOM_SDK_VER}/css/react-select.css" crossorigin="anonymous" />`
@@ -77,10 +77,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      padding-top: max(10px, env(safe-area-inset-top));
-      background: rgba(2, 6, 23, 0.94);
+      gap: 8px;
+      padding: 8px 12px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      background: rgba(2, 6, 23, 0.96);
       border-bottom: 1px solid rgba(255, 215, 0, 0.3);
       backdrop-filter: blur(10px);
       z-index: 60;
@@ -90,14 +90,14 @@
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
     }
 
     .logo-box {
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
       background: #020617;
       border: 1px solid rgba(255, 215, 0, 0.75);
       padding: 2px;
@@ -113,11 +113,11 @@
     .status-chip {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
+      gap: 5px;
+      padding: 3px 8px;
       border-radius: 999px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
+      font-size: 9px;
       background: rgba(6, 12, 30, 0.95);
       border: 1px solid rgba(255, 215, 0, 0.45);
       color: #fde047;
@@ -131,28 +131,27 @@
     .controls-bar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      max-width: 100%;
-      scrollbar-width: none;
-      padding-bottom: 2px;
+      gap: 5px;
+      flex-wrap: wrap;
+      width: 100%;
     }
-    .controls-bar::-webkit-scrollbar { display: none; }
 
     .ctrl-btn {
-      padding: 7px 11px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 6px 8px;
       border-radius: 8px;
       border: 1px solid rgba(255, 215, 0, 0.35);
       background: rgba(6, 12, 30, 0.95);
       color: #f8fafc;
       font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       cursor: pointer;
       white-space: nowrap;
-      flex-shrink: 0;
+      text-align: center;
     }
     .ctrl-btn.primary {
       background: linear-gradient(135deg, #facc15, #f59e0b);
@@ -168,6 +167,12 @@
       background: rgba(146, 64, 14, 0.85);
       border-color: #fbbf24;
       color: #fef08a;
+    }
+
+    @media (min-width: 768px) {
+      .topbar { flex-wrap: nowrap; padding: 10px 14px; }
+      .controls-bar { width: auto; flex-wrap: nowrap; }
+      .ctrl-btn { flex: 0 0 auto; padding: 7px 11px; font-size: 10px; }
     }
 
     .stage-wrap {
@@ -186,7 +191,6 @@
       z-index: 10;
     }
 
-    /* Zoom SDK root & SplitPane layout for Presentation (Screen Share) vs Video */
     #zmmtg-root {
       position: relative !important;
       width: 100% !important;
@@ -275,10 +279,9 @@
       opacity: 1 !important;
     }
 
-    /* Presentation / Video Switch Button */
     .view-switch-overlay-btn {
       position: fixed;
-      top: 72px;
+      top: 84px;
       left: 14px;
       z-index: 55;
       display: inline-flex;
@@ -305,7 +308,6 @@
       display: none !important;
     }
 
-    /* Hide native Zoom footer & clutter safely */
     #wc-footer,
     .footer,
     .footer__btns-container,
@@ -324,7 +326,6 @@
       pointer-events: none !important;
     }
 
-    /* Poster gate — strictly non-blocking once hidden or live */
     .poster-layer {
       position: absolute;
       inset: 0;
@@ -412,7 +413,6 @@
       cursor: not-allowed;
     }
 
-    /* Fullscreen mode (Mobile + Desktop) */
     body.is-fullscreen-mode .live-shell,
     :fullscreen .live-shell,
     :-webkit-full-screen .live-shell {
@@ -488,12 +488,12 @@
 
       <nav class="controls-bar" aria-label="Live Class Controls">
         <button type="button" class="ctrl-btn primary" id="btnResume">Continue</button>
-        <button type="button" class="ctrl-btn" id="btnViewMode">View: Presentation</button>
+        <button type="button" class="ctrl-btn" id="btnViewMode">View: Pres</button>
         <button type="button" class="ctrl-btn" id="btnMic">Mic: On</button>
         <button type="button" class="ctrl-btn" id="btnCam">Cam: On</button>
         <button type="button" class="ctrl-btn" id="btnStop">Stop</button>
-        <button type="button" class="ctrl-btn" id="btnFullscreen">Fullscreen</button>
-        <button type="button" class="ctrl-btn danger" id="btnExit">Exit Class</button>
+        <button type="button" class="ctrl-btn" id="btnFullscreen">Full</button>
+        <button type="button" class="ctrl-btn danger" id="btnExit">Exit</button>
       </nav>
     </header>
 
@@ -527,7 +527,7 @@
             </div>
             <div class="info-row">
               <span class="info-key">SDK</span>
-              <span class="info-val enc">Encrypted</span>
+              <span class="info-val enc">Dynamic</span>
             </div>
           </div>
 
@@ -559,7 +559,7 @@
     let sdkInitialized = false;
     let joinTimeoutId = null;
     let isJoining = false;
-    let currentViewMode = "presentation"; // "presentation" | "video"
+    let currentViewMode = "presentation";
     let audioJoined = false;
     let lastAudioClickAt = 0;
 
@@ -572,6 +572,10 @@
     const btnFullscreen = document.getElementById("btnFullscreen");
     const btnViewMode = document.getElementById("btnViewMode");
     const viewSwitchOverlayBtn = document.getElementById("viewSwitchOverlayBtn");
+
+    function getSdkKey(cfg) {
+      return String(cfg?.sdkKey || sessionSecrets?.sdkKey || DEFAULT_ZOOM_SDK_KEY).trim();
+    }
 
     function showPoster() {
       document.body.classList.remove("is-live-active");
@@ -600,7 +604,7 @@
       document.body.classList.toggle("view-mode-presentation", isPres);
       document.body.classList.toggle("view-mode-video", !isPres);
       if (btnViewMode) {
-        btnViewMode.textContent = isPres ? "View: Presentation" : "View: Video";
+        btnViewMode.textContent = isPres ? "View: Pres" : "View: Video";
       }
       if (viewSwitchOverlayBtn) {
         viewSwitchOverlayBtn.innerHTML = isPres
@@ -717,7 +721,7 @@
             batch: String(parsed.sq || parsed.batch || env.batch || "cds").toLowerCase().trim(),
             mn: String(parsed.mn || "").trim(),
             pwd: String(parsed.pwd || "").trim(),
-            sdkKey: PINNED_ZOOM_SDK_KEY,
+            sdkKey: String(parsed.sdkKey || env.sdkKey || DEFAULT_ZOOM_SDK_KEY).trim(),
             sig: String(parsed.sig || "").trim(),
             userName: String(parsed.userName || "").trim(),
             userEmail: String(parsed.userEmail || "").trim(),
@@ -729,7 +733,7 @@
           batch: String(env.batch || "cds").toLowerCase().trim(),
           mn: String(env.mn || "").trim(),
           pwd: String(env.pwd || "").trim(),
-          sdkKey: PINNED_ZOOM_SDK_KEY,
+          sdkKey: String(env.sdkKey || DEFAULT_ZOOM_SDK_KEY).trim(),
           sig: String(env.sig || "").trim(),
           userName: String(env.userName || "").trim(),
           userEmail: String(env.userEmail || "").trim(),
@@ -848,7 +852,6 @@
           const rawEnv = await res.json();
           const cfg = decodeLiveEnvelope(rawEnv);
           if (cfg && typeof cfg === "object") {
-            cfg.sdkKey = PINNED_ZOOM_SDK_KEY;
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
 
@@ -918,10 +921,11 @@
     function doZoomJoin(cfg) {
       const resolvedName = resolveSavedProfileName(cfg);
       const resolvedEmail = resolveSavedProfileEmail(cfg);
+      const sdkKey = getSdkKey(cfg);
 
       window.ZoomMtg.join({
         signature: cfg.sig,
-        sdkKey: PINNED_ZOOM_SDK_KEY,
+        sdkKey,
         meetingNumber: String(cfg.mn),
         passWord: String(cfg.pwd || ""),
         userName: resolvedName === "Not set" ? "Participant" : resolvedName,
@@ -972,9 +976,10 @@
       posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
 
-      if (!window.ZoomMtg || !PINNED_ZOOM_SDK_KEY || !cfg.sig) {
+      const sdkKey = getSdkKey(cfg);
+      if (!window.ZoomMtg || !sdkKey || !cfg.sig) {
         isJoining = false;
-        posterNote.textContent = "SDK unavailable. Check DevTools Console for script/CDN errors.";
+        posterNote.textContent = "SDK or signature missing. Check DevTools Console for script/CDN errors.";
         setStatus("SDK LOCKED", false);
         return;
       }
@@ -1057,7 +1062,7 @@
       const active = Boolean(getFullscreenElement());
       document.body.classList.toggle("is-fullscreen-mode", active);
       if (btnFullscreen) {
-        btnFullscreen.textContent = active ? "Exit Fullscreen" : "Fullscreen";
+        btnFullscreen.textContent = active ? "Exit Full" : "Full";
       }
       cleanZoomClutterAndZeroNodes();
       triggerCanvasResizeBurst();
@@ -1148,6 +1153,5 @@
     syncViewModeUI();
     loadSessionConfig();
   </script>
-  <script src="assets/js/phantom-ui.js" defer></script>
 </body>
 </html>
