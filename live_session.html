@@ -52,12 +52,15 @@
       min-height: 100dvh;
       height: 100dvh;
       overflow: hidden;
-      background-color: #020617 !important;
-      background-image: linear-gradient(135deg, #020617 0%, #081229 50%, #0b1d45 100%) !important;
+      background-color: #000000 !important;
       color: #f8fafc !important;
       -webkit-user-select: none;
       user-select: none;
       -webkit-text-size-adjust: 100%;
+    }
+
+    .tp-service-markers {
+      display: none !important;
     }
 
     .font-stencil { font-family: 'Black Ops One', cursive; }
@@ -66,7 +69,7 @@
 
     .live-shell {
       display: grid;
-      grid-template-rows: auto 1fr;
+      grid-template-rows: 48px 1fr;
       width: 100%;
       height: 100dvh;
       position: relative;
@@ -77,81 +80,80 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      padding-top: max(8px, env(safe-area-inset-top));
-      background: rgba(2, 6, 23, 0.96);
-      border-bottom: 1px solid rgba(255, 215, 0, 0.3);
-      backdrop-filter: blur(10px);
-      z-index: 60;
-      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      padding-top: max(6px, env(safe-area-inset-top));
+      background: rgba(2, 6, 23, 0.98);
+      border-bottom: 1px solid rgba(250, 204, 21, 0.35);
+      z-index: 80;
+      overflow: hidden;
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
+      flex-shrink: 0;
     }
 
     .logo-box {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: #020617;
-      border: 1px solid rgba(255, 215, 0, 0.75);
-      padding: 2px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid rgba(250, 204, 21, 0.8);
       flex-shrink: 0;
     }
     .logo-box img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      border-radius: 6px;
+      display: block;
     }
 
     .status-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 3px 8px;
+      gap: 4px;
+      padding: 2px 7px;
       border-radius: 999px;
       font-family: 'Orbitron', sans-serif;
       font-size: 9px;
       background: rgba(6, 12, 30, 0.95);
-      border: 1px solid rgba(255, 215, 0, 0.45);
+      border: 1px solid rgba(250, 204, 21, 0.45);
       color: #fde047;
       white-space: nowrap;
     }
     .status-chip.live {
-      border-color: rgba(52, 211, 153, 0.7);
+      border-color: rgba(52, 211, 153, 0.75);
       color: #6ee7b7;
     }
 
     .controls-bar {
       display: flex;
       align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
-      width: 100%;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      min-width: 0;
     }
+    .controls-bar::-webkit-scrollbar { display: none; }
 
     .ctrl-btn {
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 6px 8px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 215, 0, 0.35);
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(250, 204, 21, 0.35);
       background: rgba(6, 12, 30, 0.95);
       color: #f8fafc;
       font-family: 'Orbitron', sans-serif;
       font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
       cursor: pointer;
       white-space: nowrap;
-      text-align: center;
+      flex-shrink: 0;
     }
     .ctrl-btn.primary {
       background: linear-gradient(135deg, #facc15, #f59e0b);
@@ -169,10 +171,9 @@
       color: #fef08a;
     }
 
-    @media (min-width: 768px) {
-      .topbar { flex-wrap: nowrap; padding: 10px 14px; }
-      .controls-bar { width: auto; flex-wrap: nowrap; }
-      .ctrl-btn { flex: 0 0 auto; padding: 7px 11px; font-size: 10px; }
+    @media (max-width: 640px) {
+      .brand-title-text { display: none; }
+      .ctrl-btn { padding: 5px 6px; font-size: 8.5px; }
     }
 
     .stage-wrap {
@@ -184,13 +185,7 @@
       overflow: hidden;
     }
 
-    #zoom-stage {
-      width: 100%;
-      height: 100%;
-      position: relative;
-      z-index: 10;
-    }
-
+    #zoom-stage,
     #zmmtg-root {
       position: relative !important;
       width: 100% !important;
@@ -219,7 +214,8 @@
     .sharing-layout > div,
     .sharing-layout > div > div,
     #sharee-container,
-    .sharee-container__viewport {
+    .sharee-container__viewport,
+    .SplitPane.horizontal {
       width: 100% !important;
       height: 100% !important;
       margin: 0 !important;
@@ -227,12 +223,6 @@
       background: #000000 !important;
       visibility: visible !important;
       opacity: 1 !important;
-    }
-
-    .SplitPane.horizontal {
-      height: 100% !important;
-      width: 100% !important;
-      position: relative !important;
     }
 
     body.view-mode-presentation .SplitPane.horizontal > .Pane.horizontal.Pane1 {
@@ -281,28 +271,21 @@
 
     .view-switch-overlay-btn {
       position: fixed;
-      top: 84px;
-      left: 14px;
+      top: 60px;
+      left: 12px;
       z-index: 55;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 7px 14px;
+      gap: 6px;
+      padding: 6px 12px;
       border-radius: 100px;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid rgba(250, 204, 21, 0.55);
       color: #f8fafc;
       font-family: 'Orbitron', sans-serif;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-    }
-    .view-switch-overlay-btn:hover {
-      background: rgba(245, 158, 11, 0.9);
-      color: #020617;
     }
     body:not(.is-live-active) .view-switch-overlay-btn {
       display: none !important;
@@ -333,12 +316,9 @@
       align-items: center;
       justify-content: center;
       padding: 14px;
-      padding-bottom: max(18px, env(safe-area-inset-bottom));
-      background: rgba(2, 6, 23, 0.95);
-      backdrop-filter: blur(8px);
+      background: rgba(2, 6, 23, 0.96);
       overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      z-index: 35;
+      z-index: 40;
     }
     .poster-layer.hidden,
     body.is-live-active .poster-layer {
@@ -348,116 +328,66 @@
 
     .poster-card {
       width: 100%;
-      max-width: 440px;
-      max-height: calc(100dvh - 104px);
-      overflow-y: auto;
+      max-width: 420px;
       margin: auto;
       background: linear-gradient(160deg, rgba(11, 20, 46, 0.98), rgba(4, 9, 24, 0.98));
       border: 2px solid rgba(250, 204, 21, 0.75);
-      border-radius: 18px;
-      padding: 20px 16px;
-      box-shadow: 0 0 36px rgba(250, 204, 21, 0.22);
+      border-radius: 16px;
+      padding: 18px 16px;
       text-align: center;
     }
 
     .poster-logo {
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
       object-fit: cover;
       border: 2px solid #facc15;
-      margin: 0 auto 10px;
+      margin: 0 auto 8px;
       display: block;
     }
 
     .info-box {
-      margin: 14px 0 16px;
-      padding: 12px;
-      border-radius: 12px;
-      background: rgba(2, 6, 23, 0.85);
-      border: 1px solid rgba(250, 204, 21, 0.28);
-      text-align: left;
+      margin: 12px 0 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 1px solid rgba(250, 204, 21, 0.25);
       display: grid;
-      gap: 9px;
-    }
-
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      gap: 7px;
       font-family: 'Inter', sans-serif;
-      font-size: 13px;
-      word-break: break-word;
+      font-size: 12px;
     }
-    .info-key { color: #94a3b8; flex-shrink: 0; }
-    .info-val { color: #f8fafc; text-align: right; }
-    .info-val.enc { color: #fde047; font-family: 'Orbitron', sans-serif; font-size: 11px; }
+    .info-row { display: flex; justify-content: space-between; gap: 10px; }
+    .info-key { color: #94a3b8; }
+    .info-val { color: #f8fafc; word-break: break-all; text-align: right; }
 
     .continue-btn {
       width: 100%;
-      padding: 12px 16px;
-      border-radius: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
       border: 1px solid #fef08a;
       background: linear-gradient(135deg, #facc15, #f59e0b);
       color: #020617;
       font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 900;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
       cursor: pointer;
     }
-    .continue-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
+    .continue-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     body.is-fullscreen-mode .live-shell,
     :fullscreen .live-shell,
     :-webkit-full-screen .live-shell {
       width: 100vw !important;
       height: 100dvh !important;
-      max-width: 100vw !important;
-      max-height: 100dvh !important;
-      grid-template-rows: 44px 1fr !important;
+      grid-template-rows: 42px 1fr !important;
       background: #000000 !important;
     }
-
     body.is-fullscreen-mode .topbar,
     :fullscreen .topbar,
     :-webkit-full-screen .topbar {
-      padding: 4px 10px !important;
-      padding-top: max(4px, env(safe-area-inset-top)) !important;
-      min-height: 44px !important;
-      background: rgba(2, 6, 23, 0.92) !important;
-    }
-
-    body.is-fullscreen-mode .logo-box,
-    :fullscreen .logo-box,
-    :-webkit-full-screen .logo-box {
-      width: 28px !important;
-      height: 28px !important;
-    }
-
-    body.is-fullscreen-mode .ctrl-btn,
-    :fullscreen .ctrl-btn,
-    :-webkit-full-screen .ctrl-btn {
-      padding: 5px 8px !important;
-      font-size: 9px !important;
-    }
-
-    body.is-fullscreen-mode .stage-wrap,
-    :fullscreen .stage-wrap,
-    :-webkit-full-screen .stage-wrap {
-      width: 100vw !important;
-      height: 100% !important;
-    }
-
-    @media (max-width: 640px) {
-      .topbar { padding: 8px 10px; gap: 6px; }
-      .poster-card { padding: 16px 14px; border-radius: 14px; }
-      .info-row { font-size: 12px; }
+      padding: 4px 8px !important;
     }
   </style>
 </head>
@@ -466,20 +396,9 @@
     <header class="topbar">
       <div class="brand-group">
         <div class="logo-box">
-          <img
-            src="logo.jpeg"
-            alt="Team Phantom Logo"
-            onerror="this.src='https://via.placeholder.com/150/020617/ffd700?text=PHANTOM';"
-          />
+          <img src="logo.jpeg" alt="Team Phantom Logo" onerror="this.style.display='none';" />
         </div>
-        <div class="leading-none">
-          <div class="font-stencil text-base sm:text-2xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 tp-brand-wordmark">
-            TEAM PHANTOM
-          </div>
-          <div class="tp-service-markers hidden md:flex" aria-label="Army Air Force Navy">
-            <span><b>✦</b> LAND</span><span><b>✈</b> AIR</span><span><b>⚓</b> SEA</span>
-          </div>
-        </div>
+        <div class="brand-title-text font-stencil text-base tracking-wider text-amber-300">TEAM PHANTOM</div>
         <span class="status-chip" id="statusChip">
           <span class="w-2 h-2 rounded-full bg-amber-400" id="statusDot"></span>
           <span id="statusText">STANDBY</span>
@@ -507,36 +426,22 @@
 
       <div class="poster-layer" id="posterLayer">
         <div class="poster-card">
-          <img
-            src="logo.jpeg"
-            alt="Team Phantom"
-            class="poster-logo"
-            onerror="this.src='https://via.placeholder.com/150/020617/ffd700?text=PHANTOM';"
-          />
+          <img src="logo.jpeg" alt="Team Phantom" class="poster-logo" onerror="this.style.display='none';" />
           <div class="font-stencil text-2xl text-amber-300 tracking-wider">TEAM PHANTOM</div>
-          <div class="font-orbitron text-[11px] text-cyan-300 tracking-widest mt-1">LIVE SESSION GATE</div>
+          <div class="font-orbitron text-[10px] text-cyan-300 tracking-widest mt-1">LIVE SESSION GATE</div>
 
           <div class="info-box">
-            <div class="info-row">
-              <span class="info-key">Name</span>
-              <span class="info-val" id="cadetNameVal">Not set</span>
-            </div>
-            <div class="info-row">
-              <span class="info-key">Email</span>
-              <span class="info-val" id="cadetEmailVal">Not provided</span>
-            </div>
-            <div class="info-row">
-              <span class="info-key">SDK</span>
-              <span class="info-val enc">Dynamic</span>
-            </div>
+            <div class="info-row"><span class="info-key">Name</span><span class="info-val" id="cadetNameVal">Not set</span></div>
+            <div class="info-row"><span class="info-key">Email</span><span class="info-val" id="cadetEmailVal">Not provided</span></div>
+            <div class="info-row"><span class="info-key">SDK</span><span class="info-val" style="color:#fde047;">Dynamic</span></div>
           </div>
 
-          <p class="font-body text-xs text-slate-300 mb-4" id="posterNote">
+          <p id="posterNote" class="font-body text-xs text-slate-300 mb-3">
             Tap Continue to join the live class.
           </p>
 
           <button type="button" class="continue-btn" id="btnContinue">Continue</button>
-          <button type="button" class="ctrl-btn danger w-full mt-2.5 py-2.5" id="posterExit">Exit Class</button>
+          <button type="button" class="ctrl-btn danger w-full mt-2 py-2" id="posterExit">Exit Class</button>
         </div>
       </div>
     </main>
@@ -580,20 +485,29 @@
     function showPoster() {
       document.body.classList.remove("is-live-active");
       posterLayer.classList.remove("hidden");
-      posterLayer.style.display = "flex";
-      posterLayer.style.pointerEvents = "auto";
     }
 
     function hidePoster() {
       document.body.classList.add("is-live-active");
       posterLayer.classList.add("hidden");
-      posterLayer.style.display = "none";
-      posterLayer.style.pointerEvents = "none";
+    }
+
+    function clearSplitPaneInlineStyles() {
+      try {
+        document.querySelectorAll(".SplitPane, .Pane").forEach((el) => {
+          el.style.removeProperty("flex");
+          el.style.removeProperty("height");
+          el.style.removeProperty("min-height");
+          el.style.removeProperty("max-height");
+          el.style.removeProperty("width");
+        });
+      } catch {}
     }
 
     function triggerCanvasResizeBurst() {
       [80, 260, 650].forEach((ms) => {
         setTimeout(() => {
+          clearSplitPaneInlineStyles();
           try { window.dispatchEvent(new Event("resize")); } catch {}
         }, ms);
       });
@@ -603,14 +517,11 @@
       const isPres = currentViewMode === "presentation";
       document.body.classList.toggle("view-mode-presentation", isPres);
       document.body.classList.toggle("view-mode-video", !isPres);
-      if (btnViewMode) {
-        btnViewMode.textContent = isPres ? "View: Pres" : "View: Video";
-      }
-      if (viewSwitchOverlayBtn) {
-        viewSwitchOverlayBtn.innerHTML = isPres
-          ? '<i class="bi bi-easel-fill"></i> <span id="viewSwitchLabel">Presentation</span>'
-          : '<i class="bi bi-camera-video-fill"></i> <span id="viewSwitchLabel">Video</span>';
-      }
+      btnViewMode.textContent = isPres ? "View: Pres" : "View: Video";
+      viewSwitchOverlayBtn.innerHTML = isPres
+        ? '<i class="bi bi-easel-fill"></i> <span id="viewSwitchLabel">Presentation</span>'
+        : '<i class="bi bi-camera-video-fill"></i> <span id="viewSwitchLabel">Video</span>';
+      clearSplitPaneInlineStyles();
       triggerCanvasResizeBurst();
     }
 
@@ -622,16 +533,10 @@
     function cleanZoomClutterAndZeroNodes() {
       try {
         const hideSelectors = [
-          "#re",
-          ".my-notes-auth-modal__container",
-          ".my-notes-container",
-          ".notes-panel",
-          ".lt-subtitle-wrap",
-          "#wc-caption-pin-slot",
-          "#notificationManager",
-          ".notification-manager",
-          ".meeting-header",
-          ".zoom-meetingsdk-meeting-header"
+          "#re", ".my-notes-auth-modal__container", ".my-notes-container",
+          ".notes-panel", ".lt-subtitle-wrap", "#wc-caption-pin-slot",
+          "#notificationManager", ".notification-manager",
+          ".meeting-header", ".zoom-meetingsdk-meeting-header"
         ];
         hideSelectors.forEach((sel) => {
           document.querySelectorAll(sel).forEach((el) => {
@@ -658,10 +563,7 @@
         if (audioJoined) return true;
         const voipJoinBtn = document.querySelector(".join-audio-by-voip__join-btn");
         const zoomAudioTag = document.querySelector('audio[id^="zoom-audio-tag"]');
-        if (!voipJoinBtn && zoomAudioTag) {
-          audioJoined = true;
-          return true;
-        }
+        if (!voipJoinBtn && zoomAudioTag) { audioJoined = true; return true; }
         const now = Date.now();
         if (now - lastAudioClickAt < 2500) return false;
         if (voipJoinBtn) {
@@ -675,39 +577,26 @@
     }
 
     function clearJoinTimeout() {
-      if (joinTimeoutId) {
-        clearTimeout(joinTimeoutId);
-        joinTimeoutId = null;
-      }
+      if (joinTimeoutId) { clearTimeout(joinTimeoutId); joinTimeoutId = null; }
     }
 
     function getLocalJwtEpoch() {
       try {
         const n = Number(localStorage.getItem(JWT_EPOCH_KEY) || "0");
         return Number.isFinite(n) && n >= 0 ? n : 0;
-      } catch {
-        return 0;
-      }
+      } catch { return 0; }
     }
 
     function getExitUrl() {
       const params = new URLSearchParams(window.location.search);
-      const sq = (
-        params.get("batch") ||
-        sessionStorage.getItem("phantom_active_squadron") ||
-        localStorage.getItem("phantom_active_squadron") ||
-        sessionSecrets?.batch ||
-        ""
-      ).toLowerCase().trim();
+      const sq = (params.get("batch") || sessionStorage.getItem("phantom_active_squadron") || localStorage.getItem("phantom_active_squadron") || sessionSecrets?.batch || "").toLowerCase().trim();
       return sq ? `${EXIT_TARGET}?batch=${encodeURIComponent(sq)}` : EXIT_TARGET;
     }
 
     function setStatus(label, isLive) {
       statusText.textContent = label;
       statusChip.classList.toggle("live", Boolean(isLive));
-      statusDot.className = isLive
-        ? "w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
-        : "w-2 h-2 rounded-full bg-amber-400";
+      statusDot.className = isLive ? "w-2 h-2 rounded-full bg-emerald-400 animate-pulse" : "w-2 h-2 rounded-full bg-amber-400";
     }
 
     function decodeLiveEnvelope(env) {
@@ -739,105 +628,18 @@
           userEmail: String(env.userEmail || "").trim(),
           epoch: env.epoch !== undefined ? Number(env.epoch) : undefined
         };
-      } catch {
-        return null;
-      }
-    }
-
-    function extractNameFromObject(obj) {
-      if (!obj || typeof obj !== "object") return "";
-      const data = obj?.data && typeof obj.data === "object" ? obj.data : obj;
-      return String(
-        data?.name ||
-        data?.fullName ||
-        data?.full_name ||
-        data?.displayName ||
-        data?.display_name ||
-        data?.cadetName ||
-        data?.userName ||
-        data?.user_name ||
-        ""
-      ).trim();
+      } catch { return null; }
     }
 
     function resolveSavedProfileEmail(cfg) {
-      const emailVal = (
-        cfg?.userEmail ||
-        localStorage.getItem("phantom_user_email") ||
-        localStorage.getItem("phantom_email") ||
-        sessionStorage.getItem("phantom_user_email") ||
-        sessionStorage.getItem("phantom_email") ||
-        ""
-      ).trim();
-      if (emailVal) return emailVal;
-
-      try {
-        const uid = (localStorage.getItem("phantom_uid") || "").trim();
-        if (uid) {
-          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
-          if (rawCache) {
-            const parsed = JSON.parse(rawCache);
-            const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
-            const found = String(data?.email || data?.userEmail || "").trim();
-            if (found) return found;
-          }
-        }
-      } catch {}
-      return "Not provided";
+      return (cfg?.userEmail || localStorage.getItem("phantom_user_email") || localStorage.getItem("phantom_email") || "Not provided").trim() || "Not provided";
     }
 
     function resolveSavedProfileName(cfg) {
-      const directKeys = [
-        "phantom_user_name",
-        "phantom_name",
-        "phantom_profile_name",
-        "phantom_display_name",
-        "phantom_cadet_name",
-        "phantom_full_name",
-        "user_name",
-        "profileName",
-        "fullName"
-      ];
-      for (const k of directKeys) {
-        const v = (localStorage.getItem(k) || sessionStorage.getItem(k) || "").trim();
-        if (v) return v;
-      }
-
-      const jsonKeys = [
-        "phantom_user_profile",
-        "phantom_cadet_data",
-        "phantom_user_data",
-        "phantom_cadet_cache",
-        "phantom_session_user"
-      ];
-      for (const k of jsonKeys) {
-        try {
-          const raw = localStorage.getItem(k) || sessionStorage.getItem(k);
-          if (!raw) continue;
-          const found = extractNameFromObject(JSON.parse(raw));
-          if (found) return found;
-        } catch {}
-      }
-
-      try {
-        const uid = (localStorage.getItem("phantom_uid") || "").trim();
-        if (uid) {
-          const rawCache = localStorage.getItem("phantom_cadet_cache_" + uid) || sessionStorage.getItem("phantom_cadet_cache_" + uid);
-          if (rawCache) {
-            const found = extractNameFromObject(JSON.parse(rawCache));
-            if (found) return found;
-          }
-        }
-      } catch {}
-
-      const cfgName = String(cfg?.userName || "").trim();
-      if (cfgName && cfgName.toLowerCase() !== "cadet") return cfgName;
-
-      const emailVal = resolveSavedProfileEmail(cfg);
-      if (emailVal && emailVal !== "Not provided" && emailVal.includes("@")) {
-        return emailVal.split("@")[0];
-      }
-      return "Not set";
+      const n = (localStorage.getItem("phantom_user_name") || localStorage.getItem("phantom_name") || cfg?.userName || "").trim();
+      if (n && n.toLowerCase() !== "cadet") return n;
+      const e = resolveSavedProfileEmail(cfg);
+      return e.includes("@") ? e.split("@")[0] : "Not set";
     }
 
     function hydrateIdentityPoster(cfg) {
@@ -849,15 +651,11 @@
       try {
         const res = await fetch(`${LIVE_API_BASE}/api/live-session`, { cache: "no-store" });
         if (res.ok) {
-          const rawEnv = await res.json();
-          const cfg = decodeLiveEnvelope(rawEnv);
-          if (cfg && typeof cfg === "object") {
+          const cfg = decodeLiveEnvelope(await res.json());
+          if (cfg) {
             sessionSecrets = cfg;
             hydrateIdentityPoster(cfg);
-
-            const localEpoch = getLocalJwtEpoch();
-            const epochValid = cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
-
+            const epochValid = cfg.epoch === undefined || Number(cfg.epoch) >= getLocalJwtEpoch();
             if (cfg.isLive && cfg.mn && epochValid) {
               setStatus("LIVE READY", true);
               posterNote.textContent = "Session verified. Tap Continue to join the embedded class.";
@@ -873,7 +671,6 @@
           }
         }
       } catch {}
-
       hydrateIdentityPoster(null);
       setStatus("STANDBY", false);
       posterNote.textContent = "No active live class right now.";
@@ -883,11 +680,7 @@
     function exitToBatchMode() {
       clearJoinTimeout();
       isJoining = false;
-      try {
-        if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
-          window.ZoomMtg.leaveMeeting({});
-        }
-      } catch {}
+      try { window.ZoomMtg?.leaveMeeting?.({}); } catch {}
       window.location.replace(getExitUrl());
     }
 
@@ -895,11 +688,7 @@
       clearJoinTimeout();
       isJoining = false;
       audioJoined = false;
-      try {
-        if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
-          window.ZoomMtg.leaveMeeting({});
-        }
-      } catch {}
+      try { window.ZoomMtg?.leaveMeeting?.({}); } catch {}
       setStatus("STOPPED", false);
       posterNote.textContent = "Class paused. Tap Continue to resume.";
       showPoster();
@@ -910,26 +699,21 @@
       if (!root || root.dataset.tpObserved) return;
       root.dataset.tpObserved = "1";
       try {
-        const obs = new MutationObserver(() => {
+        new MutationObserver(() => {
           cleanZoomClutterAndZeroNodes();
           tryAutoJoinAudio();
-        });
-        obs.observe(root, { childList: true, subtree: true, characterData: true });
+        }).observe(root, { childList: true, subtree: true, characterData: true });
       } catch {}
     }
 
     function doZoomJoin(cfg) {
-      const resolvedName = resolveSavedProfileName(cfg);
-      const resolvedEmail = resolveSavedProfileEmail(cfg);
-      const sdkKey = getSdkKey(cfg);
-
       window.ZoomMtg.join({
         signature: cfg.sig,
-        sdkKey,
+        sdkKey: getSdkKey(cfg),
         meetingNumber: String(cfg.mn),
         passWord: String(cfg.pwd || ""),
-        userName: resolvedName === "Not set" ? "Participant" : resolvedName,
-        userEmail: resolvedEmail === "Not provided" ? "" : resolvedEmail,
+        userName: resolveSavedProfileName(cfg) === "Not set" ? "Participant" : resolveSavedProfileName(cfg),
+        userEmail: resolveSavedProfileEmail(cfg) === "Not provided" ? "" : resolveSavedProfileEmail(cfg),
         success: () => {
           clearJoinTimeout();
           isJoining = false;
@@ -946,7 +730,6 @@
         error: (err) => {
           clearJoinTimeout();
           isJoining = false;
-          console.error("Zoom join error:", err);
           setStatus("RETRY NEEDED", false);
           posterNote.textContent = `Embedded join failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
           showPoster();
@@ -956,30 +739,23 @@
 
     function resumeLiveClass() {
       const cfg = sessionSecrets;
-      const localEpoch = getLocalJwtEpoch();
-      const epochValid = !cfg || cfg.epoch === undefined || Number(cfg.epoch) >= localEpoch;
-
+      const epochValid = !cfg || cfg.epoch === undefined || Number(cfg.epoch) >= getLocalJwtEpoch();
       if (!cfg || !cfg.isLive || !cfg.mn || !epochValid) {
-        posterNote.textContent = !epochValid
-          ? "Session/JWT revoked. Please wait for a fresh live session."
-          : "Live session is currently offline.";
+        posterNote.textContent = !epochValid ? "Session/JWT revoked." : "Live session is offline.";
         showPoster();
         setStatus(!epochValid ? "REVOKED" : "STANDBY", false);
         return;
       }
-
       if (isJoining) return;
       isJoining = true;
 
       hydrateIdentityPoster(cfg);
-      showPoster();
       posterNote.textContent = "Connecting to live class...";
       setStatus("CONNECTING", true);
 
-      const sdkKey = getSdkKey(cfg);
-      if (!window.ZoomMtg || !sdkKey || !cfg.sig) {
+      if (!window.ZoomMtg || !getSdkKey(cfg) || !cfg.sig) {
         isJoining = false;
-        posterNote.textContent = "SDK or signature missing. Check DevTools Console for script/CDN errors.";
+        posterNote.textContent = "SDK or signature missing.";
         setStatus("SDK LOCKED", false);
         return;
       }
@@ -998,13 +774,8 @@
           window.ZoomMtg.prepareWebSDK();
           sdkPrepared = true;
         }
-
-        const startInitAndJoin = () => {
-          if (sdkInitialized) {
-            doZoomJoin(cfg);
-            return;
-          }
-
+        const runInit = () => {
+          if (sdkInitialized) return doZoomJoin(cfg);
           window.ZoomMtg.init({
             leaveUrl: `${window.location.origin}/${getExitUrl()}`,
             disableCORP: !window.crossOriginIsolated,
@@ -1020,50 +791,35 @@
             disableRecord: true,
             disableInvite: true,
             showMeetingHeader: false,
-            success: () => {
-              sdkInitialized = true;
-              doZoomJoin(cfg);
-            },
-            error: (err) => {
+            success: () => { sdkInitialized = true; doZoomJoin(cfg); },
+            error: () => {
               clearJoinTimeout();
               isJoining = false;
-              console.error("Zoom init error:", err);
               setStatus("RETRY NEEDED", false);
-              posterNote.textContent = `Embedded init failed (${err?.reason || err?.errorCode || "check console"}). Tap Continue to retry.`;
+              posterNote.textContent = "Init failed. Tap Continue to retry.";
             }
           });
         };
-
-        if (window.ZoomMtg.i18n && typeof window.ZoomMtg.i18n.load === "function") {
-          window.ZoomMtg.i18n.load("en-US").then(startInitAndJoin).catch(startInitAndJoin);
+        if (window.ZoomMtg.i18n?.load) {
+          window.ZoomMtg.i18n.load("en-US").then(runInit).catch(runInit);
         } else {
-          startInitAndJoin();
+          runInit();
         }
-      } catch (err) {
+      } catch {
         clearJoinTimeout();
         isJoining = false;
-        console.error("Zoom exception:", err);
         setStatus("ERROR", false);
-        posterNote.textContent = "Embedded stream error. Tap Continue to retry.";
       }
     }
 
     function getFullscreenElement() {
-      return (
-        document.fullscreenElement ||
-        document.webkitFullscreenElement ||
-        document.mozFullScreenElement ||
-        document.msFullscreenElement ||
-        null
-      );
+      return document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement || null;
     }
 
     function syncFullscreenUI() {
       const active = Boolean(getFullscreenElement());
       document.body.classList.toggle("is-fullscreen-mode", active);
-      if (btnFullscreen) {
-        btnFullscreen.textContent = active ? "Exit Full" : "Full";
-      }
+      btnFullscreen.textContent = active ? "Exit Full" : "Full";
       cleanZoomClutterAndZeroNodes();
       triggerCanvasResizeBurst();
     }
@@ -1094,27 +850,15 @@
       const target = document.documentElement;
       try {
         if (!getFullscreenElement()) {
-          const req =
-            target.requestFullscreen ||
-            target.webkitRequestFullscreen ||
-            target.mozRequestFullScreen ||
-            target.msRequestFullscreen;
+          const req = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
           if (req) {
             await req.call(target);
-            if (screen.orientation && typeof screen.orientation.lock === "function") {
-              screen.orientation.lock("landscape").catch(() => {});
-            }
+            try { await screen.orientation?.lock?.("landscape"); } catch {}
           }
         } else {
-          const exit =
-            document.exitFullscreen ||
-            document.webkitExitFullscreen ||
-            document.mozCancelFullScreen ||
-            document.msExitFullscreen;
+          const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
           if (exit) await exit.call(document);
-          if (screen.orientation && typeof screen.orientation.unlock === "function") {
-            try { screen.orientation.unlock(); } catch {}
-          }
+          try { screen.orientation?.unlock?.(); } catch {}
         }
       } catch {}
       syncFullscreenUI();
@@ -1126,29 +870,9 @@
     document.addEventListener("MSFullscreenChange", syncFullscreenUI);
     window.addEventListener("orientationchange", triggerCanvasResizeBurst);
 
-    try {
-      window.ZoomMtg?.inMeetingServiceListener?.("onMeetingStatus", (data) => {
-        if (data && (data.meetingStatus === 2 || data.meetingStatus === 1)) {
-          hidePoster();
-          setStatus("LIVE", true);
-          attachZoomDOMObserver();
-          cleanZoomClutterAndZeroNodes();
-          triggerCanvasResizeBurst();
-        }
-      });
-    } catch {}
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) loadSessionConfig();
-    });
-
-    liveChannel?.addEventListener("message", (ev) => {
-      if (ev.data?.type === "LIVE_UPDATED") loadSessionConfig();
-    });
-
-    window.addEventListener("storage", (ev) => {
-      if (ev.key === LIVE_ENV_KEY || ev.key === JWT_EPOCH_KEY) loadSessionConfig();
-    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadSessionConfig(); });
+    liveChannel?.addEventListener("message", (ev) => { if (ev.data?.type === "LIVE_UPDATED") loadSessionConfig(); });
+    window.addEventListener("storage", (ev) => { if (ev.key === LIVE_ENV_KEY || ev.key === JWT_EPOCH_KEY) loadSessionConfig(); });
 
     syncViewModeUI();
     loadSessionConfig();
