@@ -13,6 +13,7 @@
     href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="assets/css/phantom-pro.css" />
 
   <!-- Zoom Meeting SDK (Web) — v6.10.0 sequential load (no defer) -->
@@ -185,7 +186,7 @@
       z-index: 10;
     }
 
-    /* Ensure Zoom SDK root & share/video canvases are never hidden or covered */
+    /* Zoom SDK root & SplitPane layout for Presentation (Screen Share) vs Video */
     #zmmtg-root {
       position: relative !important;
       width: 100% !important;
@@ -196,30 +197,131 @@
       visibility: visible !important;
       opacity: 1 !important;
       z-index: 10 !important;
+      overflow: hidden !important;
     }
 
-    #zmmtg-root .meeting-app,
-    #zmmtg-root .meeting-client,
-    #zmmtg-root #wc-container,
-    #zmmtg-root #wc-content,
-    #zmmtg-root #video-share-layout,
-    #zmmtg-root #sharee-container,
-    #zmmtg-root .sharing-layout,
-    #zmmtg-root .sharee-container__viewport {
+    #meeting-app,
+    .meeting-app,
+    .meeting-client,
+    .webinar-client-inner,
+    #wc-container,
+    #wc-content,
+    #wc-container-left,
+    .main-layout,
+    #wc-video-caption-split,
+    #video-pip-container,
+    #video-share-layout,
+    .sharing-layout,
+    .sharing-layout > div,
+    .sharing-layout > div > div,
+    #sharee-container,
+    .sharee-container__viewport {
       width: 100% !important;
       height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
       background: #000000 !important;
       visibility: visible !important;
       opacity: 1 !important;
     }
 
+    .SplitPane.horizontal {
+      height: 100% !important;
+      width: 100% !important;
+      position: relative !important;
+    }
+
+    body.view-mode-presentation .SplitPane.horizontal > .Pane.horizontal.Pane1 {
+      flex: 1 1 100% !important;
+      height: 100% !important;
+      min-height: 100% !important;
+      max-height: 100% !important;
+      display: block !important;
+    }
+    body.view-mode-presentation .SplitPane.horizontal > .Pane.horizontal.Pane2 {
+      display: none !important;
+      height: 0px !important;
+      flex: 0 0 0px !important;
+    }
+
+    body.view-mode-video .SplitPane.horizontal > .Pane.horizontal.Pane1 {
+      display: none !important;
+      height: 0px !important;
+      flex: 0 0 0px !important;
+    }
+    body.view-mode-video .SplitPane.horizontal > .Pane.horizontal.Pane2 {
+      flex: 1 1 100% !important;
+      height: 100% !important;
+      min-height: 100% !important;
+      max-height: 100% !important;
+      display: block !important;
+    }
+
+    .sharee-container__canvas,
+    video-player-container,
+    video-player,
+    video-player video,
+    .video-canvas,
+    canvas.lazy-load-canvas,
     #zmmtg-root canvas,
     #zmmtg-root video {
+      width: 100% !important;
+      height: 100% !important;
       max-width: 100% !important;
       max-height: 100% !important;
       object-fit: contain !important;
+      display: block !important;
       visibility: visible !important;
       opacity: 1 !important;
+    }
+
+    /* Presentation / Video Switch Button */
+    .view-switch-overlay-btn {
+      position: fixed;
+      top: 72px;
+      left: 14px;
+      z-index: 55;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 100px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      color: #f8fafc;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+    .view-switch-overlay-btn:hover {
+      background: rgba(245, 158, 11, 0.9);
+      color: #020617;
+    }
+    body:not(.is-live-active) .view-switch-overlay-btn {
+      display: none !important;
+    }
+
+    /* Hide native Zoom footer & clutter safely */
+    #wc-footer,
+    .footer,
+    .footer__btns-container,
+    #re,
+    .my-notes-auth-modal__container,
+    .my-notes-container,
+    .notes-panel,
+    .lt-subtitle-wrap,
+    #wc-caption-pin-slot,
+    .notification-manager,
+    #notificationManager,
+    .meeting-header,
+    .zoom-meetingsdk-meeting-header {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     /* Poster gate — strictly non-blocking once hidden or live */
@@ -359,7 +461,7 @@
     }
   </style>
 </head>
-<body>
+<body class="view-mode-presentation">
   <div class="live-shell" id="liveShell">
     <header class="topbar">
       <div class="brand-group">
@@ -386,6 +488,7 @@
 
       <nav class="controls-bar" aria-label="Live Class Controls">
         <button type="button" class="ctrl-btn primary" id="btnResume">Continue</button>
+        <button type="button" class="ctrl-btn" id="btnViewMode">View: Presentation</button>
         <button type="button" class="ctrl-btn" id="btnMic">Mic: On</button>
         <button type="button" class="ctrl-btn" id="btnCam">Cam: On</button>
         <button type="button" class="ctrl-btn" id="btnStop">Stop</button>
@@ -396,6 +499,11 @@
 
     <main class="stage-wrap">
       <div id="zoom-stage"></div>
+
+      <button type="button" id="viewSwitchOverlayBtn" class="view-switch-overlay-btn" title="Switch between Presentation (Screen Share) and Video">
+        <i class="bi bi-easel-fill"></i>
+        <span id="viewSwitchLabel">Presentation</span>
+      </button>
 
       <div class="poster-layer" id="posterLayer">
         <div class="poster-card">
@@ -451,6 +559,9 @@
     let sdkInitialized = false;
     let joinTimeoutId = null;
     let isJoining = false;
+    let currentViewMode = "presentation"; // "presentation" | "video"
+    let audioJoined = false;
+    let lastAudioClickAt = 0;
 
     const statusChip = document.getElementById("statusChip");
     const statusDot = document.getElementById("statusDot");
@@ -459,6 +570,8 @@
     const posterNote = document.getElementById("posterNote");
     const btnContinue = document.getElementById("btnContinue");
     const btnFullscreen = document.getElementById("btnFullscreen");
+    const btnViewMode = document.getElementById("btnViewMode");
+    const viewSwitchOverlayBtn = document.getElementById("viewSwitchOverlayBtn");
 
     function showPoster() {
       document.body.classList.remove("is-live-active");
@@ -480,6 +593,81 @@
           try { window.dispatchEvent(new Event("resize")); } catch {}
         }, ms);
       });
+    }
+
+    function syncViewModeUI() {
+      const isPres = currentViewMode === "presentation";
+      document.body.classList.toggle("view-mode-presentation", isPres);
+      document.body.classList.toggle("view-mode-video", !isPres);
+      if (btnViewMode) {
+        btnViewMode.textContent = isPres ? "View: Presentation" : "View: Video";
+      }
+      if (viewSwitchOverlayBtn) {
+        viewSwitchOverlayBtn.innerHTML = isPres
+          ? '<i class="bi bi-easel-fill"></i> <span id="viewSwitchLabel">Presentation</span>'
+          : '<i class="bi bi-camera-video-fill"></i> <span id="viewSwitchLabel">Video</span>';
+      }
+      triggerCanvasResizeBurst();
+    }
+
+    function toggleViewMode() {
+      currentViewMode = currentViewMode === "presentation" ? "video" : "presentation";
+      syncViewModeUI();
+    }
+
+    function cleanZoomClutterAndZeroNodes() {
+      try {
+        const hideSelectors = [
+          "#re",
+          ".my-notes-auth-modal__container",
+          ".my-notes-container",
+          ".notes-panel",
+          ".lt-subtitle-wrap",
+          "#wc-caption-pin-slot",
+          "#notificationManager",
+          ".notification-manager",
+          ".meeting-header",
+          ".zoom-meetingsdk-meeting-header"
+        ];
+        hideSelectors.forEach((sel) => {
+          document.querySelectorAll(sel).forEach((el) => {
+            el.style.setProperty("display", "none", "important");
+            el.style.setProperty("visibility", "hidden", "important");
+            el.style.setProperty("pointer-events", "none", "important");
+          });
+        });
+
+        const root = document.getElementById("zmmtg-root");
+        if (root) {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+          let node;
+          while ((node = walker.nextNode())) {
+            const txt = (node.nodeValue || "").trim();
+            if (txt === "0" || txt === "0 0") node.nodeValue = "";
+          }
+        }
+      } catch {}
+    }
+
+    function tryAutoJoinAudio() {
+      try {
+        if (audioJoined) return true;
+        const voipJoinBtn = document.querySelector(".join-audio-by-voip__join-btn");
+        const zoomAudioTag = document.querySelector('audio[id^="zoom-audio-tag"]');
+        if (!voipJoinBtn && zoomAudioTag) {
+          audioJoined = true;
+          return true;
+        }
+        const now = Date.now();
+        if (now - lastAudioClickAt < 2500) return false;
+        if (voipJoinBtn) {
+          lastAudioClickAt = now;
+          voipJoinBtn.click();
+          audioJoined = true;
+          return true;
+        }
+      } catch {}
+      return false;
     }
 
     function clearJoinTimeout() {
@@ -703,6 +891,7 @@
     function stopClassSession() {
       clearJoinTimeout();
       isJoining = false;
+      audioJoined = false;
       try {
         if (window.ZoomMtg && typeof window.ZoomMtg.leaveMeeting === "function") {
           window.ZoomMtg.leaveMeeting({});
@@ -711,6 +900,19 @@
       setStatus("STOPPED", false);
       posterNote.textContent = "Class paused. Tap Continue to resume.";
       showPoster();
+    }
+
+    function attachZoomDOMObserver() {
+      const root = document.getElementById("zmmtg-root");
+      if (!root || root.dataset.tpObserved) return;
+      root.dataset.tpObserved = "1";
+      try {
+        const obs = new MutationObserver(() => {
+          cleanZoomClutterAndZeroNodes();
+          tryAutoJoinAudio();
+        });
+        obs.observe(root, { childList: true, subtree: true, characterData: true });
+      } catch {}
     }
 
     function doZoomJoin(cfg) {
@@ -727,8 +929,14 @@
         success: () => {
           clearJoinTimeout();
           isJoining = false;
+          currentViewMode = "presentation";
+          syncViewModeUI();
           setStatus("LIVE", true);
           hidePoster();
+          attachZoomDOMObserver();
+          cleanZoomClutterAndZeroNodes();
+          setTimeout(tryAutoJoinAudio, 400);
+          setTimeout(tryAutoJoinAudio, 1500);
           triggerCanvasResizeBurst();
         },
         error: (err) => {
@@ -800,6 +1008,12 @@
             screenShare: true,
             sharingMode: "fit",
             defaultView: "speaker",
+            disablePictureInPicture: false,
+            isSupportChat: false,
+            isSupportQA: false,
+            isSupportCC: false,
+            disableRecord: true,
+            disableInvite: true,
             showMeetingHeader: false,
             success: () => {
               sdkInitialized = true;
@@ -845,11 +1059,14 @@
       if (btnFullscreen) {
         btnFullscreen.textContent = active ? "Exit Fullscreen" : "Fullscreen";
       }
+      cleanZoomClutterAndZeroNodes();
       triggerCanvasResizeBurst();
     }
 
     btnContinue.addEventListener("click", resumeLiveClass);
     document.getElementById("btnResume").addEventListener("click", resumeLiveClass);
+    btnViewMode.addEventListener("click", toggleViewMode);
+    viewSwitchOverlayBtn.addEventListener("click", toggleViewMode);
     document.getElementById("btnStop").addEventListener("click", stopClassSession);
     document.getElementById("btnExit").addEventListener("click", exitToBatchMode);
     document.getElementById("posterExit").addEventListener("click", exitToBatchMode);
@@ -909,6 +1126,8 @@
         if (data && (data.meetingStatus === 2 || data.meetingStatus === 1)) {
           hidePoster();
           setStatus("LIVE", true);
+          attachZoomDOMObserver();
+          cleanZoomClutterAndZeroNodes();
           triggerCanvasResizeBurst();
         }
       });
@@ -926,6 +1145,7 @@
       if (ev.key === LIVE_ENV_KEY || ev.key === JWT_EPOCH_KEY) loadSessionConfig();
     });
 
+    syncViewModeUI();
     loadSessionConfig();
   </script>
   <script src="assets/js/phantom-ui.js" defer></script>
