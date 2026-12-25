@@ -553,8 +553,8 @@
         </div>
 
         <div>
-          <label>PASTE RAW ZOOM SNIPPET (MN, PWD / atob, SDK_KEY, SIG)</label>
-          <textarea id="liveRawSnippet" rows="6" placeholder="Const MN = '82405695651';&#10;const SDK_KEY = 'oi90s3OySe6B_Wl62DlKWA';&#10;const PWD = atob('NzUyODcz');&#10;const SIG = 'eyJ...';" style="font-family: monospace; color: #fde047; font-size: 12px;"></textarea>
+          <label>PASTE RAW ZOOM SNIPPET (MN, PWD / atob, SDK_KEY [PINNED], SIG)</label>
+          <textarea id="liveRawSnippet" rows="6" placeholder="Const MN = '82405695651';&#10;const SDK_KEY = '8ECdzn8HRUmdH8UdCqkYcg';&#10;const PWD = atob('NzUyODcz');&#10;const SIG = 'eyJ...';" style="font-family: monospace; color: #fde047; font-size: 12px;"></textarea>
         </div>
 
         <button type="button" onclick="parseLiveSnippetIntoFields()" class="action-btn" style="background: #eab308; color: #000; margin-top: 0; margin-bottom: 16px;">
@@ -589,12 +589,12 @@
 
         <div class="grid-2">
           <div>
-            <label>SDK KEY</label>
-            <input id="liveSdkKeyInput" type="text" placeholder="SDK Key" style="font-family: monospace;">
+            <label>SDK KEY (PINNED / LOCKED)</label>
+            <input id="liveSdkKeyInput" type="text" value="8ECdzn8HRUmdH8UdCqkYcg" readonly style="font-family: monospace; color: #fde047; opacity: 0.9;">
           </div>
           <div>
-            <label>FALLBACK URL (AUTO / EDITABLE)</label>
-            <input id="liveFallbackInput" type="text" placeholder="https://zoom.us/wc/join/..." style="font-family: monospace;">
+            <label>FALLBACK URL (DISABLED / NO SHARE)</label>
+            <input id="liveFallbackInput" type="text" value="" placeholder="Disabled (link sharing blocked)" readonly style="font-family: monospace; color: #64748b; opacity: 0.75;">
           </div>
         </div>
 
@@ -668,12 +668,20 @@
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const LIVE_PANEL_KEY = "Hima Phantom 74";
+    const PINNED_ZOOM_SDK_KEY = "8ECdzn8HRUmdH8UdCqkYcg";
     const liveChannel = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
     let liveAutoStopTimer = null;
     let lastBackendSynced = false;
+
+    function enforcePinnedLiveFields() {
+      const sdkEl = document.getElementById("liveSdkKeyInput");
+      if (sdkEl) sdkEl.value = PINNED_ZOOM_SDK_KEY;
+      const fbEl = document.getElementById("liveFallbackInput");
+      if (fbEl) fbEl.value = "";
+    }
 
     function getJwtEpoch() {
       try {
@@ -781,7 +789,6 @@
 
       const manualMins = Number(document.getElementById("liveAutoStopMins")?.value || 0);
       if (!(manualMins > 0)) {
-        // Manual control: no automatic 2-hour cutoff unless admin clicks Stop/Revoke
         return;
       }
 
@@ -814,6 +821,7 @@
     }
 
     function hydrateLiveFieldsFromStorage() {
+      enforcePinnedLiveFields();
       const state = readScrambledEnvelope();
       if (state?.batch) {
         const batchSel = document.getElementById("liveBatchSelect");
@@ -863,11 +871,9 @@
         const nextEpoch = getJwtEpoch() + 1;
         setJwtEpoch(nextEpoch);
         document.getElementById("liveSigInput").value = data.signature;
-        if (data.sdkKey) {
-          document.getElementById("liveSdkKeyInput").value = data.sdkKey;
-        }
+        enforcePinnedLiveFields();
         refreshLivePanelBadge();
-        showStatus(`[NEW JWT READY] Epoch ${nextEpoch} generated for MN ${mn}. START LIVE SESSION dabayein.`, true);
+        showStatus(`[NEW JWT READY] Epoch ${nextEpoch} generated for MN ${mn} (SDK Key pinned). START LIVE SESSION dabayein.`, true);
       } catch {
         showStatus("[JWT ERROR] Backend /api/zoom-signature network error.", false);
       } finally {
@@ -926,7 +932,6 @@
       }
       const clean = raw.replace(/\bConst\b/g, "const");
       const mn = (clean.match(/\bMN\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
-      const sdkKey = (clean.match(/\bSDK_KEY\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
       const sig = (clean.match(/\bSIG\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
       const userName = (clean.match(/\bUSER_NAME\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
       const userEmail = (clean.match(/\bUSER_EMAIL\s*=\s*['"]([^'"]+)['"]/)?.[1] || "").trim();
@@ -947,24 +952,24 @@
 
       document.getElementById("liveMnInput").value = mn;
       document.getElementById("livePwdInput").value = pwd;
-      document.getElementById("liveSdkKeyInput").value = sdkKey;
       document.getElementById("liveSigInput").value = sig;
       document.getElementById("liveUserNameInput").value = userName;
       document.getElementById("liveUserEmailInput").value = userEmail;
-      document.getElementById("liveFallbackInput").value = mn ? `https://zoom.us/wc/join/${mn}` : "";
+      enforcePinnedLiveFields();
 
-      showStatus(`[LIVE EXTRACTED] Fields decoded. Ready to sync.`, Boolean(mn));
+      showStatus(`[LIVE EXTRACTED] Fields decoded. SDK Key pinned (${PINNED_ZOOM_SDK_KEY}), fallback disabled.`, Boolean(mn));
     };
 
     window.startLiveSessionSync = async () => {
+      enforcePinnedLiveFields();
       const batch = document.getElementById("liveBatchSelect").value;
       const mn = document.getElementById("liveMnInput").value.trim();
       const pwd = document.getElementById("livePwdInput").value.trim();
-      const sdkKey = document.getElementById("liveSdkKeyInput").value.trim();
+      const sdkKey = PINNED_ZOOM_SDK_KEY;
       const sig = document.getElementById("liveSigInput").value.trim();
       const userName = document.getElementById("liveUserNameInput").value.trim();
       const userEmail = document.getElementById("liveUserEmailInput").value.trim();
-      const fallbackUrl = document.getElementById("liveFallbackInput").value.trim() || (mn ? `https://zoom.us/wc/join/${mn}` : "");
+      const fallbackUrl = "";
       const durationMinutes = Number(document.getElementById("liveAutoStopMins")?.value || 0);
 
       if (!mn) {
