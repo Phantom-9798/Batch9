@@ -849,6 +849,31 @@
       transform: translateY(12px);
       pointer-events: none !important;
     }
+
+    /* ALL-DEVICE YOUTUBE LOGO SHIELD (MATCHES CONTROLS SHOW/HIDE) */
+    .yt-logo-shield {
+      position: absolute;
+      right: 8px;
+      bottom: 2px;
+      width: 118px;
+      height: 36px;
+      background: rgba(2, 6, 23, 0.98);
+      border-radius: 5px;
+      z-index: 95;
+      pointer-events: auto;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+    .yt-pw-hud-idle .yt-logo-shield,
+    #phantomConsoleScreen.fs-idle .yt-logo-shield {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .yt-pw-controls-row {
+      position: relative;
+      z-index: 97;
+    }
+
     .yt-pw-scrubber-row {
       display: flex;
       align-items: center;
@@ -2192,6 +2217,14 @@
         ov.classList.add("is-paused-state");
         ov.classList.remove("is-playing-state");
       }
+      var shield = document.getElementById("ytLogoShield");
+      if (shield) {
+        var box = document.getElementById("ytPwContainer");
+        var screen = document.getElementById("phantomConsoleScreen");
+        var idle = (box && box.classList.contains("yt-pw-hud-idle")) || (screen && screen.classList.contains("fs-idle"));
+        shield.style.opacity = idle ? "0" : "1";
+        shield.style.pointerEvents = idle ? "none" : "auto";
+      }
     }
 
     function bindCenterButtonDirectClick() {
@@ -2467,11 +2500,13 @@
         return;
       }
       screen.classList.remove("fs-idle");
+      syncCenterPauseOverlay();
       clearTimeout(fsIdleTimer);
       if (isAnyFullscreen()) {
         fsIdleTimer = setTimeout(function () {
           if (isAnyFullscreen() && !isGDriveEmbed) {
             screen.classList.add("fs-idle");
+            syncCenterPauseOverlay();
           }
         }, 5000);
       }
@@ -2741,6 +2776,7 @@
           if (isPlaying && box) {
             box.classList.add("yt-pw-hud-idle");
             if (viewport) viewport.classList.add("yt-pw-hud-idle");
+            syncCenterPauseOverlay();
           }
         }, 5000);
       };
@@ -2750,6 +2786,20 @@
       if (boxEl) {
         ["pointerdown", "pointermove", "mousemove", "touchstart", "touchmove", "keydown"].forEach(function (ev) {
           boxEl.addEventListener(ev, wakeHud, { passive: true });
+        });
+      }
+
+      var shieldEl = document.getElementById("ytLogoShield");
+      if (shieldEl && !shieldEl.dataset.shieldBound) {
+        shieldEl.dataset.shieldBound = "1";
+        ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchend", "contextmenu"].forEach(function (ev) {
+          shieldEl.addEventListener(ev, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+            wakeHud();
+            return false;
+          }, { passive: false });
         });
       }
 
@@ -3102,6 +3152,7 @@
             <div class="skip-alert-badge left" id="skipLeftBadge">&#171; 10s</div>
             <div class="skip-alert-badge right" id="skipRightBadge">10s &#187;</div>
             <div class="yt-pw-bottom-bar" id="ytPwBottomBar">
+              <div class="yt-logo-shield" id="ytLogoShield" aria-hidden="true" oncontextmenu="return false;"></div>
               <div class="yt-pw-scrubber-row">
                 <span id="ytPwCurTime">0:00</span>
                 <span class="yt-pw-speed-badge" id="ytPwSpeedBadge">1x</span>
@@ -3470,6 +3521,7 @@
           pauseYouTubeNowForMobileGate();
         }
       }
+      syncCenterPauseOverlay();
       syncMobileYouTubeFullscreenGate();
     }
 
