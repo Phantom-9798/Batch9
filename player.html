@@ -803,38 +803,6 @@
       pointer-events: none !important;
     }
 
-    /* MOBILE-ONLY BOTTOM-RIGHT YOUTUBE LOGO BLEND SHIELD */
-    .mobile-yt-logo-shield {
-      display: none;
-    }
-    @media (max-width: 768px) {
-      #phantomConsoleScreen.yt-mode .mobile-yt-logo-shield {
-        display: block;
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        width: 146px;
-        height: 62px;
-        z-index: 94;
-        pointer-events: none;
-        background: linear-gradient(
-          0deg,
-          rgba(2, 6, 23, 0.94) 0%,
-          rgba(2, 6, 23, 0.72) 55%,
-          rgba(2, 6, 23, 0) 100%
-        );
-      }
-      #phantomConsoleScreen.yt-mode.yt-pw-hud-idle .mobile-yt-logo-shield,
-      #phantomConsoleScreen.yt-mode.fs-idle .mobile-yt-logo-shield {
-        background: linear-gradient(
-          0deg,
-          rgba(2, 6, 23, 0.86) 0%,
-          rgba(2, 6, 23, 0.45) 55%,
-          rgba(2, 6, 23, 0) 100%
-        );
-      }
-    }
-
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
     #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
       display: none !important;
@@ -1467,8 +1435,6 @@
             </div>
 
             <div id="playerRoot" class="w-full h-full relative"></div>
-
-            <div class="mobile-yt-logo-shield" id="mobileYtLogoShield" aria-hidden="true"></div>
 
             <div class="pw-center-pause-overlay" id="pwCenterPauseOverlay" oncontextmenu="return false;">
               <button type="button" class="pw-center-pause-btn" id="pwCenterPauseBtn" aria-label="Play / Pause Video" title="Play / Pause Video">
@@ -2238,7 +2204,7 @@
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
           toggleVideoPlay();
-          if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+          if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
           syncCenterPauseOverlay();
         }, { passive: false });
       }
@@ -2249,14 +2215,14 @@
           e.preventDefault();
           e.stopPropagation();
           toggleVideoPlay();
-          if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+          if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
         });
       }
     }
 
     function forceHighestYouTubeQuality(playerRef) {
       var targetPlayer = playerRef || ytInstance;
-      if (!targetPlayer) return;
+      if (!targetPlayer || typeof targetPlayer.setPlaybackQuality !== "function") return;
       var priorityOrder = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small"];
       var chosen = "hd1080";
       try {
@@ -2271,14 +2237,7 @@
         }
       } catch (e) {}
       try {
-        if (typeof targetPlayer.setPlaybackQualityRange === "function") {
-          targetPlayer.setPlaybackQualityRange(chosen, chosen);
-        }
-      } catch (e) {}
-      try {
-        if (typeof targetPlayer.setPlaybackQuality === "function") {
-          targetPlayer.setPlaybackQuality(chosen);
-        }
+        targetPlayer.setPlaybackQuality(chosen);
       } catch (e) {}
     }
 
@@ -2500,7 +2459,7 @@
       }
     }
 
-    function wakeFullscreenControlsFor3s() {
+    function wakeFullscreenControlsFor5s() {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen) return;
       if (isGDriveEmbed && isAnyFullscreen()) {
@@ -2514,10 +2473,9 @@
           if (isAnyFullscreen() && !isGDriveEmbed) {
             screen.classList.add("fs-idle");
           }
-        }, 3000);
+        }, 5000);
       }
     }
-    window.wakeFullscreenControlsFor5s = wakeFullscreenControlsFor3s;
 
     function syncFullscreenButtons(isFs) {
       var dockBtn = document.getElementById("dockFsBtn");
@@ -2619,7 +2577,7 @@
           }));
         } catch (e) {}
         triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
-        if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
 
@@ -2646,8 +2604,8 @@
           }
         }
         triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
-        if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-        if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
 
@@ -2675,8 +2633,8 @@
           if (curLabelYt) curLabelYt.innerText = formatSeconds(targetYt);
         }
         triggerBadge(step < 0 ? "skipLeftBadge" : "skipRightBadge");
-        if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-        if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
       }
     }
 
@@ -2784,9 +2742,8 @@
             box.classList.add("yt-pw-hud-idle");
             if (viewport) viewport.classList.add("yt-pw-hud-idle");
           }
-        }, 3000);
+        }, 5000);
       };
-      window.wakeYtPwHudFor3s = wakeHud;
       window.wakeYtPwHudFor5s = wakeHud;
 
       var boxEl = document.getElementById(containerId);
@@ -2829,7 +2786,7 @@
             if (Date.now() < ignoreClicksUntil) return;
             toggleVideoPlay();
             wakeHud();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           }, 220);
         }
 
@@ -3083,8 +3040,8 @@
             isPlaying = true;
             updatePlayLabel();
             syncCenterPauseOverlay();
-            if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("timeupdate", () => {
             if (!videoHasStarted && (archVid.currentTime || 0) > 0) {
@@ -3095,15 +3052,15 @@
             isPlaying = true;
             updatePlayLabel();
             syncCenterPauseOverlay();
-            if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("pause", () => {
             isPlaying = false;
             updatePlayLabel();
             syncCenterPauseOverlay();
-            if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-            if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+            if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
           });
           archVid.addEventListener("ended", () => {
             isPlaying = false;
@@ -3235,14 +3192,14 @@
                   isPlaying = true;
                   updatePlayLabel();
                   syncCenterPauseOverlay();
-                  if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-                  if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+                  if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+                  if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
                   isPlaying = false;
                   updatePlayLabel();
                   syncCenterPauseOverlay();
-                  if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-                  if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+                  if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+                  if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.CUED) {
                   isPlaying = false;
                   updatePlayLabel();
@@ -3331,8 +3288,8 @@
       if (screenEl) {
         ["pointerdown", "mousedown", "mousemove", "touchstart", "keydown"].forEach(function (evtName) {
           screenEl.addEventListener(evtName, function () {
-            if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-            wakeFullscreenControlsFor3s();
+            if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+            wakeFullscreenControlsFor5s();
           }, { passive: true });
         });
       }
@@ -3377,7 +3334,7 @@
         vid.muted = num === 0;
       }
       if (muteBtn) muteBtn.innerText = num === 0 ? "🔇" : "🔊";
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function toggleArchiveMute() {
@@ -3395,7 +3352,7 @@
         vid.muted = true;
         if (muteBtn) muteBtn.innerText = "🔇";
       }
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function setYtPwVolume(val) {
@@ -3408,7 +3365,7 @@
         ytInstance.setVolume(num);
       }
       if (muteBtn) muteBtn.innerText = num === 0 ? "🔇" : "🔊";
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function toggleYtPwMute() {
@@ -3426,7 +3383,7 @@
         if (typeof ytInstance.mute === "function") ytInstance.mute();
         if (muteBtn) muteBtn.innerText = "🔇";
       }
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
     }
 
     function activateStream() {
@@ -3436,7 +3393,7 @@
         return;
       }
       triggerAutoPlayNow();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     function updateVideoSpeed(rate) {
@@ -3456,8 +3413,8 @@
       } else if (isYouTubeSource && ytInstance && ytInstance.setPlaybackRate) {
         ytInstance.setPlaybackRate(spd);
       }
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     async function toggleTacticalFullscreen() {
@@ -3502,7 +3459,7 @@
         if (isGDriveEmbed) {
           if (screen) screen.classList.add("fs-idle");
         } else {
-          wakeFullscreenControlsFor3s();
+          wakeFullscreenControlsFor5s();
         }
       } else {
         clearTimeout(fsIdleTimer);
@@ -3544,8 +3501,8 @@
             vid.pause();
           }
         }
-        if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-        if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+        if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance) return;
@@ -3567,8 +3524,8 @@
         forceHighestYouTubeQuality(ytInstance);
         if (typeof ytInstance.playVideo === "function") ytInstance.playVideo();
       }
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     function seekVideoTrack(e) {
@@ -3595,7 +3552,7 @@
           const arcCur = document.getElementById("arcPwCurTime");
           if (arcCur) arcCur.innerText = formatSeconds(pos * vid.duration);
         }
-        if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+        if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
         return;
       }
       if (!isYouTubeSource || !ytInstance || !ytInstance.getDuration) return;
@@ -3609,8 +3566,8 @@
         const pwCur = document.getElementById("ytPwCurTime");
         if (pwCur) pwCur.innerText = formatSeconds(pos * dur);
       }
-      if (window.wakeYtPwHudFor3s) window.wakeYtPwHudFor3s();
-      if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+      if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
     }
 
     function startTimerSync() {
@@ -3793,7 +3750,7 @@
     async function startPortalDownload() {
       if (!isDirectArchiveVideo && !isGDriveEmbed) return;
       if (activeDownloadController) return;
-      if (isAnyFullscreen()) wakeFullscreenControlsFor3s();
+      if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
 
       var box = document.getElementById("inpageDownloadBox");
       var statusEl = document.getElementById("dlStatusLabel");
