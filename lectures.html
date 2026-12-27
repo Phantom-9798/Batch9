@@ -65,14 +65,14 @@
       return "";
     };
 
-    // PURGE ALL OLD LECTURE CACHES SO UPDATED FIRESTORE LECTURES LOAD IMMEDIATELY
+    // PURGE ALL OLD LECTURE CACHES (INCLUDING v7) SO UPDATED FIRESTORE LECTURES LOAD IMMEDIATELY
     (function purgeStaleLectureCaches() {
       try {
         [localStorage, sessionStorage].forEach((store) => {
           const keysToDelete = [];
           for (let i = 0; i < store.length; i++) {
             const k = store.key(i);
-            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v7_")) {
+            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v8_")) {
               keysToDelete.push(k);
             }
           }
@@ -156,7 +156,7 @@
     window.__tpDecodeCharChainForDownload = decodeCharChainUrl;
     window.__tpJsonToStreamUrl = normalizeJsonToStreamingUrl;
 
-    const LECTURE_CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours
+    const LECTURE_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // Strictly 4 hours per subject
 
     let currentBatch = "capf";
     let currentSubject = "Mentor Session";
@@ -599,31 +599,50 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v7_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v8_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
+    function clearLectureCache(cacheKey) {
+      try {
+        localStorage.removeItem(cacheKey);
+        sessionStorage.removeItem(cacheKey);
+      } catch (e) {}
+    }
+
+    // STRICT NON-EMPTY 4-HOUR CACHE: never returns an empty array
     function readValidLectureCache(cacheKey) {
       try {
         const raw = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.lectures) || typeof parsed.savedAt !== "number") {
+        if (
+          !parsed ||
+          !Array.isArray(parsed.lectures) ||
+          parsed.lectures.length === 0 ||
+          typeof parsed.savedAt !== "number"
+        ) {
+          clearLectureCache(cacheKey);
           return null;
         }
-        if ((Date.now() - parsed.savedAt) > LECTURE_CACHE_TTL_MS) {
-          localStorage.removeItem(cacheKey);
-          sessionStorage.removeItem(cacheKey);
+        if ((Date.now() - parsed.savedAt) >= LECTURE_CACHE_TTL_MS) {
+          clearLectureCache(cacheKey);
           return null;
         }
         return parsed.lectures;
       } catch (e) {
+        clearLectureCache(cacheKey);
         return null;
       }
     }
 
+    // STRICT NON-EMPTY CACHE WRITE: only caches when lectures are actually loaded
     function writeLectureCache(cacheKey, lectures) {
+      if (!Array.isArray(lectures) || lectures.length === 0) {
+        clearLectureCache(cacheKey);
+        return;
+      }
       try {
-        const slimLectures = (Array.isArray(lectures) ? lectures : []).map((item) => ({
+        const slimLectures = lectures.map((item) => ({
           lectureNo: item.lectureNo,
           lectureId: item.lectureId,
           rowKey: item.rowKey,
@@ -694,8 +713,14 @@
 
     function processSnapshotDocs(docsArray, cacheKey) {
       const matchedLectures = buildMatchedLectures(docsArray);
+
+      // Save ONLY non-empty results to 4-hour cache
       if (cacheKey) {
-        writeLectureCache(cacheKey, matchedLectures);
+        if (matchedLectures.length > 0) {
+          writeLectureCache(cacheKey, matchedLectures);
+        } else {
+          clearLectureCache(cacheKey);
+        }
       }
 
       const sig = matchedLectures
@@ -709,24 +734,42 @@
       displayLectures(matchedLectures, currentSubject, currentMode);
     }
 
-    function showFirestoreErrorNotice(err) {
+    function showNetworkErrorNotice(err) {
       const container = document.getElementById("lecturesContainer");
       const countBadge = document.getElementById("lectureCountBadge");
-      if (countBadge) countBadge.innerText = "SYNC ERROR";
+      if (countBadge) countBadge.innerText = "NETWORK ERROR";
       if (!container) return;
+      const errMsg = err && err.message
+        ? err.message
+        : "Unable to load lectures right now. Please check your internet connection and retry.";
       container.innerHTML = `
         <div class="armor-panel rounded-2xl p-8 text-center border border-red-500/60 w-full">
-          <h3 class="font-orbitron text-base text-red-400 font-bold mb-2 uppercase">
-            FIRESTORE READ ISSUE (${escapeAttrText(err && err.code ? err.code : "ERROR")})
+          <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-500/10 text-red-400 mb-3 text-2xl">
+            ⚠
+          </div>
+          <h3 class="font-orbitron text-lg text-red-400 font-bold tracking-wider mb-2 uppercase">
+            NETWORK ERROR
           </h3>
-          <p class="text-xs text-neutral-300 font-mono">
-            ${escapeAttrText(err && err.message ? err.message : "Unable to read tactical_curriculum collection.")}
+          <p class="text-xs text-neutral-300 font-body max-w-md mx-auto mb-5">
+            ${escapeAttrText(errMsg)}
           </p>
+          <button
+            type="button"
+            onclick="window.retryLoadLectures()"
+            class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 border border-sky-400 text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
+          >
+            ↻ Retry
+          </button>
         </div>
       `;
     }
 
+    // Controlled exact-match read (no full-squadron scan) + propagates network/SDK errors
     async function fetchFilteredCurriculumDocs(curriculumRef, batchKey, subjectName) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new Error("You appear to be offline. Please check your internet connection.");
+      }
+
       const sqVariants = Array.from(new Set([batchKey, batchKey.toUpperCase()])).filter(Boolean);
       const cleanSubj = String(subjectName || "").trim();
       const subjVariants = Array.from(new Set([
@@ -736,6 +779,8 @@
       ])).filter(Boolean);
 
       const byId = new Map();
+      let anySuccess = false;
+      let lastError = null;
 
       for (let i = 0; i < sqVariants.length && byId.size === 0; i++) {
         for (let j = 0; j < subjVariants.length; j++) {
@@ -747,9 +792,12 @@
                 where("subject", "==", subjVariants[j])
               )
             );
+            anySuccess = true;
             snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
             if (byId.size > 0) break;
-          } catch (_) {}
+          } catch (err) {
+            lastError = err;
+          }
         }
       }
 
@@ -764,37 +812,24 @@
                   where("subject", "==", subjVariants[j])
                 )
               );
+              anySuccess = true;
               snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
               if (byId.size > 0) break;
-            } catch (_) {}
+            } catch (err) {
+              lastError = err;
+            }
           }
         }
       }
 
-      if (byId.size === 0) {
-        for (let i = 0; i < sqVariants.length; i++) {
-          try {
-            const snap = await getDocs(query(curriculumRef, where("squadron", "==", sqVariants[i])));
-            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
-            if (byId.size > 0) break;
-          } catch (_) {}
-        }
-      }
-
-      if (byId.size === 0) {
-        for (let i = 0; i < sqVariants.length; i++) {
-          try {
-            const snap = await getDocs(query(curriculumRef, where("batch", "==", sqVariants[i])));
-            snap.forEach((docSnap) => byId.set(docSnap.id, { id: docSnap.id, data: docSnap.data() }));
-            if (byId.size > 0) break;
-          } catch (_) {}
-        }
+      if (!anySuccess && lastError) {
+        throw lastError;
       }
 
       return Array.from(byId.values());
     }
 
-    async function renderLecturesList() {
+    async function renderLecturesList(forceRefresh = false) {
       curriculumStarted = true;
       const urlParams = new URLSearchParams(window.location.search);
       currentBatch = normalizeSquadronKey(urlParams.get("batch") || urlParams.get("squadron") || "capf");
@@ -808,11 +843,20 @@
       if (headingEl) headingEl.innerText = currentSubject;
 
       const cacheKey = getLectureCacheKey(currentBatch, currentSubject, currentMode);
-      const cachedLectures = readValidLectureCache(cacheKey);
-      if (cachedLectures) {
-        displayLectures(cachedLectures, currentSubject, currentMode);
-        return;
+
+      if (!forceRefresh) {
+        const cachedLectures = readValidLectureCache(cacheKey);
+        if (cachedLectures && cachedLectures.length > 0) {
+          displayLectures(cachedLectures, currentSubject, currentMode);
+          return;
+        }
+      } else {
+        clearLectureCache(cacheKey);
+        lastCurriculumSignature = "";
       }
+
+      const countBadge = document.getElementById("lectureCountBadge");
+      if (countBadge) countBadge.innerText = "LOADING...";
 
       const curriculumRef = collection(db, "tactical_curriculum");
 
@@ -820,9 +864,14 @@
         processSnapshotDocs(list, cacheKey);
       }).catch((err) => {
         console.warn("Curriculum getDocs error:", err);
-        showFirestoreErrorNotice(err);
+        clearLectureCache(cacheKey);
+        showNetworkErrorNotice(err);
       });
     }
+
+    window.retryLoadLectures = function () {
+      renderLecturesList(true);
+    };
 
     function displayLectures(lectures, subjectName, mode) {
       latestRenderedLectures = Array.isArray(lectures) ? lectures : [];
