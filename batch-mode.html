@@ -526,15 +526,16 @@
   </footer>
 
   <script>
-    // --- SCRAMBLED JSON ENVELOPE + LIVE ADMIN SYNC (NO AUTO-DISABLE ON EXIT) ---
+    // --- SCRAMBLED JSON ENVELOPE + MULTI-SQUADRON / MULTI-SLOT SYNC ---
     const LIVE_ENV_KEY = "tp_live_env_v1";
+    const LIVE_SLOTS_KEY = "tp_live_slots_v1";
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const liveBroadcast = ("BroadcastChannel" in window)
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    let currentLiveEnvelope = { isLive: false, batch: "cds", ready: false, epoch: 0 };
+    let currentLiveEnvelope = { isLive: false, batch: "cds", squadrons: [], ready: false, epoch: 0, count: 0 };
 
     function getLocalJwtEpoch() {
       try {
@@ -545,6 +546,19 @@
       }
     }
 
+    function normalizeSquadronList(rawSq, fallbackBatch) {
+      if (Array.isArray(rawSq) && rawSq.length > 0) {
+        return Array.from(new Set(rawSq.map(s => String(s || "").toLowerCase().trim()).filter(Boolean)));
+      }
+      const b = String(fallbackBatch || "").toLowerCase().trim();
+      return b ? [b] : [];
+    }
+
+    function isSlotExpired(slot, nowMs = Date.now()) {
+      const exp = Number(slot?.endsAt || slot?.expiresAt || slot?.exp || 0);
+      return exp > 0 && nowMs >= exp;
+    }
+
     function decodeScrambledEnvelope(env) {
       try {
         if (!env || typeof env !== "object") return null;
@@ -552,18 +566,28 @@
           const rev = env.bundle.split("").reverse().join("");
           const jsonStr = decodeURIComponent(escape(atob(rev)));
           const parsed = JSON.parse(jsonStr);
+          const sq = String(parsed.sq || parsed.batch || env.batch || "cds").toLowerCase().trim();
+          const squadrons = normalizeSquadronList(parsed.squadrons || env.squadrons, sq);
+          const exp = Number(parsed.exp || 0);
+          const expired = exp > 0 && Date.now() >= exp;
           return {
-            isLive: Boolean(parsed.state === 1 || parsed.isLive),
-            batch: String(parsed.sq || parsed.batch || "cds").toLowerCase().trim(),
+            isLive: Boolean(!expired && (parsed.state === 1 || parsed.isLive)),
+            batch: sq,
+            squadrons,
             ready: Boolean(parsed.room && parsed.room.length > 0),
-            epoch: parsed.epoch !== undefined ? Number(parsed.epoch) : undefined
+            epoch: parsed.epoch !== undefined ? Number(parsed.epoch) : undefined,
+            count: Number(parsed.slotsCount || 0)
           };
         }
+        const sq = String(env.batch || "cds").toLowerCase().trim();
+        const squadrons = normalizeSquadronList(env.squadrons, sq);
         return {
-          isLive: Boolean(env.isLive),
-          batch: String(env.batch || "cds").toLowerCase().trim(),
+          isLive: Boolean(env.isLive && !isSlotExpired(env)),
+          batch: sq,
+          squadrons,
           ready: Boolean(env.mn),
-          epoch: env.epoch !== undefined ? Number(env.epoch) : undefined
+          epoch: env.epoch !== undefined ? Number(env.epoch) : undefined,
+          count: 0
         };
       } catch {
         return null;
@@ -574,22 +598,28 @@
       try {
         if (payload && typeof payload === "object" && typeof payload.bundle === "string") {
           localStorage.setItem(LIVE_ENV_KEY, JSON.stringify({
-            v: 1,
+            v: 2,
             bundle: payload.bundle,
             noise: payload.noise || "",
             nonce: payload.nonce || Math.random().toString(36).slice(2, 8)
           }));
+          if (Array.isArray(payload.sessions)) {
+            localStorage.setItem(LIVE_SLOTS_KEY, JSON.stringify(payload.sessions));
+          }
           return;
         }
+        const sq = String(payload?.batch || "cds").toLowerCase().trim();
+        const squadrons = normalizeSquadronList(payload?.squadrons, sq);
         const compact = {
           state: payload?.isLive ? 1 : 0,
-          sq: String(payload?.batch || "cds").toLowerCase().trim(),
+          sq,
+          squadrons,
           room: payload?.mn ? "ok" : "",
           epoch: Number(payload?.epoch ?? getLocalJwtEpoch()),
           ts: Date.now()
         };
         const bundle = btoa(unescape(encodeURIComponent(JSON.stringify(compact)))).split("").reverse().join("");
-        const envelope = { v: 1, bundle, nonce: Math.random().toString(36).slice(2, 8) };
+        const envelope = { v: 2, bundle, nonce: Math.random().toString(36).slice(2, 8) };
         localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(envelope));
       } catch {}
     }
@@ -604,10 +634,39 @@
       }
     }
 
-    function isBatchMatchingCurrent(cfgBatch) {
+    function readActiveSlotsLocally() {
+      try {
+        const raw = localStorage.getItem(LIVE_SLOTS_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return [];
+        const now = Date.now();
+        return arr.filter(s => s && s.isLive !== false && s.mn && !isSlotExpired(s, now));
+      } catch {
+        return [];
+      }
+    }
+
+    function getMatchingSlotsForCurrentBatch() {
       const currentSq = getCurrentSquadronKey();
-      const b = String(cfgBatch || "cds").toLowerCase().trim();
-      return !b || b === "cds" || b === currentSq;
+      const localEpoch = getLocalJwtEpoch();
+      const slots = readActiveSlotsLocally();
+
+      return slots.filter((s) => {
+        if (s.epoch !== undefined && Number(s.epoch) < localEpoch) return false;
+        const sqList = normalizeSquadronList(s.squadrons, s.batch);
+        return sqList.includes(currentSq) || (currentSq === "cds" && sqList.includes("cds"));
+      });
+    }
+
+    function isBatchMatchingCurrent(state) {
+      if (!state) return false;
+      const currentSq = getCurrentSquadronKey();
+      const sqList = normalizeSquadronList(state.squadrons, state.batch);
+      if (sqList.length > 0) {
+        return sqList.includes(currentSq) || (currentSq === "cds" && sqList.includes("cds"));
+      }
+      return !state.batch || state.batch === "cds" || state.batch === currentSq;
     }
 
     function syncLiveRibbon() {
@@ -618,20 +677,24 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (!ribbon || !badge || !dot || !text || !joinBtn) return;
 
+      const matchingSlots = getMatchingSlotsForCurrentBatch();
       const localState = readEnvelopeLocally();
-      const state = localState || currentLiveEnvelope || { isLive: false, batch: "cds", ready: false, epoch: undefined };
-      const batchMatch = isBatchMatchingCurrent(state?.batch);
+      const state = localState || currentLiveEnvelope || { isLive: false, batch: "cds", squadrons: [], ready: false, epoch: undefined };
       const localEpoch = getLocalJwtEpoch();
       const epochValid = state?.epoch === undefined || Number(state.epoch) >= localEpoch;
-      const isActive = Boolean(state && state.isLive && state.ready && batchMatch && epochValid);
+      const envMatches = Boolean(state && state.isLive && state.ready && isBatchMatchingCurrent(state) && epochValid);
+      const isActive = matchingSlots.length > 0 || envMatches;
 
       ribbon.classList.toggle("is-live", isActive);
       joinBtn.disabled = !isActive;
 
       if (isActive) {
-        badge.textContent = "STREAMING LIVE NOW";
+        const slotCount = matchingSlots.length;
+        badge.textContent = slotCount > 1 ? `${slotCount} LIVE CLASSES NOW` : "STREAMING LIVE NOW";
         dot.className = "w-2.5 h-2.5 rounded-full bg-yellow-300 animate-ping";
-        text.textContent = "Mentor is live now. Tap Join to watch the lecture.";
+        text.textContent = slotCount > 1
+          ? `${slotCount} live classes active for your squadron. Tap Join to pick & watch.`
+          : "Mentor is live now. Tap Join to watch the lecture.";
       } else {
         badge.textContent = "NO LIVE SESSION NOW";
         dot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
@@ -647,7 +710,6 @@
         const decoded = decodeScrambledEnvelope(cfg);
         if (!decoded) return;
 
-        // Always honor backend state (START = live, STOP/REVOKE = offline)
         storeEnvelopeLocally(cfg);
         currentLiveEnvelope = decoded;
         syncLiveRibbon();
@@ -660,9 +722,10 @@
       const joinBtn = document.getElementById("phantomLiveJoinBtn");
       if (joinBtn) {
         joinBtn.addEventListener("click", () => {
+          const matchingSlots = getMatchingSlotsForCurrentBatch();
           const state = readEnvelopeLocally() || currentLiveEnvelope;
           const epochValid = state?.epoch === undefined || Number(state.epoch) >= getLocalJwtEpoch();
-          if (!state || !state.isLive || !state.ready || !epochValid) return;
+          if (matchingSlots.length === 0 && (!state || !state.isLive || !state.ready || !epochValid)) return;
           const sq = encodeURIComponent(getCurrentSquadronKey());
           window.location.href = `live_session.html?batch=${sq}`;
         });
@@ -685,18 +748,20 @@
     });
 
     window.addEventListener("storage", (e) => {
-      if (e.key === LIVE_ENV_KEY || e.key === JWT_EPOCH_KEY || e.key === "phantom_active_squadron") {
-        currentLiveEnvelope = readEnvelopeLocally() || { isLive: false, batch: "cds", ready: false, epoch: 0 };
+      if (e.key === LIVE_ENV_KEY || e.key === LIVE_SLOTS_KEY || e.key === JWT_EPOCH_KEY || e.key === "phantom_active_squadron") {
+        currentLiveEnvelope = readEnvelopeLocally() || { isLive: false, batch: "cds", squadrons: [], ready: false, epoch: 0 };
         syncLiveRibbon();
       }
     });
 
-    // Only Admin Panel LIVE_UPDATED changes the ribbon; LIVE_ENDED from player does NOT disable it
     liveBroadcast?.addEventListener("message", (ev) => {
       if (ev.data?.type === "LIVE_UPDATED") {
+        if (Array.isArray(ev.data.sessions)) {
+          try { localStorage.setItem(LIVE_SLOTS_KEY, JSON.stringify(ev.data.sessions)); } catch {}
+        }
         if (ev.data.record) {
           storeEnvelopeLocally(ev.data.record);
-          currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", ready: false, epoch: 0 };
+          currentLiveEnvelope = decodeScrambledEnvelope(ev.data.record) || { isLive: false, batch: "cds", squadrons: [], ready: false, epoch: 0 };
         }
         syncLiveRibbon();
         fetchBackendLiveSessionOnce();
