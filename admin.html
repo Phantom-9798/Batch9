@@ -163,6 +163,57 @@
       border-color: #334155;
       color: #64748b;
     }
+
+    /* Multi-Squadron Chips & Active Slots List */
+    .sq-chip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+    }
+    .sq-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: #000;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      font-family: monospace;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .sq-chip input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: #fde047;
+    }
+    .slot-card {
+      background: #000;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .slot-stop-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      background: rgba(127, 29, 29, 0.4);
+      color: #fecaca;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -540,12 +591,12 @@
         </div>
       </div>
 
-      <!-- ================= MODE 7: LIVE SESSION (CLICK-ONLY BACKEND + SCRAMBLED ENVELOPE) ================= -->
+      <!-- ================= MODE 7: LIVE SESSION (MULTI-SQUADRON + CONCURRENT SLOTS + PER-SLOT AUTO-STOP) ================= -->
       <div id="liveSection" class="hidden">
         <div style="background: rgba(120, 53, 15, 0.28); border: 1px solid rgba(250, 204, 21, 0.55); padding: 16px; border-radius: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div>
-            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR &amp; CLICK-ONLY SYNC (NO FIREBASE)</h3>
-            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Sirf <b>START</b> / <b>STOP</b> click par backend <code>/api/live-session/start</code> &amp; <code>/stop</code> call hoga (no background polling). Local sync scrambled envelope (<code>tp_live_env_v1</code>) mein rahega. Auto-Stop Cap <code>0</code> = manual control (jab tak tum Revoke/Stop na karo).</p>
+            <h3 class="font-orbitron" style="font-size: 14px; color: #fde047; margin: 0 0 4px 0;">⚡ LIVE SESSION EXTRACTOR &amp; MULTI-SLOT SYNC (NO FIREBASE)</h3>
+            <p style="font-size: 12px; color: #cbd5e1; margin: 0;">Ek hi class ko <b>multiple squadrons</b> mein live karo aur <b>2–3 alag classes</b> ke alag slots (apne timer ke saath) ek saath chalao. Auto-Stop Cap <code>0</code> = manual stop.</p>
           </div>
           <span id="livePanelBadge" style="padding: 5px 12px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: bold; background: #1e293b; color: #94a3b8; border: 1px solid #334155;">
             STATUS: OFFLINE • EPOCH 0
@@ -554,7 +605,7 @@
 
         <div>
           <label>PASTE RAW ZOOM SNIPPET (MN, PWD / atob, SDK_KEY, SIG)</label>
-          <textarea id="liveRawSnippet" rows="6" placeholder="Const MN = '82405695651';&#10;const SDK_KEY = '8ECdzn8HRUmdH8UdCqkYcg';&#10;const PWD = atob('NzUyODcz');&#10;const SIG = 'eyJ...';" style="font-family: monospace; color: #fde047; font-size: 12px;"></textarea>
+          <textarea id="liveRawSnippet" rows="5" placeholder="const MN = '82405695651';&#10;const SDK_KEY = '8ECdzn8HRUmdH8UdCqkYcg';&#10;const PWD = atob('NzUyODcz');&#10;const SIG = 'eyJ...';" style="font-family: monospace; color: #fde047; font-size: 12px;"></textarea>
         </div>
 
         <button type="button" onclick="parseLiveSnippetIntoFields()" class="action-btn" style="background: #eab308; color: #000; margin-top: 0; margin-bottom: 16px;">
@@ -563,7 +614,7 @@
 
         <div class="grid-4">
           <div>
-            <label>TARGET SQUADRON / BATCH</label>
+            <label>PRIMARY SQUADRON (COMPAT)</label>
             <select id="liveBatchSelect" style="color: #fde047;">
               <option value="cds">CDS (Default)</option>
               <option value="cds-kilo">CDS OTA (cds-kilo)</option>
@@ -587,7 +638,23 @@
           </div>
         </div>
 
-        <div class="grid-2">
+        <div>
+          <label>MULTI-SQUADRON TARGETS (CHECK ONE OR MULTIPLE FOR THIS CLASS)</label>
+          <div class="sq-chip-grid" id="liveSquadronChips">
+            <label class="sq-chip"><input type="checkbox" value="cds" checked> cds</label>
+            <label class="sq-chip"><input type="checkbox" value="cds-kilo"> cds-kilo</label>
+            <label class="sq-chip"><input type="checkbox" value="cds-math"> cds-math</label>
+            <label class="sq-chip"><input type="checkbox" value="nda"> nda</label>
+            <label class="sq-chip"><input type="checkbox" value="afcat"> afcat</label>
+            <label class="sq-chip"><input type="checkbox" value="capf"> capf</label>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label>SLOT / CLASS LABEL (OPTIONAL)</label>
+            <input id="liveSlotLabelInput" type="text" placeholder="e.g. Maths Live / GS Class">
+          </div>
           <div>
             <label>SDK KEY (EDITABLE / SNIPPET OVERRIDE)</label>
             <input id="liveSdkKeyInput" type="text" value="8ECdzn8HRUmdH8UdCqkYcg" placeholder="Enter or edit SDK Key" style="font-family: monospace; color: #fde047;">
@@ -619,17 +686,24 @@
             ⚡ GENERATE NEW JWT (SIG)
           </button>
           <button type="button" id="btnRevokeJwt" onclick="revokeJwtSignature()" class="action-btn" style="background: #991b1b; color: #fecaca; border: 1px solid #f87171;">
-            🚫 REVOKE JWT (INVALIDATE OLD)
+            🚫 REVOKE JWT (INVALIDATE ALL)
           </button>
         </div>
 
         <div class="grid-2">
           <button type="button" onclick="startLiveSessionSync()" class="action-btn" style="background: #10b981; color: #000;">
-            ▶ START LIVE SESSION
+            ▶ START / ADD LIVE SLOT
           </button>
           <button type="button" onclick="stopLiveSessionSync()" class="action-btn" style="background: #dc2626; color: #fff;">
-            ■ STOP LIVE SESSION (SET OFFLINE)
+            ■ STOP ALL LIVE SESSIONS
           </button>
+        </div>
+
+        <div style="margin-top: 18px;">
+          <label>ACTIVE CONCURRENT LIVE SLOTS (PER-SLOT AUTO-STOP)</label>
+          <div id="liveSlotsList">
+            <div style="font-family: monospace; font-size: 12px; color: #64748b;">No active live slots.</div>
+          </div>
         </div>
       </div>
 
@@ -662,9 +736,10 @@
     const db = getFirestore(app);
 
     // =========================================================
-    // LIVE SESSION SCRAMBLED ENVELOPE + CLICK-ONLY BACKEND SYNC
+    // LIVE SESSION MULTI-SLOT + MULTI-SQUADRON + PER-SLOT TIMER
     // =========================================================
     const LIVE_ENV_KEY = "tp_live_env_v1";
+    const LIVE_SLOTS_KEY = "tp_live_slots_v1";
     const JWT_EPOCH_KEY = "tp_jwt_epoch_v1";
     const LIVE_API_BASE = "https://p53j8b.bot-keep.xyz";
     const LIVE_PANEL_KEY = "Hima Phantom 74";
@@ -673,7 +748,8 @@
       ? new BroadcastChannel("teamphantom_live_channel")
       : null;
 
-    let liveAutoStopTimer = null;
+    const slotTimers = new Map();
+    let activeLiveSlots = [];
     let lastBackendSynced = false;
 
     function getActiveSdkKey() {
@@ -702,68 +778,119 @@
       } catch {}
     }
 
-    function buildScrambledEnvelope(record) {
+    function getSelectedSquadrons() {
+      const checked = Array.from(document.querySelectorAll('#liveSquadronChips input[type="checkbox"]:checked'))
+        .map(el => String(el.value || "").toLowerCase().trim())
+        .filter(Boolean);
+      const primary = String(document.getElementById("liveBatchSelect")?.value || "cds").toLowerCase().trim();
+      if (!checked.length) return [primary];
+      return Array.from(new Set(checked));
+    }
+
+    function syncSquadronChipsWithPrimary(primaryBatch) {
+      const b = String(primaryBatch || "").toLowerCase().trim();
+      const boxes = Array.from(document.querySelectorAll('#liveSquadronChips input[type="checkbox"]'));
+      const anyChecked = boxes.some(el => el.checked);
+      if (!anyChecked && b) {
+        const match = boxes.find(el => el.value === b);
+        if (match) match.checked = true;
+      }
+    }
+
+    function buildScrambledEnvelope(record, slots = []) {
       const compact = {
         state: record?.isLive ? 1 : 0,
         sq: String(record?.batch || "cds").toLowerCase().trim(),
+        squadrons: Array.isArray(record?.squadrons) ? record.squadrons : [String(record?.batch || "cds").toLowerCase().trim()],
+        slotsCount: Array.isArray(slots) ? slots.length : 0,
         room: record?.mn ? "ok" : "",
         epoch: getJwtEpoch(),
         ts: Number(record?.updatedAt || Date.now())
       };
       const bundle = btoa(unescape(encodeURIComponent(JSON.stringify(compact)))).split("").reverse().join("");
       return {
-        v: 1,
+        v: 2,
         bundle,
         noise: Array.from({ length: 12 }, () => Math.random().toString(36).slice(2, 6)).join("."),
         nonce: Math.random().toString(36).slice(2, 10)
       };
     }
 
-    function decodeScrambledEnvelope(env) {
+    function writeSlotsStorage(slots) {
       try {
-        if (!env || typeof env !== "object") return null;
-        if (typeof env.bundle === "string" && env.bundle.length > 0) {
-          const rev = env.bundle.split("").reverse().join("");
-          const parsed = JSON.parse(decodeURIComponent(escape(atob(rev))));
-          return {
-            isLive: Boolean(parsed.state === 1 || parsed.isLive),
-            batch: String(parsed.sq || parsed.batch || "cds").toLowerCase().trim(),
-            ready: Boolean(parsed.room && parsed.room.length > 0),
-            epoch: Number(parsed.epoch || 0)
-          };
-        }
-        return {
-          isLive: Boolean(env.isLive),
-          batch: String(env.batch || "cds").toLowerCase().trim(),
-          ready: Boolean(env.mn),
-          epoch: getJwtEpoch()
-        };
-      } catch {
-        return null;
-      }
-    }
-
-    function writeScrambledEnvelope(record) {
-      try {
-        localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(buildScrambledEnvelope(record)));
+        localStorage.setItem(LIVE_SLOTS_KEY, JSON.stringify(slots));
       } catch {}
     }
 
-    function readScrambledEnvelope() {
+    function readSlotsStorage() {
       try {
-        const raw = localStorage.getItem(LIVE_ENV_KEY);
-        if (!raw) return null;
-        return decodeScrambledEnvelope(JSON.parse(raw));
+        const raw = localStorage.getItem(LIVE_SLOTS_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
       } catch {
-        return null;
+        return [];
       }
     }
 
-    function clearLiveAutoStopTimer() {
-      if (liveAutoStopTimer) {
-        clearTimeout(liveAutoStopTimer);
-        liveAutoStopTimer = null;
+    function pruneExpiredSlots() {
+      const now = Date.now();
+      const before = activeLiveSlots.length;
+      activeLiveSlots = activeLiveSlots.filter(s => s && s.isLive && (!s.endsAt || Number(s.endsAt) > now));
+      if (activeLiveSlots.length !== before) {
+        writeSlotsStorage(activeLiveSlots);
       }
+    }
+
+    function clearSlotTimer(slotId) {
+      const t = slotTimers.get(slotId);
+      if (t) {
+        clearTimeout(t);
+        slotTimers.delete(slotId);
+      }
+    }
+
+    function clearAllSlotTimers() {
+      slotTimers.forEach(t => clearTimeout(t));
+      slotTimers.clear();
+    }
+
+    function armSlotAutoStop(slot) {
+      clearSlotTimer(slot.id);
+      if (!slot || !slot.isLive || !slot.endsAt) return;
+      const delayMs = Math.max(0, Number(slot.endsAt) - Date.now());
+      const timer = setTimeout(() => {
+        stopSingleLiveSlot(slot.id, `Slot "${slot.label || slot.id}" auto-stopped`);
+      }, delayMs);
+      slotTimers.set(slot.id, timer);
+    }
+
+    function rearmAllSlotTimers() {
+      clearAllSlotTimers();
+      activeLiveSlots.forEach(armSlotAutoStop);
+    }
+
+    function writeEnvForCurrentSlots() {
+      pruneExpiredSlots();
+      const primary = activeLiveSlots[0] || null;
+      const record = primary
+        ? {
+            isLive: true,
+            updatedAt: primary.updatedAt || Date.now(),
+            batch: primary.batch,
+            squadrons: primary.squadrons,
+            mn: primary.mn
+          }
+        : {
+            isLive: false,
+            updatedAt: Date.now(),
+            batch: document.getElementById("liveBatchSelect")?.value || "cds",
+            squadrons: [],
+            mn: ""
+          };
+      try {
+        localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(buildScrambledEnvelope(record, activeLiveSlots)));
+      } catch {}
     }
 
     async function pushLiveStateToBackend(endpoint, payload = null) {
@@ -787,32 +914,46 @@
       }
     }
 
-    function armLiveAutoStop(record) {
-      clearLiveAutoStopTimer();
-      if (!record || !record.isLive) return;
+    function renderLiveSlotsList() {
+      const container = document.getElementById("liveSlotsList");
+      if (!container) return;
+      pruneExpiredSlots();
 
-      const manualMins = Number(document.getElementById("liveAutoStopMins")?.value || 0);
-      if (!(manualMins > 0)) {
+      if (!activeLiveSlots.length) {
+        container.innerHTML = '<div style="font-family: monospace; font-size: 12px; color: #64748b;">No active live slots.</div>';
         return;
       }
 
       const now = Date.now();
-      const targetExpMs = (record.updatedAt || now) + manualMins * 60000;
-      const delayMs = Math.max(0, targetExpMs - now);
-
-      liveAutoStopTimer = setTimeout(() => {
-        window.stopLiveSessionSync("Auto-stop window reached");
-      }, delayMs);
+      container.innerHTML = activeLiveSlots.map((slot) => {
+        const sqText = (slot.squadrons || [slot.batch]).join(", ").toUpperCase();
+        const remText = slot.endsAt
+          ? `${Math.max(1, Math.ceil((Number(slot.endsAt) - now) / 60000))} min left`
+          : "Manual stop";
+        return `
+          <div class="slot-card">
+            <div>
+              <div style="font-family: 'Orbitron', sans-serif; font-size: 12px; color: #fde047; font-weight: bold;">
+                ${slot.label || slot.id} • MN: ${slot.mn}
+              </div>
+              <div style="font-family: monospace; font-size: 11px; color: #cbd5e1;">
+                Squadrons: [${sqText}] • Timer: ${remText}
+              </div>
+            </div>
+            <button type="button" class="slot-stop-btn" onclick="stopSingleLiveSlot('${slot.id}')">STOP SLOT</button>
+          </div>
+        `;
+      }).join("");
     }
 
     function refreshLivePanelBadge() {
+      pruneExpiredSlots();
       const badge = document.getElementById("livePanelBadge");
       if (!badge) return;
-      const state = readScrambledEnvelope();
       const ep = getJwtEpoch();
-      if (state && state.isLive && state.ready) {
+      if (activeLiveSlots.length > 0) {
         const syncTag = lastBackendSynced ? "SYNCED" : "LOCAL";
-        badge.textContent = `STATUS: LIVE (${String(state.batch || "cds").toUpperCase()} • ${syncTag} • EPOCH ${ep})`;
+        badge.textContent = `STATUS: LIVE (${activeLiveSlots.length} SLOT${activeLiveSlots.length > 1 ? "S" : ""} • ${syncTag} • EPOCH ${ep})`;
         badge.style.background = "rgba(250, 204, 21, 0.2)";
         badge.style.color = "#fde047";
         badge.style.borderColor = "#facc15";
@@ -822,6 +963,7 @@
         badge.style.color = "#94a3b8";
         badge.style.borderColor = "#334155";
       }
+      renderLiveSlotsList();
     }
 
     function hydrateLiveFieldsFromStorage() {
@@ -830,18 +972,21 @@
       if (sdkEl && !sdkEl.value.trim()) {
         sdkEl.value = DEFAULT_ZOOM_SDK_KEY;
       }
-      const state = readScrambledEnvelope();
-      if (state?.batch) {
-        const batchSel = document.getElementById("liveBatchSelect");
-        if (batchSel && Array.from(batchSel.options).some(o => o.value === state.batch)) {
-          batchSel.value = state.batch;
-        }
-      }
+      activeLiveSlots = readSlotsStorage();
+      pruneExpiredSlots();
+      rearmAllSlotTimers();
+      writeEnvForCurrentSlots();
+      refreshLivePanelBadge();
     }
 
     liveChannel?.addEventListener("message", (event) => {
       if (event.data?.type === "LIVE_UPDATED") {
-        if (event.data.record) writeScrambledEnvelope(event.data.record);
+        if (Array.isArray(event.data.sessions)) {
+          activeLiveSlots = event.data.sessions;
+          writeSlotsStorage(activeLiveSlots);
+          rearmAllSlotTimers();
+          writeEnvForCurrentSlots();
+        }
         refreshLivePanelBadge();
       } else if (event.data?.type === "LIVE_ENDED") {
         window.stopLiveSessionSync("Session ended in live player");
@@ -884,7 +1029,7 @@
         }
         enforceFallbackDisabled();
         refreshLivePanelBadge();
-        showStatus(`[NEW JWT READY] Epoch ${nextEpoch} generated for MN ${mn}. START LIVE SESSION dabayein.`, true);
+        showStatus(`[NEW JWT READY] Epoch ${nextEpoch} generated for MN ${mn}. START / ADD LIVE SLOT dabayein.`, true);
       } catch {
         showStatus("[JWT ERROR] Backend /api/zoom-signature network error.", false);
       } finally {
@@ -903,34 +1048,28 @@
       }
 
       try {
-        clearLiveAutoStopTimer();
+        clearAllSlotTimers();
+        activeLiveSlots = [];
+        writeSlotsStorage([]);
         const nextEpoch = getJwtEpoch() + 1;
         setJwtEpoch(nextEpoch);
         document.getElementById("liveSigInput").value = "";
+        writeEnvForCurrentSlots();
+        liveChannel?.postMessage({ type: "LIVE_UPDATED", sessions: [], record: { isLive: false } });
 
-        const prev = readScrambledEnvelope() || { batch: "cds" };
-        const record = {
-          isLive: false,
-          updatedAt: Date.now(),
-          batch: prev.batch || "cds",
-          mn: ""
-        };
-        writeScrambledEnvelope(record);
-        liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
-
-        const apiRes = await pushLiveStateToBackend("/api/live-session/stop");
+        const apiRes = await pushLiveStateToBackend("/api/live-session/stop", { revokeAll: true, epoch: nextEpoch });
         lastBackendSynced = Boolean(apiRes.ok);
         refreshLivePanelBadge();
 
         if (apiRes.ok) {
-          showStatus(`[JWT REVOKED] Purana JWT invalidate (Epoch ${nextEpoch}) aur session offline sync ho gaya.`, true);
+          showStatus(`[JWT REVOKED] Purana JWT invalidate (Epoch ${nextEpoch}) aur sab slots offline sync ho gaye.`, true);
         } else {
           showStatus(`[JWT REVOKED LOCAL] Epoch ${nextEpoch} bumped; backend stop HTTP ${apiRes.status || "ERR"}.`, false);
         }
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.innerText = "🚫 REVOKE JWT (INVALIDATE OLD)";
+          btn.innerText = "🚫 REVOKE JWT (INVALIDATE ALL)";
         }
       }
     };
@@ -959,6 +1098,7 @@
         const batchSel = document.getElementById("liveBatchSelect");
         if (Array.from(batchSel.options).some(o => o.value === batchMatch)) {
           batchSel.value = batchMatch;
+          syncSquadronChipsWithPrimary(batchMatch);
         }
       }
 
@@ -977,14 +1117,17 @@
 
     window.startLiveSessionSync = async () => {
       enforceFallbackDisabled();
-      const batch = document.getElementById("liveBatchSelect").value;
+      pruneExpiredSlots();
+
+      const primaryBatch = document.getElementById("liveBatchSelect").value;
+      const squadrons = getSelectedSquadrons();
       const mn = document.getElementById("liveMnInput").value.trim();
       const pwd = document.getElementById("livePwdInput").value.trim();
       const sdkKey = getActiveSdkKey();
       const sig = document.getElementById("liveSigInput").value.trim();
       const userName = document.getElementById("liveUserNameInput").value.trim();
       const userEmail = document.getElementById("liveUserEmailInput").value.trim();
-      const fallbackUrl = "";
+      const label = (document.getElementById("liveSlotLabelInput")?.value || "").trim() || `Slot ${activeLiveSlots.length + 1}`;
       const durationMinutes = Number(document.getElementById("liveAutoStopMins")?.value || 0);
 
       if (!mn) {
@@ -992,62 +1135,91 @@
         return;
       }
 
-      const record = {
+      const now = Date.now();
+      const endsAt = durationMinutes > 0 ? now + durationMinutes * 60000 : null;
+      const slotId = `slot_${mn}_${now.toString(36)}`;
+
+      const newSlot = {
+        id: slotId,
+        label,
         isLive: true,
-        updatedAt: Date.now(),
-        batch,
+        updatedAt: now,
+        endsAt,
+        durationMinutes: durationMinutes > 0 ? durationMinutes : 0,
+        batch: squadrons[0] || primaryBatch,
+        squadrons,
         mn,
         pwd,
         sdkKey,
         sig,
         userName,
         userEmail,
-        fallbackUrl
+        fallbackUrl: ""
       };
 
-      writeScrambledEnvelope(record);
-      liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
-      armLiveAutoStop(record);
+      activeLiveSlots = activeLiveSlots.filter(s => s.mn !== mn);
+      activeLiveSlots.push(newSlot);
+      writeSlotsStorage(activeLiveSlots);
+      writeEnvForCurrentSlots();
+      armSlotAutoStop(newSlot);
+
+      liveChannel?.postMessage({
+        type: "LIVE_UPDATED",
+        sessions: activeLiveSlots,
+        record: newSlot
+      });
 
       const apiRes = await pushLiveStateToBackend("/api/live-session/start", {
-        ...record,
-        durationMinutes: durationMinutes > 0 ? durationMinutes : 0
+        ...newSlot,
+        sessions: activeLiveSlots
       });
 
       lastBackendSynced = Boolean(apiRes.ok);
-      if (apiRes.ok && apiRes.data?.envelope) {
-        const decoded = decodeScrambledEnvelope(apiRes.data.envelope);
-        if (decoded) {
-          localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(apiRes.data.envelope));
-        }
-      }
       refreshLivePanelBadge();
 
       if (apiRes.ok) {
-        showStatus(`[LIVE ACTIVE] Backend synced (${apiRes.status}) & envelope armed for [${batch.toUpperCase()}].`, true);
+        showStatus(`[LIVE SLOT ACTIVE] "${label}" (${squadrons.join(", ").toUpperCase()}) synced to backend (${apiRes.status}).`, true);
       } else {
-        showStatus(`[LIVE LOCAL ONLY] Backend POST failed (HTTP ${apiRes.status || "ERR"}: ${apiRes.detail || "Check panel key / CORS"}).`, false);
+        showStatus(`[LIVE SLOT LOCAL] "${label}" added locally; backend POST HTTP ${apiRes.status || "ERR"} (${apiRes.detail || "Check panel key / CORS"}).`, false);
       }
     };
 
-    window.stopLiveSessionSync = async (reason = "Manual stop") => {
-      clearLiveAutoStopTimer();
-      const prev = readScrambledEnvelope() || { batch: "cds" };
-      const record = {
-        isLive: false,
-        updatedAt: Date.now(),
-        batch: prev.batch || "cds",
-        mn: ""
-      };
+    window.stopSingleLiveSlot = async (slotId, reason = "Slot stopped") => {
+      clearSlotTimer(slotId);
+      activeLiveSlots = activeLiveSlots.filter(s => s.id !== slotId);
+      writeSlotsStorage(activeLiveSlots);
+      writeEnvForCurrentSlots();
 
-      writeScrambledEnvelope(record);
-      liveChannel?.postMessage({ type: "LIVE_UPDATED", record });
+      liveChannel?.postMessage({
+        type: "LIVE_UPDATED",
+        sessions: activeLiveSlots,
+        record: activeLiveSlots[0] || { isLive: false }
+      });
 
-      const apiRes = await pushLiveStateToBackend("/api/live-session/stop");
+      const endpoint = activeLiveSlots.length > 0 ? "/api/live-session/start" : "/api/live-session/stop";
+      const payload = activeLiveSlots.length > 0
+        ? { ...activeLiveSlots[0], sessions: activeLiveSlots }
+        : { sessions: [] };
+      const apiRes = await pushLiveStateToBackend(endpoint, payload);
       lastBackendSynced = Boolean(apiRes.ok);
-      if (apiRes.ok && apiRes.data?.envelope) {
-        localStorage.setItem(LIVE_ENV_KEY, JSON.stringify(apiRes.data.envelope));
-      }
+      refreshLivePanelBadge();
+      showStatus(`[SLOT UPDATED] ${reason}. Remaining slots: ${activeLiveSlots.length}.`, true);
+    };
+
+    window.stopLiveSessionSync = async (reason = "Manual stop all") => {
+      clearAllSlotTimers();
+      activeLiveSlots = [];
+      writeSlotsStorage([]);
+      writeEnvForCurrentSlots();
+
+      liveChannel?.postMessage({
+        type: "LIVE_UPDATED",
+        sessions: [],
+        record: { isLive: false }
+      });
+
+      const apiRes = await pushLiveStateToBackend("/api/live-session/stop", { sessions: [] });
+      lastBackendSynced = Boolean(apiRes.ok);
       refreshLivePanelBadge();
 
       if (apiRes.ok) {
