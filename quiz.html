@@ -986,7 +986,8 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
             chat_id: groupChatId,
             message_thread_id: threadId,
             thread_name: threadName,
-            sequential_single: true
+            sequential_single: true,
+            use_ai_fallback: true
           })
         });
         var data = await res.json();
@@ -1491,6 +1492,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '            </div>\n' +
         '            <div style="padding: 10px 15px; font-size: 12px; font-family: \'Orbitron\'; background: #0f172a; color: #94a3b8; border-bottom: 1px solid #334155;">QUESTION PALETTE (<span id="total-q-count">0</span>)</div>\n' +
         '            <div class="palette-grid" id="paletteGrid"></div>\n' +
+        '            <div style="padding: 12px 15px; border-top: 1px solid #334155; background: #0f172a;"><button class="btn-action btn-submit" style="width: 100%;" onclick="showScorecard()">Submit Test</button></div>\n' +
         '        </div>\n' +
         '    </div>\n' +
         '\n' +
@@ -1500,8 +1502,8 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '            <button class="btn-action btn-clear" onclick="clearResponse()">Clear Response</button>\n' +
         '        </div>\n' +
         '        <div class="footer-right-btns">\n' +
+        '            <button class="btn-action btn-clear" onclick="prevQuestion()">Prev Question</button>\n' +
         '            <button class="btn-action btn-next" onclick="nextQuestion()">Save & Next</button>\n' +
-        '            <button class="btn-action btn-submit" onclick="showScorecard()">Submit Test</button>\n' +
         '        </div>\n' +
         '    </footer>\n' +
         '\n' +
@@ -1679,11 +1681,21 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
         '            });\n' +
         '        }\n' +
         '\n' +
+        '        function prevQuestion() {\n' +
+        '            if (testSubmitted) return;\n' +
+        '            if (currentIndex > 0) {\n' +
+        '                currentIndex--;\n' +
+        '                loadQuestion();\n' +
+        '            }\n' +
+        '        }\n' +
+        '\n' +
         '        function nextQuestion() {\n' +
         '            if (testSubmitted) return;\n' +
         '            if (currentIndex < questions.length - 1) {\n' +
         '                currentIndex++;\n' +
         '                loadQuestion();\n' +
+        '            } else {\n' +
+        '                showScorecard();\n' +
         '            }\n' +
         '        }\n' +
         '\n' +
