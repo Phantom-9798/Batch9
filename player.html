@@ -832,6 +832,24 @@
     #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
       display: none !important;
     }
+    /* Full-width fade hides the native YouTube title/branding while PW controls are visible. */
+    .yt-custom-container::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 104px;
+      z-index: 91;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.88) 58%, rgba(0, 0, 0, 0) 100%);
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+    .yt-pw-hud-idle .yt-custom-container::before {
+      opacity: 0 !important;
+    }
+
     .yt-pw-top-bar {
       position: absolute;
       top: 0;
@@ -892,13 +910,14 @@
     /* ACTIVITY-SYNCED BLACK SHIELD OVER YOUTUBE LOGO AREA */
     .yt-logo-shield {
       position: absolute;
-      right: 0px;
-      bottom: 0px;
-      width: 146px;
-      height: 42px;
-      background: rgba(2, 6, 23, 0.90);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(0deg, rgba(0, 0, 0, 0.98) 0%, rgba(0, 0, 0, 0.90) 72%, rgba(0, 0, 0, 0.18) 100%);
       backdrop-filter: blur(4px);
-      border-radius: 6px 0 0 0;
+      border-radius: 0;
       z-index: 94;
       pointer-events: none;
       opacity: 1;
@@ -911,9 +930,8 @@
     }
     @media (max-width: 768px) {
       .yt-logo-shield {
-        width: 132px;
-        height: 38px;
-        background: rgba(2, 6, 23, 0.93);
+        width: 100%;
+        height: 100%;
       }
     }
     .yt-pw-controls-row {
@@ -924,6 +942,8 @@
     }
 
     .yt-pw-scrubber-row {
+      position: relative;
+      z-index: 97;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -1480,7 +1500,6 @@
       <div class="w-full armor-panel rounded-xl p-2 overflow-hidden shadow-xl relative">
         <div id="phantomConsoleScreen">
           <div class="fs-top-bar" id="fsTopBar">
-            <button type="button" class="fs-back-btn" onclick="returnToLecturesPage()">&larr; Back</button>
             <div class="fs-lecture-label" id="fsLectureTitle">☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE</div>
             <div style="width: 64px;"></div>
           </div>
