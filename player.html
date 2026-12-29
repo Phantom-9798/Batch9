@@ -806,23 +806,27 @@
       transform: none !important;
       pointer-events: none !important;
     }
-    @media (max-width: 768px) {
-      #phantomConsoleScreen.yt-mode #ytPlayerFrame {
-        width: 106% !important;
-        height: 116% !important;
-        top: -8% !important;
-        left: -3% !important;
-      }
-      #phantomConsoleScreen.yt-mode:fullscreen #ytPlayerFrame,
-      #phantomConsoleScreen.yt-mode:-webkit-full-screen #ytPlayerFrame,
-      #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen.yt-mode #ytPlayerFrame,
-      #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen.yt-mode #ytPlayerFrame {
-        width: 104vw !important;
-        height: 114vh !important;
-        top: -7vh !important;
-        left: -2vw !important;
-      }
+  @media (max-width: 1024px) and (hover: none), (max-width: 768px) {
+    #phantomConsoleScreen.yt-mode .video-viewport-box {
+      max-height: none !important;
+      aspect-ratio: 16 / 10 !important;
     }
+    #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+      width: 106% !important;
+      height: 112% !important;
+      top: -4.5% !important;
+      left: -3% !important;
+    }
+    #phantomConsoleScreen.yt-mode:fullscreen #ytPlayerFrame,
+    #phantomConsoleScreen.yt-mode:-webkit-full-screen #ytPlayerFrame,
+    #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen.yt-mode #ytPlayerFrame,
+    #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+      width: 104vw !important;
+      height: 110vh !important;
+      top: -3.5vh !important;
+      left: -2vw !important;
+    }
+  }
 
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
     #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
@@ -873,19 +877,26 @@
 
     /* ACTIVITY-SYNCED BLACK SHIELD OVER YOUTUBE LOGO AREA */
     .yt-logo-shield {
-      position: absolute;
-      right: 0px;
-      bottom: 0px;
-      width: 174px;
-      height: 50px;
-      background: rgba(2, 6, 23, 0.90);
-      backdrop-filter: blur(4px);
-      border-radius: 6px 0 0 0;
-      z-index: 95;
-      pointer-events: auto;
-      opacity: 1;
-      transition: opacity 0.25s ease;
+    position: absolute;
+    right: 0px;
+    bottom: 0px;
+    width: 184px;
+    height: 54px;
+    background: rgba(2, 6, 23, 0.92);
+    backdrop-filter: blur(6px);
+    border-radius: 6px 0 0 0;
+    z-index: 2147483646;
+    pointer-events: auto;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+  }
+  @media (max-width: 768px) {
+    .yt-logo-shield {
+      width: 164px;
+      height: 48px;
+      background: rgba(2, 6, 23, 0.95);
     }
+  }
     .yt-pw-hud-idle .yt-logo-shield,
     #phantomConsoleScreen.fs-idle .yt-logo-shield {
       opacity: 0 !important;
@@ -1871,11 +1882,13 @@
     }
 
     function isMobileDeviceForYtGate() {
-      if (isIPhoneOrIosWebKit()) return false;
-      if (window.innerWidth <= 768) return true;
-      if (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) return true;
-      return /Android|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || "");
-    }
+    var ua = String(navigator.userAgent || "");
+    var isTouch = (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) || (navigator.maxTouchPoints > 1);
+    if (window.innerWidth <= 768) return true;
+    if (/iPhone|iPod|Android|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
+    if (/iPad/i.test(ua) && isTouch) return true;
+    return false;
+  }
 
     function pauseYouTubeNowForMobileGate() {
       isPlaying = false;
@@ -2246,11 +2259,12 @@
         ov.classList.add("is-paused-state");
         ov.classList.remove("is-playing-state");
       }
-      var shield = document.getElementById("ytLogoShield");
+     var shield = document.getElementById("ytLogoShield");
       if (shield) {
         var box = document.getElementById("ytPwContainer");
         var screen = document.getElementById("phantomConsoleScreen");
         var idle = (box && box.classList.contains("yt-pw-hud-idle")) || (screen && screen.classList.contains("fs-idle"));
+        if (isAnyFullscreen() && isYouTubeSource) idle = false;
         shield.style.opacity = idle ? "0" : "1";
         shield.style.pointerEvents = idle ? "none" : "auto";
       }
