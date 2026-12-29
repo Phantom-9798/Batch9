@@ -360,6 +360,10 @@
         max-height: 46vh !important;
         aspect-ratio: auto !important;
       }
+      #phantomConsoleScreen.yt-mode .video-viewport-box {
+        max-height: none !important;
+        aspect-ratio: 16 / 10 !important;
+      }
     }
 
     #phantomConsoleScreen:fullscreen,
@@ -779,7 +783,7 @@
       pointer-events: none !important;
     }
 
-    /* MINIMAL CROP: ONLY HIDE TOP CHANNEL TITLE & BOTTOM-RIGHT YT LOGO WITHOUT OVER-CROPPING SCREEN */
+    /* LAPTOP / DESKTOP CROP (UNCHANGED) + MOBILE-SPECIFIC CROP */
     .yt-custom-container { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #ytPlayerFrame {
       position: absolute !important;
@@ -801,6 +805,23 @@
       left: 0 !important;
       transform: none !important;
       pointer-events: none !important;
+    }
+    @media (max-width: 768px) {
+      #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+        width: 106% !important;
+        height: 116% !important;
+        top: -8% !important;
+        left: -3% !important;
+      }
+      #phantomConsoleScreen.yt-mode:fullscreen #ytPlayerFrame,
+      #phantomConsoleScreen.yt-mode:-webkit-full-screen #ytPlayerFrame,
+      #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen.yt-mode #ytPlayerFrame,
+      #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+        width: 104vw !important;
+        height: 114vh !important;
+        top: -7vh !important;
+        left: -2vw !important;
+      }
     }
 
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
@@ -850,15 +871,16 @@
       pointer-events: none !important;
     }
 
-    /* ALL-DEVICE YOUTUBE LOGO SHIELD (MATCHES CONTROLS SHOW/HIDE) */
+    /* ACTIVITY-SYNCED BLACK SHIELD OVER YOUTUBE LOGO AREA */
     .yt-logo-shield {
       position: absolute;
       right: 0px;
       bottom: 0px;
-      width: 146px;
-      height: 44px;
-      background: rgba(2, 6, 23, 0.98);
-      border-radius: 5px;
+      width: 174px;
+      height: 50px;
+      background: rgba(2, 6, 23, 0.90);
+      backdrop-filter: blur(4px);
+      border-radius: 6px 0 0 0;
       z-index: 95;
       pointer-events: auto;
       opacity: 1;
@@ -868,6 +890,13 @@
     #phantomConsoleScreen.fs-idle .yt-logo-shield {
       opacity: 0 !important;
       pointer-events: none !important;
+    }
+    @media (max-width: 768px) {
+      .yt-logo-shield {
+        width: 158px;
+        height: 46px;
+        background: rgba(2, 6, 23, 0.93);
+      }
     }
     .yt-pw-controls-row {
       position: relative;
@@ -2268,6 +2297,9 @@
             }
           }
         }
+        if (typeof targetPlayer.getPlaybackQuality === "function" && targetPlayer.getPlaybackQuality() === chosen) {
+          return;
+        }
       } catch (e) {}
       try {
         targetPlayer.setPlaybackQuality(chosen);
@@ -2284,7 +2316,7 @@
         if (!document.hidden) {
           forceHighestYouTubeQuality(ytInstance);
         }
-      }, 1500);
+      }, 1000);
     }
 
     function stopYouTubeQualityLoop() {
