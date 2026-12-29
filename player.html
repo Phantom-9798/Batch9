@@ -832,31 +832,23 @@
     #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
       display: none !important;
     }
-
-    /* FULL-WIDTH FADED BLACK TOP & BOTTOM BARS (KEEPS CENTER CLEAR) */
     .yt-pw-top-bar {
       position: absolute;
       top: 0;
       left: 0;
       right: 0;
-      width: 100%;
       z-index: 92;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 14px;
-      background: linear-gradient(
-        180deg,
-        rgba(2, 6, 23, 0.72) 0%,
-        rgba(2, 6, 23, 0.36) 65%,
-        rgba(2, 6, 23, 0) 100%
-      );
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.9) 0%, rgba(2, 6, 23, 0) 100%);
       opacity: 1;
       transform: translateY(0);
       transition: opacity 0.25s ease, transform 0.25s ease;
       pointer-events: auto;
     }
-    .yt-pw-hud-idle:not(.is-paused) .yt-pw-top-bar {
+    .yt-pw-hud-idle .yt-pw-top-bar {
       opacity: 0 !important;
       transform: translateY(-10px);
       pointer-events: none !important;
@@ -866,24 +858,18 @@
       bottom: 0;
       left: 0;
       right: 0;
-      width: 100%;
       z-index: 96;
       display: flex;
       flex-direction: column;
       gap: 6px;
       padding: 10px 14px 10px;
-      background: linear-gradient(
-        0deg,
-        rgba(2, 6, 23, 0.78) 0%,
-        rgba(2, 6, 23, 0.44) 72%,
-        rgba(2, 6, 23, 0) 100%
-      );
+      background: linear-gradient(0deg, rgba(2, 6, 23, 0.94) 0%, rgba(2, 6, 23, 0.78) 76%, rgba(2, 6, 23, 0) 100%);
       opacity: 1;
       transform: translateY(0);
       transition: opacity 0.25s ease, transform 0.25s ease;
       pointer-events: auto;
     }
-    .yt-pw-hud-idle:not(.is-paused) .yt-pw-bottom-bar {
+    .yt-pw-hud-idle .yt-pw-bottom-bar {
       opacity: 0 !important;
       transform: translateY(12px);
       pointer-events: none !important;
@@ -897,55 +883,39 @@
       pointer-events: auto !important;
       padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
     }
-    #phantomConsoleScreen.fs-idle:not(.is-paused) .yt-pw-bottom-bar,
-    .yt-pw-hud-idle:not(.is-paused) .yt-pw-bottom-bar {
+    #phantomConsoleScreen.fs-idle .yt-pw-bottom-bar,
+    .yt-pw-hud-idle .yt-pw-bottom-bar {
       opacity: 0 !important;
       pointer-events: none !important;
     }
 
-    /* HUD / PAUSE-SYNCED SHIELD (NO SEPARATE CORNER BOX) */
+    /* ACTIVITY-SYNCED BLACK SHIELD OVER YOUTUBE LOGO AREA */
     .yt-logo-shield {
       position: absolute;
       right: 0px;
       bottom: 0px;
-      width: 184px;
-      height: 54px;
-      background: transparent !important;
-      backdrop-filter: none !important;
-      box-shadow: none !important;
+      width: 146px;
+      height: 42px;
+      background: rgba(2, 6, 23, 0.90);
+      backdrop-filter: blur(4px);
       border-radius: 6px 0 0 0;
       z-index: 94;
       pointer-events: none;
       opacity: 1;
       transition: opacity 0.25s ease;
     }
-    @media (max-width: 768px) {
-      .yt-logo-shield {
-        width: 164px;
-        height: 48px;
-      }
-    }
-    #phantomConsoleScreen.yt-mode:not(.yt-pw-hud-idle):not(.fs-idle) .yt-pw-top-bar,
-    #phantomConsoleScreen.yt-mode:not(.yt-pw-hud-idle):not(.fs-idle) .yt-pw-bottom-bar,
-    #phantomConsoleScreen.yt-mode:not(.yt-pw-hud-idle):not(.fs-idle) .yt-logo-shield,
-    #phantomConsoleScreen.yt-mode.is-paused .yt-pw-top-bar,
-    #phantomConsoleScreen.yt-mode.is-paused .yt-pw-bottom-bar,
-    #phantomConsoleScreen.yt-mode.is-paused .yt-logo-shield,
-    #phantomConsoleScreen.yt-mode.is-paused .pw-center-pause-overlay.active {
-      opacity: 1 !important;
-      pointer-events: auto !important;
-    }
-    #phantomConsoleScreen.yt-mode.yt-pw-hud-idle:not(.is-paused) .yt-pw-top-bar,
-    #phantomConsoleScreen.yt-mode.yt-pw-hud-idle:not(.is-paused) .yt-pw-bottom-bar,
-    #phantomConsoleScreen.yt-mode.yt-pw-hud-idle:not(.is-paused) .yt-logo-shield,
-    #phantomConsoleScreen.yt-mode.yt-pw-hud-idle:not(.is-paused) .pw-center-pause-overlay.active,
-    #phantomConsoleScreen.fs-idle:not(.is-paused) .yt-pw-top-bar,
-    #phantomConsoleScreen.fs-idle:not(.is-paused) .yt-pw-bottom-bar,
-    #phantomConsoleScreen.fs-idle:not(.is-paused) .yt-logo-shield {
+    .yt-pw-hud-idle .yt-logo-shield,
+    #phantomConsoleScreen.fs-idle .yt-logo-shield {
       opacity: 0 !important;
       pointer-events: none !important;
     }
-
+    @media (max-width: 768px) {
+      .yt-logo-shield {
+        width: 132px;
+        height: 38px;
+        background: rgba(2, 6, 23, 0.93);
+      }
+    }
     .yt-pw-controls-row {
       position: relative;
       z-index: 97;
@@ -1505,6 +1475,7 @@
         </button>
       </div>
     </header>
+
     <main class="w-full max-w-5xl mx-auto px-4 py-1.5 flex-grow flex flex-col items-center justify-center overflow-hidden">
       <div class="w-full armor-panel rounded-xl p-2 overflow-hidden shadow-xl relative">
         <div id="phantomConsoleScreen">
@@ -1915,15 +1886,6 @@
       }
     };
 
-    function syncPauseHudState(paused) {
-      var screen = document.getElementById("phantomConsoleScreen");
-      if (!screen) return;
-      screen.classList.toggle("is-paused", !!paused);
-      if (paused && typeof window.wakeYtPwHudFor5s === "function") {
-        window.wakeYtPwHudFor5s();
-      }
-    }
-
     function isIPhoneOrIosWebKit() {
       var ua = String(navigator.userAgent || "");
       var isIosUa = /iPhone|iPad|iPod/i.test(ua);
@@ -1932,17 +1894,16 @@
     }
 
     function isMobileDeviceForYtGate() {
-      var ua = String(navigator.userAgent || "");
-      var isTouch = (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) || (navigator.maxTouchPoints > 1);
-      if (window.innerWidth <= 768) return true;
-      if (/iPhone|iPod|Android|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
-      if (/iPad/i.test(ua) && isTouch) return true;
-      return false;
-    }
+    var ua = String(navigator.userAgent || "");
+    var isTouch = (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) || (navigator.maxTouchPoints > 1);
+    if (window.innerWidth <= 768) return true;
+    if (/iPhone|iPod|Android|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) return true;
+    if (/iPad/i.test(ua) && isTouch) return true;
+    return false;
+  }
 
     function pauseYouTubeNowForMobileGate() {
       isPlaying = false;
-      syncPauseHudState(true);
       updatePlayLabel();
       syncCenterPauseOverlay();
       if (isYouTubeSource && ytInstance && typeof ytInstance.pauseVideo === "function") {
@@ -2310,14 +2271,14 @@
         ov.classList.add("is-paused-state");
         ov.classList.remove("is-playing-state");
       }
-      var shield = document.getElementById("ytLogoShield");
+     var shield = document.getElementById("ytLogoShield");
       if (shield) {
         var box = document.getElementById("ytPwContainer");
         var screen = document.getElementById("phantomConsoleScreen");
-        var isPaused = screen && screen.classList.contains("is-paused");
-        var idle = !isPaused && ((box && box.classList.contains("yt-pw-hud-idle")) || (screen && screen.classList.contains("fs-idle")));
+        var idle = (box && box.classList.contains("yt-pw-hud-idle")) || (screen && screen.classList.contains("fs-idle"));
+        if (isAnyFullscreen() && isYouTubeSource) idle = false;
         shield.style.opacity = idle ? "0" : "1";
-        shield.style.pointerEvents = "none";
+        shield.style.pointerEvents = idle ? "none" : "auto";
       }
     }
 
@@ -3185,7 +3146,6 @@
           archVid.addEventListener("playing", () => {
             markVideoStarted();
             isPlaying = true;
-            syncPauseHudState(false);
             updatePlayLabel();
             syncCenterPauseOverlay();
             if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
@@ -3198,7 +3158,6 @@
           });
           archVid.addEventListener("play", () => {
             isPlaying = true;
-            syncPauseHudState(false);
             updatePlayLabel();
             syncCenterPauseOverlay();
             if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
@@ -3206,7 +3165,6 @@
           });
           archVid.addEventListener("pause", () => {
             isPlaying = false;
-            syncPauseHudState(true);
             updatePlayLabel();
             syncCenterPauseOverlay();
             if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
@@ -3214,18 +3172,15 @@
           });
           archVid.addEventListener("ended", () => {
             isPlaying = false;
-            syncPauseHudState(true);
             updatePlayLabel();
             syncCenterPauseOverlay();
           });
           archVid.play().then(() => {
             isPlaying = true;
-            syncPauseHudState(false);
             updatePlayLabel();
             syncCenterPauseOverlay();
           }).catch(function () {
             isPlaying = false;
-            syncPauseHudState(true);
             updatePlayLabel();
             syncCenterPauseOverlay();
           });
@@ -3344,21 +3299,18 @@
                 if (e.data === YT.PlayerState.PLAYING) {
                   markVideoStarted();
                   isPlaying = true;
-                  syncPauseHudState(false);
                   updatePlayLabel();
                   syncCenterPauseOverlay();
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
                   isPlaying = false;
-                  syncPauseHudState(true);
                   updatePlayLabel();
                   syncCenterPauseOverlay();
                   if (window.wakeYtPwHudFor5s) window.wakeYtPwHudFor5s();
                   if (isAnyFullscreen()) wakeFullscreenControlsFor5s();
                 } else if (e.data === YT.PlayerState.CUED) {
                   isPlaying = false;
-                  syncPauseHudState(true);
                   updatePlayLabel();
                   syncCenterPauseOverlay();
                   if (!overlayShownForCurrentLoad) {
@@ -3619,7 +3571,6 @@
           if (screen) screen.classList.add("fs-idle");
         } else {
           wakeFullscreenControlsFor5s();
-          if (typeof window.wakeYtPwHudFor5s === "function") window.wakeYtPwHudFor5s();
         }
       } else {
         clearTimeout(fsIdleTimer);
@@ -3653,13 +3604,11 @@
         if (vid) {
           if (vid.paused) {
             isPlaying = true;
-            syncPauseHudState(false);
             updatePlayLabel();
             syncCenterPauseOverlay();
             vid.play().catch(function () {});
           } else {
             isPlaying = false;
-            syncPauseHudState(true);
             updatePlayLabel();
             syncCenterPauseOverlay();
             vid.pause();
@@ -3678,13 +3627,11 @@
       var shouldPause = isPlaying || curState === YT.PlayerState.PLAYING;
       if (shouldPause) {
         isPlaying = false;
-        syncPauseHudState(true);
         updatePlayLabel();
         syncCenterPauseOverlay();
         if (typeof ytInstance.pauseVideo === "function") ytInstance.pauseVideo();
       } else {
         isPlaying = true;
-        syncPauseHudState(false);
         updatePlayLabel();
         syncCenterPauseOverlay();
         forceHighestYouTubeQuality(ytInstance);
