@@ -806,27 +806,27 @@
       transform: none !important;
       pointer-events: none !important;
     }
-  @media (max-width: 1024px) and (hover: none), (max-width: 768px) {
-    #phantomConsoleScreen.yt-mode .video-viewport-box {
-      max-height: none !important;
-      aspect-ratio: 16 / 10 !important;
+    @media (max-width: 1024px) and (hover: none), (max-width: 768px) {
+      #phantomConsoleScreen.yt-mode .video-viewport-box {
+        max-height: none !important;
+        aspect-ratio: 16 / 10 !important;
+      }
+      #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+        width: 106% !important;
+        height: 112% !important;
+        top: -4.5% !important;
+        left: -3% !important;
+      }
+      #phantomConsoleScreen.yt-mode:fullscreen #ytPlayerFrame,
+      #phantomConsoleScreen.yt-mode:-webkit-full-screen #ytPlayerFrame,
+      #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen.yt-mode #ytPlayerFrame,
+      #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen.yt-mode #ytPlayerFrame {
+        width: 104vw !important;
+        height: 110vh !important;
+        top: -3.5vh !important;
+        left: -2vw !important;
+      }
     }
-    #phantomConsoleScreen.yt-mode #ytPlayerFrame {
-      width: 106% !important;
-      height: 112% !important;
-      top: -4.5% !important;
-      left: -3% !important;
-    }
-    #phantomConsoleScreen.yt-mode:fullscreen #ytPlayerFrame,
-    #phantomConsoleScreen.yt-mode:-webkit-full-screen #ytPlayerFrame,
-    #phantomInPagePlayerStage:fullscreen #phantomConsoleScreen.yt-mode #ytPlayerFrame,
-    #phantomInPagePlayerStage:-webkit-full-screen #phantomConsoleScreen.yt-mode #ytPlayerFrame {
-      width: 104vw !important;
-      height: 110vh !important;
-      top: -3.5vh !important;
-      left: -2vw !important;
-    }
-  }
 
     #phantomConsoleScreen.yt-mode .phantom-bottom-deck,
     #phantomConsoleScreen.archive-mode .phantom-bottom-deck {
@@ -874,29 +874,36 @@
       transform: translateY(12px);
       pointer-events: none !important;
     }
+    #phantomConsoleScreen:fullscreen .yt-pw-bottom-bar,
+    #phantomConsoleScreen:-webkit-full-screen .yt-pw-bottom-bar,
+    #phantomInPagePlayerStage:fullscreen .yt-pw-bottom-bar,
+    #phantomInPagePlayerStage:-webkit-full-screen .yt-pw-bottom-bar {
+      z-index: 120 !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    }
+    #phantomConsoleScreen.fs-idle .yt-pw-bottom-bar,
+    .yt-pw-hud-idle .yt-pw-bottom-bar {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
 
     /* ACTIVITY-SYNCED BLACK SHIELD OVER YOUTUBE LOGO AREA */
     .yt-logo-shield {
-    position: absolute;
-    right: 0px;
-    bottom: 0px;
-    width: 184px;
-    height: 54px;
-    background: rgba(2, 6, 23, 0.92);
-    backdrop-filter: blur(6px);
-    border-radius: 6px 0 0 0;
-    z-index: 2147483646;
-    pointer-events: auto;
-    opacity: 1;
-    transition: opacity 0.25s ease;
-  }
-  @media (max-width: 768px) {
-    .yt-logo-shield {
-      width: 164px;
-      height: 48px;
-      background: rgba(2, 6, 23, 0.95);
+      position: absolute;
+      right: 0px;
+      bottom: 0px;
+      width: 146px;
+      height: 42px;
+      background: rgba(2, 6, 23, 0.90);
+      backdrop-filter: blur(4px);
+      border-radius: 6px 0 0 0;
+      z-index: 94;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.25s ease;
     }
-  }
     .yt-pw-hud-idle .yt-logo-shield,
     #phantomConsoleScreen.fs-idle .yt-logo-shield {
       opacity: 0 !important;
@@ -904,14 +911,16 @@
     }
     @media (max-width: 768px) {
       .yt-logo-shield {
-        width: 158px;
-        height: 46px;
+        width: 132px;
+        height: 38px;
         background: rgba(2, 6, 23, 0.93);
       }
     }
     .yt-pw-controls-row {
       position: relative;
       z-index: 97;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .yt-pw-scrubber-row {
@@ -990,6 +999,9 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+    .yt-pw-right {
+      flex-shrink: 0;
     }
     .yt-pw-btn {
       background: transparent;
@@ -3550,6 +3562,8 @@
         hasEnteredFullscreenOnce = true;
         unlockOrientationLandscape();
         syncFullscreenButtons(true);
+        var ytFsBtn = document.getElementById("ytPwFsBtn");
+        if (ytFsBtn) ytFsBtn.innerText = "✕";
         if (isYouTubeSource) {
           unlockYouTubeOnFullscreen(true);
         }
@@ -3562,6 +3576,8 @@
         clearTimeout(fsIdleTimer);
         if (screen) screen.classList.remove("fs-idle");
         syncFullscreenButtons(false);
+        var ytFsBtnExit = document.getElementById("ytPwFsBtn");
+        if (ytFsBtnExit) ytFsBtnExit.innerText = "⛶";
         syncYouTubeFullscreenGateUI();
         if (isYouTubeSource && isMobileDeviceForYtGate()) {
           pauseYouTubeNowForMobileGate();
@@ -3570,7 +3586,6 @@
       syncCenterPauseOverlay();
       syncMobileYouTubeFullscreenGate();
     }
-
     document.addEventListener("fullscreenchange", handleUnifiedFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleUnifiedFullscreenChange);
 
