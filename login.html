@@ -45,6 +45,49 @@
     const MAX_LOGINS_PER_24H = 4;
     const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
     const BLOCKED_ID_MESSAGE = "Your ID has been blocked. Please contact admin.";
+    const WA_CHANNEL_URL = "https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a";
+    const WA_CLICKED_KEY = "tp_wa_joined_pending";
+
+    window.__tpMarkWaJoinClicked = function () {
+      try {
+        sessionStorage.setItem(WA_CLICKED_KEY, "1");
+        window.__phantomAllowNavigation = true;
+      } catch (e) {}
+    };
+
+    function showMandatoryWaPosterAndWait() {
+      try { sessionStorage.removeItem(WA_CLICKED_KEY); } catch (e) {}
+
+      const modal = document.getElementById("whatsappMandatoryModal");
+      const joinBtn = document.getElementById("whatsappJoinBtn");
+      if (joinBtn) joinBtn.href = WA_CHANNEL_URL;
+      if (!modal) {
+        window.location.href = "classroom.html";
+        return;
+      }
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      const onReturn = () => {
+        let clicked = false;
+        try { clicked = sessionStorage.getItem(WA_CLICKED_KEY) === "1"; } catch (e) {}
+        if (!clicked || document.hidden) return;
+
+        document.removeEventListener("visibilitychange", onReturn);
+        window.removeEventListener("focus", onReturn);
+        window.removeEventListener("pageshow", onReturn);
+
+        try { sessionStorage.removeItem(WA_CLICKED_KEY); } catch (e) {}
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        window.location.href = "classroom.html";
+      };
+
+      document.addEventListener("visibilitychange", onReturn);
+      window.addEventListener("focus", onReturn);
+      window.addEventListener("pageshow", onReturn);
+    }
 
     function isCadetBlockedRecord(cadetData) {
       if (!cadetData || typeof cadetData !== "object") return false;
@@ -232,7 +275,6 @@
         }
 
         if (hasOtherDeviceActive) {
-          // Do NOT overwrite activeSession yet; classroom.html will show the conflict popup first
           sessionStorage.setItem("phantom_pending_conflict_uid", uid);
           sessionStorage.setItem("phantom_pending_conflict_token", newSessionToken);
           if (Array.isArray(updatedLogins)) {
@@ -260,8 +302,8 @@
         statusAlert.classList.remove('hidden');
 
         setTimeout(() => {
-          window.location.href = "classroom.html";
-        }, 700);
+          showMandatoryWaPosterAndWait();
+        }, 500);
 
       } catch (err) {
         statusAlert.className = "mt-3 p-3 rounded-xl text-xs bg-red-950/90 border border-red-500/80 text-red-200 block text-left leading-relaxed font-body font-bold";
@@ -496,6 +538,31 @@
 </head>
 
 <body class="hud-grid text-white h-screen max-h-screen flex flex-col justify-between w-full overflow-hidden">
+
+  <!-- MANDATORY WHATSAPP CHANNEL POSTER (FRESH LOGIN / SIGNUP ONLY) -->
+  <div id="whatsappMandatoryModal" class="fixed inset-0 z-[999999] hidden items-center justify-center bg-black/90 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl border-2 border-emerald-400/90 bg-[#060d1c] p-6 text-center shadow-[0_0_50px_rgba(16,185,129,0.3)]">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 font-orbitron text-[10px] tracking-widest uppercase mb-3">
+        MANDATORY UPDATE CHANNEL
+      </div>
+      <h3 class="font-stencil text-2xl sm:text-3xl text-amber-300 mb-2">
+        JOIN WHATSAPP CHANNEL
+      </h3>
+      <p class="text-sm text-neutral-200 font-body leading-relaxed mb-5">
+        This channel is mandatory to join. You will receive all important updates, notices, and help here. Tap below to join—once you return, you will enter the classroom automatically.
+      </p>
+      <a
+        id="whatsappJoinBtn"
+        href="https://whatsapp.com/channel/0029VbCKwhBIXnlwyy2xyb3a"
+        target="_blank"
+        rel="noopener noreferrer"
+        onclick="window.__tpMarkWaJoinClicked && window.__tpMarkWaJoinClicked()"
+        class="block w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs tracking-wider uppercase transition shadow-lg"
+      >
+        JOIN WHATSAPP CHANNEL
+      </a>
+    </div>
+  </div>
 
   <!-- RULES POSTER POPUP -->
   <div id="rulesPosterOverlay" role="dialog" aria-modal="true" aria-labelledby="rulesPosterHeading">
