@@ -2,6 +2,10 @@
   'use strict';
 
   const THREAT_MESSAGE = 'Developer tools detected. Baap se hosiyari nhi bete';
+  const FIREBASE_PROJECT_ID = 'team-phantom-enrollment';
+  const FLAG_COOLDOWN_MS = 10 * 60 * 1000;
+  const DEVICE_ID_KEY = 'tp_device_id_v1';
+  const LAST_FLAG_KEY = 'tp_last_flag_ts_v1';
 
   let securityTriggered = false;
   let networkBlocked = false;
@@ -10,6 +14,11 @@
   window.__phantomAllowNavigation = false;
 
   const NativeXHR = typeof window.XMLHttpRequest === 'function' ? window.XMLHttpRequest : null;
+  const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+  const nativeBeacon =
+    typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function'
+      ? navigator.sendBeacon.bind(navigator)
+      : null;
   const nativeAlert = typeof window.alert === 'function' ? window.alert.bind(window) : null;
 
   window.phantomNavigate = function (url) {
@@ -20,6 +29,135 @@
   function clearConsoleSafe() {
     try {
       console.clear();
+    } catch (err) {}
+  }
+
+  function getOrCreateDeviceId() {
+    try {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        const raw = [
+          navigator.platform || '',
+          screen.width || 0,
+          screen.height || 0,
+          navigator.language || '',
+          Math.random().toString(36).slice(2, 10)
+        ].join('|');
+        id = 'dev_' + btoa(unescape(encodeURIComponent(raw))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 18);
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    } catch (err) {
+      return 'dev_unknown';
+    }
+  }
+
+  function readSessionIdentity() {
+    let uid = '';
+    let email = '';
+    try {
+      uid = String(localStorage.getItem('phantom_uid') || '').trim();
+      email = String(localStorage.getItem('phantom_user_email') || '').trim();
+    } catch (err) {}
+
+    try {
+      const authUser = window.__phantomAuth && window.__phantomAuth.currentUser;
+      if (authUser) {
+        uid = uid || String(authUser.uid || '').trim();
+        email = email || String(authUser.email || '').trim();
+      }
+    } catch (err) {}
+
+    if (!uid) {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || '';
+          if (k.startsWith('firebase:authUser:')) {
+            const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+            if (parsed && parsed.uid) {
+              uid = String(parsed.uid).trim();
+              email = email || String(parsed.email || '').trim();
+              break;
+            }
+          }
+        }
+      } catch (err) {}
+    }
+
+    return { uid, email };
+  }
+
+  function canReportNow(reason) {
+    try {
+      const map = JSON.parse(localStorage.getItem(LAST_FLAG_KEY) || '{}');
+      const prev = Number(map[reason] || 0);
+      const now = Date.now();
+      if (now - prev < FLAG_COOLDOWN_MS) return false;
+      map[reason] = now;
+      localStorage.setItem(LAST_FLAG_KEY, JSON.stringify(map));
+      return true;
+    } catch (err) {
+      return true;
+    }
+  }
+
+  function dispatchFlagReportToFirebase(reasonText) {
+    try {
+      const identity = readSessionIdentity();
+      if (!identity.uid) return;
+      const reason = String(reasonText || 'suspicious_activity').slice(0, 120);
+      if (!canReportNow(reason)) return;
+
+      const deviceId = getOrCreateDeviceId();
+      const nowIso = new Date().toISOString();
+
+      // 1. Add report into security_flags collection via Firestore REST API
+      const flagUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/security_flags`;
+      const flagBody = JSON.stringify({
+        fields: {
+          uid: { stringValue: identity.uid },
+          email: { stringValue: identity.email || 'N/A' },
+          deviceId: { stringValue: deviceId },
+          reason: { stringValue: reason },
+          status: { stringValue: 'pending_review' },
+          page: { stringValue: String(window.location.pathname || '') },
+          createdAtIso: { stringValue: nowIso }
+        }
+      });
+
+      // 2. Patch flag metadata on cadets/{uid} (NO auto-block: isBlocked stays untouched)
+      const cadetUrl =
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/cadets/${encodeURIComponent(identity.uid)}` +
+        `?updateMask.fieldPaths=email&updateMask.fieldPaths=deviceId&updateMask.fieldPaths=accountStatus&updateMask.fieldPaths=verificationStatus&updateMask.fieldPaths=suspiciousReason&updateMask.fieldPaths=flaggedAtIso`;
+
+      const cadetBody = JSON.stringify({
+        fields: {
+          email: { stringValue: identity.email || 'N/A' },
+          deviceId: { stringValue: deviceId },
+          accountStatus: { stringValue: 'flagged' },
+          verificationStatus: { stringValue: 'flagged' },
+          suspiciousReason: { stringValue: reason },
+          flaggedAtIso: { stringValue: nowIso }
+        }
+      });
+
+      if (nativeFetch) {
+        nativeFetch(flagUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: flagBody,
+          keepalive: true
+        }).catch(() => {});
+
+        nativeFetch(cadetUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: cadetBody,
+          keepalive: true
+        }).catch(() => {});
+      } else if (nativeBeacon) {
+        nativeBeacon(flagUrl, new Blob([flagBody], { type: 'application/json' }));
+      }
     } catch (err) {}
   }
 
@@ -80,8 +218,6 @@
       const widthDelta = outerW - innerW;
       const heightDelta = outerH - innerH;
 
-      // Typical desktop browser chrome (address bar + bookmarks/tabs) is usually < 180px vertically
-      // and near 0-30px horizontally; docked DevTools creates a larger gap.
       const dockedRightOrLeft = widthDelta > 210 && widthDelta < outerW * 0.75;
       const dockedBottomOrTop = heightDelta > 240 && heightDelta < outerH * 0.75;
 
@@ -235,6 +371,9 @@
 
     const msg = reasonText || THREAT_MESSAGE;
 
+    // Report flag BEFORE clearing localStorage or locking network
+    dispatchFlagReportToFirebase(msg);
+
     killAllMediaAndFramesNow();
     lockDownNetworkAndStorage();
 
@@ -275,27 +414,18 @@
     const alt = !!event.altKey;
     const shift = !!event.shiftKey;
 
-    // Windows / Linux: Ctrl+Shift+I / J / C / K
     if (ctrl && shift && !alt && ['I', 'J', 'C', 'K'].includes(key)) {
       return true;
     }
-
-    // Windows / Linux: Ctrl+U / S / P
     if (ctrl && !shift && !alt && ['U', 'S', 'P'].includes(key)) {
       return true;
     }
-
-    // macOS (Chrome, Edge, Brave, Firefox, Safari): Cmd+Option+I / J / C / U / B
     if (meta && alt && !ctrl && ['I', 'J', 'C', 'U', 'B'].includes(key)) {
       return true;
     }
-
-    // macOS: Cmd+Shift+I / J / C
     if (meta && shift && !ctrl && !alt && ['I', 'J', 'C'].includes(key)) {
       return true;
     }
-
-    // macOS: Cmd+S / P
     if (meta && !ctrl && !alt && !shift && ['S', 'P'].includes(key)) {
       return true;
     }
@@ -415,7 +545,6 @@
   lastInnerWidth = window.innerWidth || 0;
   lastInnerHeight = window.innerHeight || 0;
 
-  // Guard iOS/iPadOS against injected console/inspector scripts without false-triggering normal page loads
   if (isAppleMobileDevice()) {
     try {
       const iosObserver = new MutationObserver((mutations) => {
@@ -477,7 +606,6 @@
 
   function runDebuggerTrap() {
     if (securityTriggered) return;
-    // Skip timing-based debugger check on iOS Safari where WebKit delays can cause false logouts
     if (isAppleMobileDevice()) return;
     const start = performance.now();
     debugger;
