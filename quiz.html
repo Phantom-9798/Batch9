@@ -404,10 +404,10 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       <div id="inlineButtonLog" class="extractor-log">[Ready] Inline Button sender initialized.</div>
     </div>
 
-    <!-- SECTION 5: TELEGRAM TEST (UNLIMITED HTML FILES -> REPACK -> SEND) -->
+    <!-- SECTION 5: TELEGRAM TEST (SERVER FIFO QUEUE + AUTO-RESUME) -->
     <div id="sectionTelegramTest" class="mode-section">
       <div class="format-hint">
-        Ek saath <strong>unlimited HTML files</strong> upload karo. Har file se sirf <strong>questions, options, correct option, explanation, positive/negative marks, aur timing</strong> nikal kar <code>Spidy</code> / credits strip honge, phir <strong>TEAM PHANTOM CBT</strong> banakar selected thread mein 1-by-1 bheja jayega.
+        <strong>Server FIFO Queue Mode:</strong> Files ek baar enqueue hoti hain (chunks mein), uske baad laptop/net band ho tab bhi worker pehle <strong>CGL</strong>, phir <strong>CHSL</strong> order mein 1-by-1 bhejta hai. Error/flood-wait aaye to wahi item retry/resume hota hai.
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
@@ -472,11 +472,23 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       <input id="tgTestFilesInput" type="file" accept=".html,text/html" multiple onchange="handleTgTestFilesChange(this)" />
       <div id="tgTestFileSummary" style="font-size:12.5px;color:#94a3b8;margin:-8px 0 14px;">0 files selected (unlimited).</div>
 
-      <button type="button" id="sendTgTestsBtn" onclick="convertAndSendTelegramTests()" style="width: 100%; padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">
-        EXTRACT, REPACK CBT &amp; SEND TO TELEGRAM
-      </button>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;">
+        <button type="button" id="sendTgTestsBtn" onclick="convertAndSendTelegramTests()" style="width: 100%; padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">
+          ENQUEUE TO SERVER FIFO QUEUE
+        </button>
+        <button type="button" onclick="refreshRepackQueueStatus()" style="width: 100%; padding: 14px; background: #334155; color: #38bdf8; border: 1px solid #475569; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px;">
+          QUEUE STATUS
+        </button>
+        <button type="button" onclick="resumeRepackQueue()" style="width: 100%; padding: 14px; background: #eab308; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px;">
+          RESUME FAILED
+        </button>
+      </div>
 
-      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test batch repacker initialized (unlimited files).</div>
+      <div id="tgQueueStatusBar" style="margin-top:10px;padding:10px 12px;background:#0f172a;border:1px solid #334155;border-radius:6px;font-size:12.5px;color:#cbd5e1;">
+        Queue Status: Idle (not polled yet)
+      </div>
+
+      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test server FIFO queue client initialized (unlimited files).</div>
     </div>
   </main>
 
@@ -515,6 +527,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       document.getElementById("sectionTestExtractor").classList.toggle("active", isExtractor);
       document.getElementById("sectionInlineButton").classList.toggle("active", isInline);
       document.getElementById("sectionTelegramTest").classList.toggle("active", isTgTest);
+      if (isTgTest) refreshRepackQueueStatus();
     };
 
     async function sendExtractorBatchReport(stage, endpoint, secret, payload, logFn) {
@@ -1035,8 +1048,13 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       }
     };
 
-    // ================= TELEGRAM TEST (UNLIMITED HTML -> SPIDY CLEAN -> REPACK) =================
+    // ================= TELEGRAM TEST (SERVER FIFO QUEUE + AUTO-RESUME) =================
     var selectedTgTestFiles = [];
+    var tgQueuePollTimer = null;
+
+    function getWorkerBaseUrl(endpoint) {
+      return String(endpoint || "").trim().replace(/\/(extract-test|send-repacked-html)\/?$/, "");
+    }
 
     function appendTgTestLog(msg) {
       var logEl = document.getElementById("tgTestLog");
@@ -1166,6 +1184,58 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       };
     }
 
+    function startQueuePolling() {
+      if (tgQueuePollTimer) return;
+      tgQueuePollTimer = setInterval(function() {
+        refreshRepackQueueStatus(true);
+      }, 6000);
+    }
+
+    window.refreshRepackQueueStatus = async function(silent) {
+      var endpoint = document.getElementById("tgTestEndpointInput").value.trim();
+      var secret = document.getElementById("tgTestSecretInput").value.trim();
+      var baseUrl = getWorkerBaseUrl(endpoint);
+      var bar = document.getElementById("tgQueueStatusBar");
+      if (!baseUrl) return;
+      try {
+        var headers = {};
+        if (secret) headers["x-panel-key"] = secret;
+        var res = await fetch(baseUrl + "/repack-queue/status", { headers: headers });
+        var data = await res.json();
+        if (!res.ok) {
+          if (!silent) appendTgTestLog("Queue status warning: " + JSON.stringify(data));
+          return;
+        }
+        var activeJob = data.active_job ? (data.active_job.batch_label + " (#" + data.active_job.id + ")") : "None";
+        bar.innerHTML =
+          "<b>Queue Status:</b> Active: <span style='color:#34d399'>" + activeJob + "</span> | " +
+          "Pending: <span style='color:#facc15'>" + (data.pending || 0) + "</span> | " +
+          "Sent: <span style='color:#22c55e'>" + (data.sent || 0) + "</span> | " +
+          "Failed/Retry: <span style='color:#f87171'>" + (data.failed || 0) + "</span> | " +
+          "Jobs queued: " + (data.queued_jobs || 0);
+        if ((data.pending || 0) > 0 || (data.failed || 0) > 0) startQueuePolling();
+      } catch (err) {
+        if (!silent) appendTgTestLog("Queue poll error: " + err.message);
+      }
+    };
+
+    window.resumeRepackQueue = async function() {
+      var endpoint = document.getElementById("tgTestEndpointInput").value.trim();
+      var secret = document.getElementById("tgTestSecretInput").value.trim();
+      var baseUrl = getWorkerBaseUrl(endpoint);
+      if (!baseUrl) return;
+      try {
+        var headers = { "Content-Type": "application/json" };
+        if (secret) headers["x-panel-key"] = secret;
+        var res = await fetch(baseUrl + "/repack-queue/resume", { method: "POST", headers: headers });
+        var data = await res.json();
+        appendTgTestLog("Queue resume response: " + JSON.stringify(data));
+        refreshRepackQueueStatus(true);
+      } catch (err) {
+        appendTgTestLog("Resume error: " + err.message);
+      }
+    };
+
     window.convertAndSendTelegramTests = async function() {
       var endpoint = document.getElementById("tgTestEndpointInput").value.trim();
       var secret = document.getElementById("tgTestSecretInput").value.trim();
@@ -1176,29 +1246,27 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       var posOverride = parseFloat(document.getElementById("tgTestPosMarksInput").value);
       var negOverride = parseFloat(document.getElementById("tgTestNegMarksInput").value);
       var timingMinOverride = parseFloat(document.getElementById("tgTestTimingInput").value);
+      var baseUrl = getWorkerBaseUrl(endpoint);
 
       if (!selectedTgTestFiles.length) {
         appendTgTestLog("Error: Pehle kam se kam 1 HTML file upload karo.");
         return;
       }
-      if (!endpoint) {
+      if (!baseUrl) {
         appendTgTestLog("Error: BOT WORKER ENDPOINT required.");
         return;
       }
 
       var btn = document.getElementById("sendTgTestsBtn");
       btn.disabled = true;
-      appendTgTestLog("Starting batch repack & send for " + selectedTgTestFiles.length + " file(s) -> Thread: " + threadName);
-      await sendExtractorBatchReport("start", endpoint, secret, {
-        chat_id: chatId,
-        message_thread_id: threadId,
-        thread_name: threadName,
-        exams: [threadName],
-        total_tests: selectedTgTestFiles.length
-      }, appendTgTestLog);
+      var jobId = "job_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      var totalFiles = selectedTgTestFiles.length;
+      var chunkSize = 25;
+      var preparedItems = [];
+      var parseErrors = 0;
 
-      var okCount = 0, failCount = 0;
-      for (var i = 0; i < selectedTgTestFiles.length; i++) {
+      appendTgTestLog("Preparing " + totalFiles + " file(s) for FIFO Job [" + threadName + "]...");
+      for (var i = 0; i < totalFiles; i++) {
         var file = selectedTgTestFiles[i];
         try {
           var rawHtml = await file.text();
@@ -1215,74 +1283,76 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
             ? Math.round(timingMinOverride * 60)
             : Math.max(60, Math.round(Number(baseCfg.testDuration || 0)));
 
-          payload.phantomConfig = {
-            posMarks: finalPos,
-            negMarks: finalNeg,
-            testDuration: finalDurationSec
-          };
+          payload.phantomConfig = { posMarks: finalPos, negMarks: finalNeg, testDuration: finalDurationSec };
           if (payload.data) payload.data.duration = finalDurationSec;
           if (payload.data && Array.isArray(payload.data.sections)) {
             payload.data.sections.forEach(function(sec) {
               if (sec && Array.isArray(sec.questions)) {
                 sec.questions.forEach(function(q) {
-                  if (q && typeof q === "object") {
-                    q.posMarks = finalPos;
-                    q.negMarks = finalNeg;
-                  }
+                  if (q && typeof q === "object") { q.posMarks = finalPos; q.negMarks = finalNeg; }
                 });
               }
             });
           }
 
           var built = window.buildCbtHtmlString(payload);
-
-          var headers = { "Content-Type": "application/json" };
-          if (secret) headers["x-panel-key"] = secret;
-
-          var res = await fetch(endpoint, {
-            method: "POST",
-            headers: headers,
-            body: JSON.stringify({
-              chat_id: chatId,
-              message_thread_id: threadId,
-              thread_name: threadName,
-              filename: built.safeFilename,
-              title: payload.data.title,
-              question_count: qCount,
-              duration_sec: finalDurationSec,
-              pos_marks: finalPos,
-              neg_marks: finalNeg,
-              html_content: built.htmlTemplate
-            })
+          preparedItems.push({
+            filename: built.safeFilename,
+            title: payload.data.title,
+            question_count: qCount,
+            duration_sec: finalDurationSec,
+            pos_marks: finalPos,
+            neg_marks: finalNeg,
+            html_content: built.htmlTemplate
           });
-          var data = await res.json();
-          if (!res.ok) {
-            failCount++;
-            appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] FAIL " + file.name + ": " + JSON.stringify(data));
-          } else {
-            okCount++;
-            appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] SENT " + built.safeFilename + " (" + qCount + " Qs)");
-          }
         } catch (err) {
-          failCount++;
-          appendTgTestLog("[" + (i + 1) + "/" + selectedTgTestFiles.length + "] ERROR " + file.name + ": " + err.message);
+          parseErrors++;
+          appendTgTestLog("Parse skip " + file.name + ": " + err.message);
         }
-        await new Promise(function(r) { setTimeout(r, 1200); });
       }
 
-      await sendExtractorBatchReport("end", endpoint, secret, {
-        chat_id: chatId,
-        message_thread_id: threadId,
-        thread_name: threadName,
-        exams: [threadName],
-        total_tests: selectedTgTestFiles.length,
-        success_count: okCount,
-        failed_count: failCount,
-        skipped_count: 0
-      }, appendTgTestLog);
+      if (!preparedItems.length) {
+        btn.disabled = false;
+        appendTgTestLog("Enqueue aborted: 0 valid files.");
+        return;
+      }
+
+      var headers = { "Content-Type": "application/json" };
+      if (secret) headers["x-panel-key"] = secret;
+
+      var totalChunks = Math.ceil(preparedItems.length / chunkSize);
+      var enqueuedTotal = 0;
+      for (var c = 0; c < totalChunks; c++) {
+        var slice = preparedItems.slice(c * chunkSize, (c + 1) * chunkSize);
+        var res = await fetch(baseUrl + "/repack-queue/enqueue", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({
+            job_id: jobId,
+            batch_label: threadName,
+            chat_id: chatId,
+            message_thread_id: threadId,
+            thread_name: threadName,
+            chunk_index: c,
+            total_chunks: totalChunks,
+            total_items: preparedItems.length,
+            items: slice
+          })
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          appendTgTestLog("Chunk " + (c + 1) + "/" + totalChunks + " failed: " + JSON.stringify(data));
+          btn.disabled = false;
+          return;
+        }
+        enqueuedTotal += slice.length;
+        appendTgTestLog("Enqueued chunk " + (c + 1) + "/" + totalChunks + " (" + enqueuedTotal + "/" + preparedItems.length + " items).");
+      }
 
       btn.disabled = false;
-      appendTgTestLog("Batch done -> Sent: " + okCount + " | Failed: " + failCount);
+      appendTgTestLog("FIFO Job queued on server! Laptop/net band kar sakte ho; CGL ke baad CHSL auto chalega. Parse skips: " + parseErrors);
+      startQueuePolling();
+      refreshRepackQueueStatus(true);
     };
 
     function detectConfigFromRoots(roots, questionCount) {
