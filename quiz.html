@@ -436,10 +436,10 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       <div id="inlineButtonLog" class="extractor-log">[Ready] Inline Button sender initialized.</div>
     </div>
 
-    <!-- SECTION 5: TELEGRAM TEST (SERVER FIFO QUEUE + STREAMING CHUNKS + PER-FILE STATUS) -->
+    <!-- SECTION 5: TELEGRAM TEST (SERVER FIFO QUEUE + SMART 10-CHUNK + AUTO-RETRY) -->
     <div id="sectionTelegramTest" class="mode-section">
       <div class="format-hint">
-        <strong>Streaming Server FIFO Queue:</strong> 1–25 तैयार होते ही तुरंत सर्वर पर flush होगा; जब तक 1–25 Telegram में जाएँगे, 26–50 तैयार हो जाएँगे। हर फ़ाइल का status नीचे <code>1, 2, 3...</code> में दिखेगा।
+        <strong>Smart Server FIFO Queue:</strong> 1–10 तैयार होते ही तुरंत सर्वर पर flush होगा (auto-retry के साथ); laptop/net बंद करने पर भी CGL → CHSL ऑर्डर में चलता रहेगा। हर फ़ाइल का exact status नीचे <code>1..N</code> में दिखेगा।
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
@@ -506,7 +506,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
       <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;">
         <button type="button" id="sendTgTestsBtn" onclick="convertAndSendTelegramTests()" style="width: 100%; padding: 14px; background: #22c55e; color: #000; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron';">
-          STREAM 25-CHUNK TO FIFO QUEUE
+          STREAM 10-CHUNK TO FIFO QUEUE
         </button>
         <button type="button" onclick="refreshRepackQueueStatus()" style="width: 100%; padding: 14px; background: #334155; color: #38bdf8; border: 1px solid #475569; font-weight: bold; border-radius: 6px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px;">
           QUEUE STATUS
@@ -526,7 +526,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
 
       <div id="tgFileStatusGrid" class="tg-file-grid"></div>
 
-      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test streaming FIFO queue client initialized (unlimited files).</div>
+      <div id="tgTestLog" class="extractor-log">[Ready] Telegram Test smart FIFO queue client initialized (unlimited files).</div>
     </div>
   </main>
 
@@ -1064,8 +1064,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
             chat_id: groupChatId,
             message_thread_id: threadId,
             thread_name: threadName,
-            sequential_single: true,
-            use_ai_fallback: true
+            sequential_single: true
           })
         });
         var data = await res.json();
@@ -1086,7 +1085,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       }
     };
 
-    // ================= TELEGRAM TEST (STREAMING 25-CHUNKS + PER-FILE STATUS) =================
+    // ================= TELEGRAM TEST (SMART FIFO QUEUE + ROCK-SOLID PARSER) =================
     var selectedTgTestFiles = [];
     var tgQueuePollTimer = null;
 
@@ -1161,12 +1160,58 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       appendTgTestLog("Selected " + files.length + " HTML file(s).");
     };
 
-    function extractTestObjectFromHtml(htmlText) {
-      var mTest = htmlText.match(/var\s+TEST\s*=\s*(\{[\s\S]*?\});\s*<\/script>/i);
-      if (mTest) {
-        return { kind: "test_var", obj: JSON.parse(mTest[1]) };
+    function extractBalancedBraceObject(src, startIdx) {
+      var braceIdx = src.indexOf("{", startIdx);
+      if (braceIdx === -1) return null;
+      var depth = 0, inStr = false, quoteChar = "", escapeNext = false;
+      for (var i = braceIdx; i < src.length; i++) {
+        var ch = src[i];
+        if (escapeNext) { escapeNext = false; continue; }
+        if (ch === "\\" && inStr) { escapeNext = true; continue; }
+        if (inStr) {
+          if (ch === quoteChar) inStr = false;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inStr = true;
+          quoteChar = ch;
+          continue;
+        }
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) return src.slice(braceIdx, i + 1);
+        }
       }
-      var mB64 = htmlText.match(/var\s+base64Data\s*=\s*"([^"]+)"/);
+      return null;
+    }
+
+    function parseJsObjectLoose(rawObjText) {
+      try {
+        return JSON.parse(rawObjText);
+      } catch (_) {}
+      try {
+        var normalized = rawObjText
+          .replace(/:\s*undefined(?=[,\}])/g, ":null")
+          .replace(/,\s*([\}\]])/g, "$1");
+        return JSON.parse(normalized);
+      } catch (_) {}
+      try {
+        return (new Function("return (" + rawObjText + ");"))();
+      } catch (e) {
+        throw new Error("TEST object parse error: " + e.message);
+      }
+    }
+
+    function extractTestObjectFromHtml(htmlText) {
+      var mTestAssign = htmlText.match(/(?:var|let|const|window\.)?\s*TEST\s*=\s*\{/i);
+      if (mTestAssign) {
+        var rawObj = extractBalancedBraceObject(htmlText, mTestAssign.index);
+        if (rawObj) {
+          return { kind: "test_var", obj: parseJsObjectLoose(rawObj) };
+        }
+      }
+      var mB64 = htmlText.match(/var\s+base64Data\s*=\s*["']([^"']+)["']/);
       if (mB64) {
         var decoded = decodeURIComponent(escape(atob(mB64[1])));
         return { kind: "phantom_b64", obj: JSON.parse(decoded) };
@@ -1320,34 +1365,52 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
     async function flushTgChunkToQueue(baseUrl, headers, jobId, threadName, chatId, threadId, chunkIndex, totalChunks, totalFiles, chunkBuffer) {
       if (!chunkBuffer.length) return 0;
       var itemsPayload = chunkBuffer.map(function(entry) { return entry.item; });
-      var res = await fetch(baseUrl + "/repack-queue/enqueue", {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({
-          job_id: jobId,
-          batch_label: threadName,
-          chat_id: chatId,
-          message_thread_id: threadId,
-          thread_name: threadName,
-          chunk_index: chunkIndex,
-          total_chunks: totalChunks,
-          total_items: totalFiles,
-          items: itemsPayload
-        })
+      var bodyStr = JSON.stringify({
+        job_id: jobId,
+        batch_label: threadName,
+        chat_id: chatId,
+        message_thread_id: threadId,
+        thread_name: threadName,
+        chunk_index: chunkIndex,
+        total_chunks: totalChunks,
+        total_items: totalFiles,
+        items: itemsPayload
       });
-      var data = await res.json();
-      if (!res.ok) {
-        chunkBuffer.forEach(function(entry) {
-          setTgFileStatus(entry.idx, "ERR", entry.fileName + " - Enqueue failed");
-        });
-        appendTgTestLog("Chunk #" + (chunkIndex + 1) + " enqueue FAILED: " + JSON.stringify(data));
-        return 0;
+
+      for (var attempt = 1; attempt <= 3; attempt++) {
+        try {
+          var res = await fetch(baseUrl + "/repack-queue/enqueue", {
+            method: "POST",
+            headers: headers,
+            body: bodyStr
+          });
+          var data = await res.json();
+          if (res.ok) {
+            chunkBuffer.forEach(function(entry) {
+              setTgFileStatus(entry.idx, "OK", entry.fileName + " - Enqueued");
+            });
+            appendTgTestLog("Flushed chunk #" + (chunkIndex + 1) + " (" + chunkBuffer.length + " files) -> Server FIFO queue.");
+            return chunkBuffer.length;
+          }
+          if (attempt === 3) {
+            chunkBuffer.forEach(function(entry) {
+              setTgFileStatus(entry.idx, "ERR", entry.fileName + " - " + JSON.stringify(data));
+            });
+            appendTgTestLog("Chunk #" + (chunkIndex + 1) + " enqueue FAILED: " + JSON.stringify(data));
+            return 0;
+          }
+        } catch (err) {
+          if (attempt === 3) {
+            chunkBuffer.forEach(function(entry) {
+              setTgFileStatus(entry.idx, "ERR", entry.fileName + " - " + err.message);
+            });
+            appendTgTestLog("Chunk #" + (chunkIndex + 1) + " network ERROR: " + err.message);
+            return 0;
+          }
+        }
+        await new Promise(function(r) { setTimeout(r, 1200 * attempt); });
       }
-      chunkBuffer.forEach(function(entry) {
-        setTgFileStatus(entry.idx, "OK", entry.fileName + " - Enqueued");
-      });
-      appendTgTestLog("Flushed chunk #" + (chunkIndex + 1) + " (" + chunkBuffer.length + " files) -> Server FIFO queue.");
-      return chunkBuffer.length;
+      return 0;
     }
 
     window.convertAndSendTelegramTests = async function() {
@@ -1375,7 +1438,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       btn.disabled = true;
       var jobId = "job_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
       var totalFiles = selectedTgTestFiles.length;
-      var chunkSize = 25;
+      var chunkSize = 10;
       var totalChunks = Math.ceil(totalFiles / chunkSize);
       var headers = { "Content-Type": "application/json" };
       if (secret) headers["x-panel-key"] = secret;
@@ -1385,7 +1448,7 @@ Defence gk- https://t.me/c/4354674487/147/655"></textarea>
       var chunkBuffer = [];
       updateTgCounters(0, 0, 0, totalFiles);
 
-      appendTgTestLog("Streaming " + totalFiles + " file(s) in 25-file chunks -> FIFO Job [" + threadName + "]...");
+      appendTgTestLog("Streaming " + totalFiles + " file(s) in 10-file chunks -> FIFO Job [" + threadName + "]...");
 
       for (var i = 0; i < totalFiles; i++) {
         var file = selectedTgTestFiles[i];
