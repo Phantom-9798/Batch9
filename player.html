@@ -4088,6 +4088,21 @@
   #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit,
   #phantomConsoleScreen.rm-ios-fs .rm-top-right-fs-btn .rm-icon-exit { display: block; }
 
+  /* Mobile HUD auto-hide (idle ke baad custom HUD / controls fade honge, sticky hover nahi) */
+  @media (hover: none), (max-width: 768px) {
+    #phantomConsoleScreen.rumble-mode:not(.rm-hud-active) .rm-top-right-fs-btn,
+    #phantomConsoleScreen.rumble-mode:not(.rm-hud-active) .rm-hud-auto-hide {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.22s ease;
+    }
+    #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-top-right-fs-btn,
+    #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-hud-auto-hide {
+      opacity: 1 !important;
+      transition: opacity 0.18s ease;
+    }
+  }
+
   /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
   #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
   #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
@@ -4253,7 +4268,7 @@
     height: 38px;
   }
 
-  /* Mobile / Tablet: thoda bada timer shield taaki Rumble logo poora chhip jaaye */
+  /* Mobile / Tablet: bada timer shield taaki Rumble logo poora chhip jaaye */
   @media (max-width: 768px) {
     .rumble-box .rm-timer-shield {
       width: 108px;
@@ -4285,6 +4300,8 @@
   var rmLockedTitle = "";
   var rmTitleObserver = null;
   var rmIosFullscreen = false;
+  var rmHudTimer = null;
+  var rmLastHudWake = 0;
 
   function formatDuration(sec) {
     var h = Math.floor(sec / 3600);
@@ -4397,6 +4414,42 @@
     }
   }
 
+  function showRumbleHud() {
+    var screen = document.getElementById("phantomConsoleScreen");
+    if (!screen || !screen.classList.contains("rumble-mode")) return;
+    screen.classList.add("rm-hud-active");
+    clearTimeout(rmHudTimer);
+    rmHudTimer = setTimeout(function () {
+      var s = document.getElementById("phantomConsoleScreen");
+      if (s) s.classList.remove("rm-hud-active");
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#rumbleBox")) {
+        try { document.activeElement.blur(); } catch (e) {}
+      }
+    }, 5200);
+  }
+
+  function onHudActivity(e) {
+    var screen = document.getElementById("phantomConsoleScreen");
+    if (!screen || !screen.classList.contains("rumble-mode")) return;
+    var now = Date.now();
+    var isTouch = e.type === "touchstart" || e.type === "pointerdown";
+    if (isTouch && screen.classList.contains("rm-hud-active") && (now - rmLastHudWake > 450)) {
+      var target = e.target;
+      if (target && target.closest && !target.closest("button, .rm-timer-shield, .rm-fs-gate")) {
+        clearTimeout(rmHudTimer);
+        screen.classList.remove("rm-hud-active");
+        return;
+      }
+    }
+    if (e.type === "pointermove" && (now - rmLastHudWake < 900)) return;
+    rmLastHudWake = now;
+    showRumbleHud();
+  }
+
+  ["touchstart", "pointerdown", "pointermove", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, onHudActivity, { passive: true });
+  });
+
   function updateTimerText() {
     var el = document.getElementById("rmTimerText");
     if (el) el.textContent = formatDuration(rmElapsedSec);
@@ -4474,6 +4527,7 @@
       syncRmFsState();
     }
 
+    showRumbleHud();
     setTimeout(syncRmFsState, 120);
   }
 
@@ -4584,6 +4638,7 @@
     var box = document.getElementById("rumbleBox");
     ensureShieldsInsideBox(box);
     startRumbleTimer();
+    showRumbleHud();
     syncRmFsState();
   }
 
@@ -4652,6 +4707,7 @@
       if (!rmSrc) {
         rmCurrentSrc = "";
         rmIosFullscreen = false;
+        clearTimeout(rmHudTimer);
         stopRumbleTimer();
         if (screenEl) screenEl.classList.remove("rumble-mode", "is-rm-fs", "rm-hud-active", "rm-ios-fs");
         return origInit.apply(this, arguments);
