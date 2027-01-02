@@ -4064,79 +4064,6 @@
   #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag { display: none !important; }
 </style>
 <style>
-  /* 1. Rumble mode mein bottom deck hide (Tactical Dossier intact) */
-  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
-    display: none !important;
-  }
-
-  /* 2. Rumble logo area black shield (activity-synced) */
-  .rm-logo-shield {
-    display: none;
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 175px;
-    height: 52px;
-    background: rgba(2, 6, 23, 0.96);
-    border-radius: 8px 0 0 0;
-    z-index: 94;
-    pointer-events: auto;
-    opacity: 0;
-    transition: opacity 0.22s ease;
-  }
-  #phantomConsoleScreen.rumble-mode .rm-logo-shield {
-    display: block;
-  }
-  #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-logo-shield {
-    opacity: 1;
-  }
-  #phantomConsoleScreen.rumble-mode:not(.rm-hud-active) .rm-logo-shield {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  /* 3. Team Phantom tag: HUD active pe shield ke upar, idle pe neeche-daayein */
-  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-    display: block !important;
-    visibility: visible !important;
-    opacity: 0.95 !important;
-    z-index: 2147483647 !important;
-    right: 18px !important;
-    bottom: 14px !important;
-    font-size: 18px !important;
-    transition: bottom 0.22s ease, right 0.22s ease;
-  }
-  #phantomConsoleScreen.rumble-mode.rm-hud-active .frame-locked-brand-tag {
-    right: 22px !important;
-    bottom: 14px !important;
-  }
-  #phantomConsoleScreen.rumble-mode:fullscreen .frame-locked-brand-tag,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .frame-locked-brand-tag {
-    bottom: 20px !important;
-    right: 24px !important;
-  }
-
-  /* Top-right fullscreen icon shield ke upar rahe */
-  #phantomConsoleScreen.rumble-mode .rm-top-right-fs-btn {
-    z-index: 2147483647 !important;
-  }
-
-  @media (max-width: 768px) {
-    .rm-logo-shield {
-      width: 148px;
-      height: 44px;
-    }
-    #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-      font-size: 15px !important;
-      right: 12px !important;
-      bottom: 10px !important;
-    }
-  }
-</style>
-
-<style>
   .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
   .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
 
@@ -4160,323 +4087,40 @@
   #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
     display: none !important;
   }
-
-  /* Smart Shield: sirf rumble logo ke upar, gear/autoplay/fullscreen buttons ke bagal mein nahi */
-  .rm-logo-shield {
-    position: absolute;
-    right: 6px;
-    bottom: 8px;
-    width: 96px;
-    height: 30px;
-    background: rgba(2, 6, 23, 0.98);
-    border-radius: 6px;
-    z-index: 95;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.18s ease;
-  }
-  #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-logo-shield {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  /* Team Phantom tag: shield ke saath hi wake aur idle par hide */
-  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-    display: block !important;
-    z-index: 2147483647 !important;
-    right: 14px !important;
-    bottom: 12px !important;
-    font-size: 16px !important;
-    opacity: 0 !important;
-    pointer-events: none;
-    transition: opacity 0.18s ease, bottom 0.18s ease, right 0.18s ease;
-  }
-  #phantomConsoleScreen.rumble-mode.rm-hud-active .frame-locked-brand-tag {
-    opacity: 0.96 !important;
-  }
-
-  #phantomConsoleScreen.rumble-mode:fullscreen .rm-logo-shield,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-logo-shield {
-    right: 14px;
-    bottom: 14px;
-    width: 108px;
-    height: 34px;
-  }
-  #phantomConsoleScreen.rumble-mode:fullscreen .frame-locked-brand-tag,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .frame-locked-brand-tag {
-    right: 22px !important;
-    bottom: 18px !important;
-  }
-
-  @media (max-width: 768px) {
-    .rm-logo-shield {
-      right: 4px;
-      bottom: 6px;
-      width: 82px;
-      height: 26px;
-    }
-    #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-      font-size: 14px !important;
-      right: 10px !important;
-      bottom: 9px !important;
-    }
-  }
-</style>
-
-<style>
-  .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
-  .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
-
-  .rm-top-right-fs-btn {
-    position: absolute; top: 10px; right: 10px; z-index: 2147483647;
-    width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
-    background: transparent !important; color: rgba(255,255,255,0.95); cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.98)) drop-shadow(0 0 4px rgba(0,0,0,0.85));
-  }
-  .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
-  .rm-top-right-fs-btn .rm-icon-exit { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
-
-  /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
-  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
-    display: none !important;
-  }
-
-  /* Old brand tag off in rumble mode so only timer pill sits on rumble logo */
   #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
     display: none !important;
   }
 
-  /* Tight Navy/Black Watch-Timer Shield: sirf rumble logo ke upar */
-  .rm-timer-shield {
-    display: none;
-    position: absolute;
-    right: 6px;
-    bottom: 5px;
-    width: 84px;
-    height: 28px;
-    padding: 0 6px;
-    box-sizing: border-box;
-    border-radius: 5px;
-    background: linear-gradient(180deg, #0b1628 0%, #050912 100%);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    color: #e2e8f0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    line-height: 1;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    z-index: 2147483646;
-    cursor: default;
-    user-select: none;
-    -webkit-user-select: none;
-    pointer-events: auto;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
-  }
-  .rm-timer-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: #38bdf8;
-    box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
-    flex-shrink: 0;
-  }
-  #phantomConsoleScreen.rumble-mode .rm-timer-shield {
-    display: inline-flex;
-  }
-  #phantomConsoleScreen.rumble-mode:fullscreen .rm-timer-shield,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-timer-shield {
-    right: 12px;
-    bottom: 12px;
-    width: 92px;
-    height: 30px;
-    font-size: 12px;
-  }
-
-  /* Mobile / narrow screens */
-  @media (max-width: 768px) {
-    .rm-timer-shield {
-      right: 4px;
-      bottom: 6px;
-      width: 72px;
-      height: 24px;
-      font-size: 10px;
-      padding: 0 4px;
-    }
-    .rm-timer-dot {
-      width: 5px;
-      height: 5px;
-    }
-  }
-</style>
-
-<style>
-  .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
-  .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
-
-  .rm-top-right-fs-btn {
-    position: absolute; top: 10px; right: 10px; z-index: 2147483647;
-    width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
-    background: transparent !important; color: rgba(255,255,255,0.95); cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.98)) drop-shadow(0 0 4px rgba(0,0,0,0.85));
-  }
-  .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
-  .rm-top-right-fs-btn .rm-icon-exit { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
-
-  /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
-  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
-    display: none !important;
-  }
-
-  /* Old brand tag off in rumble mode so only timer pill sits on rumble logo */
-  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-    display: none !important;
-  }
-
-  /* Tight Navy/Black Watch-Timer Shield: thoda niche, thoda chauda, thoda bada + click blocker */
-  .rm-timer-shield {
-    display: none;
-    position: absolute;
-    right: 4px;
-    bottom: 3px;
-    width: 98px;
-    height: 32px;
-    padding: 0 7px;
-    box-sizing: border-box;
-    border-radius: 5px;
-    background: linear-gradient(180deg, #0b1628 0%, #050912 100%);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    color: #e2e8f0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    line-height: 1;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    z-index: 2147483647;
-    cursor: default;
-    user-select: none;
-    -webkit-user-select: none;
-    pointer-events: auto !important;
-    touch-action: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
-  }
-  .rm-timer-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: #38bdf8;
-    box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
-    flex-shrink: 0;
-  }
-  #phantomConsoleScreen.rumble-mode .rm-timer-shield {
-    display: inline-flex;
-  }
-  #phantomConsoleScreen.rumble-mode:fullscreen .rm-timer-shield,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-timer-shield {
-    right: 8px;
-    bottom: 6px;
-    width: 108px;
-    height: 35px;
-    font-size: 13px;
-  }
-
-  /* Mobile / narrow screens */
-  @media (max-width: 768px) {
-    .rm-timer-shield {
-      right: 2px;
-      bottom: 2px;
-      width: 84px;
-      height: 28px;
-      font-size: 11px;
-      padding: 0 5px;
-    }
-    .rm-timer-dot {
-      width: 5px;
-      height: 5px;
-    }
-  }
-</style>
-
-<style>
-  .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
-  .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
-
-  .rm-top-right-fs-btn {
-    position: absolute; top: 10px; right: 10px; z-index: 2147483647;
-    width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
-    background: transparent !important; color: rgba(255,255,255,0.95); cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.98)) drop-shadow(0 0 4px rgba(0,0,0,0.85));
-  }
-  .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
-  .rm-top-right-fs-btn .rm-icon-exit { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
-  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
-
-  /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
-  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
-    display: none !important;
-  }
-
-  /* Old brand tag off in rumble mode */
-  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-    display: none !important;
-  }
-
-  /* 1. Timer Shield: right corner mein lock */
-  .rm-timer-shield {
-    display: none;
-    position: absolute;
-    right: 0px;
-    bottom: 0px;
+  /* 1. Timer Shield (Rumble logo ke upar, hamesha visible in rumble-mode) */
+  .rumble-box .rm-timer-shield {
+    position: absolute !important;
+    right: 0px !important;
+    bottom: 0px !important;
     width: 102px;
     height: 33px;
     padding: 0 8px;
     box-sizing: border-box;
     border-radius: 6px 0 0 0;
-    background: linear-gradient(180deg, #0b1628 0%, #050912 100%);
-    border-top: 1px solid rgba(148, 163, 184, 0.25);
-    border-left: 1px solid rgba(148, 163, 184, 0.25);
-    color: #e2e8f0;
+    background: linear-gradient(180deg, #0b1628 0%, #050912 100%) !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.35);
+    border-left: 1px solid rgba(148, 163, 184, 0.35);
+    color: #e2e8f0 !important;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.4px;
     line-height: 1;
+    display: inline-flex !important;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    z-index: 2147483647;
+    z-index: 2147483647 !important;
     cursor: default;
     user-select: none;
     -webkit-user-select: none;
     pointer-events: auto !important;
     touch-action: none;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.78);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
   }
   .rm-timer-dot {
     width: 6px;
@@ -4486,64 +4130,52 @@
     box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
     flex-shrink: 0;
   }
-  #phantomConsoleScreen.rumble-mode .rm-timer-shield {
-    display: inline-flex;
-  }
 
-  /* 2. White Shield: Auto-Play + Fullscreen/Half-Screen dono ke upar */
-  .rm-fs-block-shield {
-    display: none;
-    position: absolute;
-    right: 102px;
-    bottom: 0px;
-    width: 74px;
+  /* 2. White Shield (Auto-Play + Fullscreen/Half-Screen blocker) */
+  .rumble-box .rm-fs-block-shield {
+    position: absolute !important;
+    right: 102px !important;
+    bottom: 0px !important;
+    width: 78px;
     height: 33px;
     box-sizing: border-box;
     border-radius: 6px 6px 0 0;
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.25);
-    z-index: 2147483646;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.3);
+    display: block !important;
+    z-index: 2147483646 !important;
     cursor: not-allowed;
     user-select: none;
     -webkit-user-select: none;
     pointer-events: auto !important;
     touch-action: none;
   }
-  #phantomConsoleScreen.rumble-mode .rm-fs-block-shield {
-    display: block;
-  }
 
   /* Fullscreen adjustments */
-  #phantomConsoleScreen.rumble-mode:fullscreen .rm-timer-shield,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-timer-shield {
-    right: 0px;
-    bottom: 0px;
+  #phantomConsoleScreen:fullscreen .rumble-box .rm-timer-shield,
+  #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-timer-shield {
     width: 112px;
     height: 36px;
     font-size: 13px;
   }
-  #phantomConsoleScreen.rumble-mode:fullscreen .rm-fs-block-shield,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-fs-block-shield {
-    right: 112px;
-    bottom: 0px;
-    width: 82px;
+  #phantomConsoleScreen:fullscreen .rumble-box .rm-fs-block-shield,
+  #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-fs-block-shield {
+    right: 112px !important;
+    width: 86px;
     height: 36px;
   }
 
-  /* Mobile / narrow screens */
+  /* Mobile */
   @media (max-width: 768px) {
-    .rm-timer-shield {
-      right: 0px;
-      bottom: 0px;
+    .rumble-box .rm-timer-shield {
       width: 88px;
       height: 29px;
       font-size: 11px;
       padding: 0 6px;
     }
-    .rm-fs-block-shield {
-      right: 88px;
-      bottom: 0px;
-      width: 64px;
+    .rumble-box .rm-fs-block-shield {
+      right: 88px !important;
+      width: 68px;
       height: 29px;
     }
     .rm-timer-dot {
@@ -4552,7 +4184,6 @@
     }
   }
 </style>
-
 <script>
 (function () {
   var rmTimerInterval = null;
@@ -4571,9 +4202,8 @@
 
   function withAutoplayOff(url) {
     if (!url) return url;
-    var sep = url.indexOf("?") === -1 ? "?" : "&";
     var cleaned = url.replace(/([?&])autoplay=\d+/gi, "$1").replace(/[?&]+$/, "");
-    sep = cleaned.indexOf("?") === -1 ? "?" : "&";
+    var sep = cleaned.indexOf("?") === -1 ? "?" : "&";
     return cleaned + sep + "autoplay=0&rel=0";
   }
 
@@ -4659,6 +4289,8 @@
   }
 
   function attachBlockListeners(el) {
+    if (el.dataset.rmBlocked) return;
+    el.dataset.rmBlocked = "1";
     [
       "pointerdown", "pointerup", "pointermove",
       "mousedown", "mouseup", "click", "dblclick",
@@ -4668,30 +4300,58 @@
     });
   }
 
-  function ensureRumbleShields() {
-    var viewport = document.getElementById("videoViewportBox") || document.getElementById("playerRoot");
-    if (!viewport) return;
-
-    var timerShield = document.getElementById("rmTimerShield");
+  function ensureShieldsInsideBox(box) {
+    if (!box) return;
+    var timerShield = box.querySelector(".rm-timer-shield");
     if (!timerShield) {
       timerShield = document.createElement("div");
       timerShield.id = "rmTimerShield";
       timerShield.className = "rm-timer-shield";
       timerShield.title = "Session watch time";
-      timerShield.innerHTML = '<span class="rm-timer-dot"></span><span id="rmTimerText">00:00</span>';
+      timerShield.innerHTML = '<span class="rm-timer-dot"></span><span id="rmTimerText">' + formatDuration(rmElapsedSec) + '</span>';
       attachBlockListeners(timerShield);
-      viewport.appendChild(timerShield);
+      box.appendChild(timerShield);
     }
 
-    var fsShield = document.getElementById("rmFsBlockShield");
+    var fsShield = box.querySelector(".rm-fs-block-shield");
     if (!fsShield) {
       fsShield = document.createElement("div");
       fsShield.id = "rmFsBlockShield";
       fsShield.className = "rm-fs-block-shield";
       fsShield.setAttribute("aria-hidden", "true");
       attachBlockListeners(fsShield);
-      viewport.appendChild(fsShield);
+      box.appendChild(fsShield);
     }
+  }
+
+  function renderRumbleBox(rmSrc, rawTitle, lectureId) {
+    var screenEl = document.getElementById("phantomConsoleScreen");
+    var stage = document.getElementById("phantomInPagePlayerStage");
+    if (stage) stage.classList.add("active");
+    if (screenEl) {
+      screenEl.classList.remove("yt-mode", "archive-mode", "gdrive-mode", "dailymotion-mode");
+      screenEl.classList.add("rumble-mode");
+    }
+    applyLectureTitle(rawTitle);
+
+    var ov = document.getElementById("securityOverlay");
+    if (ov) { ov.classList.add("hidden"); ov.style.display = "none"; }
+
+    var root = document.getElementById("playerRoot");
+    if (!root) return;
+
+    root.innerHTML =
+      '<div id="rumbleBox" class="rumble-box">' +
+        '<iframe id="rumbleIframe" class="rumble-frame" src="' + rmSrc + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>' +
+        '<button type="button" class="rm-top-right-fs-btn" aria-label="Fullscreen" title="Fullscreen" onclick="toggleTacticalFullscreen()">' +
+          '<svg class="rm-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>' +
+          '<svg class="rm-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 3v4a2 2 0 0 1-2 2H3"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M9 21v-4a2 2 0 0 0-2-2H3"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>' +
+        '</button>' +
+      '</div>';
+
+    var box = document.getElementById("rumbleBox");
+    ensureShieldsInsideBox(box);
+    startRumbleTimer(lectureId || rmSrc);
   }
 
   function syncRmFsState() {
@@ -4719,7 +4379,7 @@
   });
 
   var origInit = window.initPlayerWithSource;
-  if (typeof origInit === "function" && !origInit.__rmTimerHooked) {
+  if (typeof origInit === "function" && !origInit.__rmFinalHooked) {
     var wrappedInit = async function (rawVideo, rawTitle, lectureId, rawDummyJson) {
       var rmSrc = getRumbleEmbedUrl(rawVideo);
       if (!rmSrc && rawDummyJson) rmSrc = getRumbleEmbedUrl(rawDummyJson);
@@ -4731,46 +4391,23 @@
         return origInit.apply(this, arguments);
       }
 
-      var stage = document.getElementById("phantomInPagePlayerStage");
-      if (stage) stage.classList.add("active");
-      if (screenEl) {
-        screenEl.classList.remove("yt-mode", "archive-mode", "gdrive-mode", "dailymotion-mode");
-        screenEl.classList.add("rumble-mode");
-      }
-
-      applyLectureTitle(rawTitle);
-
-      var ov = document.getElementById("securityOverlay");
-      if (ov) { ov.classList.add("hidden"); ov.style.display = "none"; }
-
-      var root = document.getElementById("playerRoot");
-      if (root) {
-        root.innerHTML =
-          '<div class="rumble-box">' +
-            '<iframe id="rumbleIframe" class="rumble-frame" src="' + rmSrc + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>' +
-            '<button type="button" class="rm-top-right-fs-btn" aria-label="Fullscreen" title="Fullscreen" onclick="toggleTacticalFullscreen()">' +
-              '<svg class="rm-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>' +
-              '<svg class="rm-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 3v4a2 2 0 0 1-2 2H3"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M9 21v-4a2 2 0 0 0-2-2H3"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>' +
-            '</button>' +
-          '</div>';
-      }
-
-      ensureRumbleShields();
-      startRumbleTimer(lectureId || rmSrc);
+      renderRumbleBox(rmSrc, rawTitle, lectureId);
       syncRmFsState();
     };
-    wrappedInit.__rmTimerHooked = true;
+    wrappedInit.__rmFinalHooked = true;
     window.initPlayerWithSource = wrappedInit;
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    var screen = document.getElementById("phantomConsoleScreen");
-    if (screen && screen.classList.contains("rumble-mode")) {
-      applyLectureTitle("");
-      ensureRumbleShields();
-      startRumbleTimer("active");
-    }
-  });
+  // Agar original code baad mein #playerRoot ko reset kare to shields dobara lagao
+  var rootObserverTarget = document.getElementById("playerRoot");
+  if (rootObserverTarget && typeof MutationObserver === "function") {
+    new MutationObserver(function () {
+      var screen = document.getElementById("phantomConsoleScreen");
+      if (!screen || !screen.classList.contains("rumble-mode")) return;
+      var box = document.getElementById("rumbleBox");
+      if (box) ensureShieldsInsideBox(box);
+    }).observe(rootObserverTarget, { childList: true, subtree: true });
+  }
 })();
 </script>
 </body>
