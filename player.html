@@ -4320,6 +4320,103 @@
   }
 </style>
 
+<style>
+  .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
+
+  .rm-top-right-fs-btn {
+    position: absolute; top: 10px; right: 10px; z-index: 2147483647;
+    width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
+    background: transparent !important; color: rgba(255,255,255,0.95); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.98)) drop-shadow(0 0 4px rgba(0,0,0,0.85));
+  }
+  .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
+  .rm-top-right-fs-btn .rm-icon-exit { display: none; }
+  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
+  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
+
+  /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
+  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
+  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
+    display: none !important;
+  }
+
+  /* Old brand tag off in rumble mode so only timer pill sits on rumble logo */
+  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
+    display: none !important;
+  }
+
+  /* Tight Navy/Black Watch-Timer Shield: thoda niche, thoda chauda, thoda bada + click blocker */
+  .rm-timer-shield {
+    display: none;
+    position: absolute;
+    right: 4px;
+    bottom: 3px;
+    width: 98px;
+    height: 32px;
+    padding: 0 7px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #0b1628 0%, #050912 100%);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    line-height: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    z-index: 2147483647;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: auto !important;
+    touch-action: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  }
+  .rm-timer-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #38bdf8;
+    box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+    flex-shrink: 0;
+  }
+  #phantomConsoleScreen.rumble-mode .rm-timer-shield {
+    display: inline-flex;
+  }
+  #phantomConsoleScreen.rumble-mode:fullscreen .rm-timer-shield,
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-timer-shield {
+    right: 8px;
+    bottom: 6px;
+    width: 108px;
+    height: 35px;
+    font-size: 13px;
+  }
+
+  /* Mobile / narrow screens */
+  @media (max-width: 768px) {
+    .rm-timer-shield {
+      right: 2px;
+      bottom: 2px;
+      width: 84px;
+      height: 28px;
+      font-size: 11px;
+      padding: 0 5px;
+    }
+    .rm-timer-dot {
+      width: 5px;
+      height: 5px;
+    }
+  }
+</style>
+
 <script>
 (function () {
   var rmTimerInterval = null;
@@ -4349,6 +4446,29 @@
       return "https://rumble.com/embed/" + s.replace(/^rm[:_]/i, "") + "/";
     }
     return null;
+  }
+
+  function resolveLectureTitle(rawTitle) {
+    var t = (rawTitle || "").toString().trim();
+    if (t && !/Team Phantom|𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒|CONSOLE/i.test(t)) return t;
+    var detailEl = document.getElementById("lectureDetailTitle");
+    if (detailEl && detailEl.innerText.trim() && !/Team Phantom|𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒|CONSOLE/i.test(detailEl.innerText)) {
+      return detailEl.innerText.trim();
+    }
+    try {
+      var qp = new URLSearchParams(window.location.search);
+      var qt = qp.get("title") || qp.get("name") || qp.get("lecture");
+      if (qt && qt.trim()) return qt.trim();
+    } catch (e) {}
+    return t || "Lecture";
+  }
+
+  function applyLectureTitle(rawTitle) {
+    var finalTitle = resolveLectureTitle(rawTitle);
+    var titleEl = document.getElementById("playerTitle");
+    var detailEl = document.getElementById("lectureDetailTitle");
+    if (titleEl) titleEl.innerText = finalTitle;
+    if (detailEl) detailEl.innerText = finalTitle;
   }
 
   function updateTimerText() {
@@ -4387,6 +4507,13 @@
     }, 1000);
   }
 
+  function blockEvent(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    return false;
+  }
+
   function ensureRumbleTimerShield() {
     var viewport = document.getElementById("videoViewportBox") || document.getElementById("playerRoot");
     if (!viewport) return null;
@@ -4397,13 +4524,12 @@
       shield.className = "rm-timer-shield";
       shield.title = "Session watch time";
       shield.innerHTML = '<span class="rm-timer-dot"></span><span id="rmTimerText">00:00</span>';
-      ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "touchstart", "touchend", "contextmenu"].forEach(function (ev) {
-        shield.addEventListener(ev, function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-          return false;
-        }, { passive: false, capture: true });
+      [
+        "pointerdown", "pointerup", "pointermove",
+        "mousedown", "mouseup", "click", "dblclick",
+        "touchstart", "touchmove", "touchend", "contextmenu"
+      ].forEach(function (ev) {
+        shield.addEventListener(ev, blockEvent, { passive: false, capture: true });
       });
       viewport.appendChild(shield);
     }
@@ -4455,11 +4581,7 @@
         screenEl.classList.add("rumble-mode");
       }
 
-      var titleEl = document.getElementById("playerTitle");
-      var detailEl = document.getElementById("lectureDetailTitle");
-      var titleText = rawTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
-      if (titleEl) titleEl.innerText = titleText;
-      if (detailEl) detailEl.innerText = titleText;
+      applyLectureTitle(rawTitle);
 
       var ov = document.getElementById("securityOverlay");
       if (ov) { ov.classList.add("hidden"); ov.style.display = "none"; }
@@ -4487,6 +4609,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     var screen = document.getElementById("phantomConsoleScreen");
     if (screen && screen.classList.contains("rumble-mode")) {
+      applyLectureTitle("");
       ensureRumbleTimerShield();
       startRumbleTimer("active");
     }
