@@ -21,6 +21,65 @@
       : null;
   const nativeAlert = typeof window.alert === 'function' ? window.alert.bind(window) : null;
 
+  function isOuterLinkLockedPage() {
+    try {
+      const path = String(window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+      return (
+        path.endsWith('/batch-mode.html') ||
+        path.endsWith('/subjects.html') ||
+        path.endsWith('/subject-mode.html') ||
+        path.endsWith('/lectures.html') ||
+        path.endsWith('/player.html') ||
+        path === 'batch-mode.html' ||
+        path === 'subjects.html' ||
+        path === 'subject-mode.html' ||
+        path === 'lectures.html' ||
+        path === 'player.html'
+      );
+    } catch (err) {
+      return false;
+    }
+  }
+
+  const OUTER_LINK_LOCK_ACTIVE = isOuterLinkLockedPage();
+
+  function isSameOriginUrl(rawUrl) {
+    if (!rawUrl) return false;
+    try {
+      const parsed = new URL(String(rawUrl).trim(), window.location.href);
+      return parsed.origin === window.location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isAllowedCommunityUrl(rawUrl) {
+    if (!rawUrl) return false;
+    try {
+      const parsed = new URL(String(rawUrl).trim(), window.location.href);
+      const host = parsed.hostname.toLowerCase();
+      return (
+        host === 'whatsapp.com' ||
+        host.endsWith('.whatsapp.com') ||
+        host === 'wa.me' ||
+        host === 't.me' ||
+        host.endsWith('.t.me') ||
+        host === 'telegram.me' ||
+        host.endsWith('.telegram.me') ||
+        host === 'telegram.dog'
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isNavigationAllowedOnCurrentPage(rawUrl) {
+    if (!OUTER_LINK_LOCK_ACTIVE) return true;
+    if (!rawUrl || String(rawUrl).trim() === '' || String(rawUrl).trim().startsWith('#')) return true;
+    if (isSameOriginUrl(rawUrl) || isAllowedCommunityUrl(rawUrl)) return true;
+    return false;
+  }
+
   window.phantomNavigate = function (url) {
     window.__phantomAllowNavigation = true;
     window.location.href = url;
@@ -433,26 +492,6 @@
     return false;
   }
 
-  function isAllowedCommunityUrl(rawUrl) {
-    if (!rawUrl) return false;
-    try {
-      const parsed = new URL(String(rawUrl).trim(), window.location.href);
-      const host = parsed.hostname.toLowerCase();
-      return (
-        host === 'whatsapp.com' ||
-        host.endsWith('.whatsapp.com') ||
-        host === 'wa.me' ||
-        host === 't.me' ||
-        host.endsWith('.t.me') ||
-        host === 'telegram.me' ||
-        host.endsWith('.telegram.me') ||
-        host === 'telegram.dog'
-      );
-    } catch (e) {
-      return false;
-    }
-  }
-
   const nativeOpen = window.open.bind(window);
   window.__phantomOpenExternalTab = function (url) {
     if (networkBlocked || securityTriggered) return null;
@@ -479,11 +518,38 @@
 
   window.open = function (url) {
     if (networkBlocked || securityTriggered) return null;
+    if (OUTER_LINK_LOCK_ACTIVE) {
+      if ((window.__phantomAllowNavigation || isAllowedCommunityUrl(url)) && url) {
+        return window.__phantomOpenExternalTab(url);
+      }
+      return null;
+    }
     if ((window.__phantomAllowNavigation || isAllowedCommunityUrl(url)) && url) {
       return window.__phantomOpenExternalTab(url);
     }
     return null;
   };
+
+  if (OUTER_LINK_LOCK_ACTIVE) {
+    try {
+      const origAssign = window.location.assign.bind(window.location);
+      const origReplace = window.location.replace.bind(window.location);
+
+      window.location.assign = function (url) {
+        if (window.__phantomAllowNavigation || isNavigationAllowedOnCurrentPage(url)) {
+          return origAssign(url);
+        }
+        return undefined;
+      };
+
+      window.location.replace = function (url) {
+        if (window.__phantomAllowNavigation || isNavigationAllowedOnCurrentPage(url)) {
+          return origReplace(url);
+        }
+        return undefined;
+      };
+    } catch (err) {}
+  }
 
   document.addEventListener(
     'click',
@@ -496,6 +562,12 @@
       if (isAllowedCommunityUrl(hrefVal)) {
         window.__phantomAllowNavigation = true;
         return;
+      }
+      if (OUTER_LINK_LOCK_ACTIVE && !isSameOriginUrl(hrefVal)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return false;
       }
       e.preventDefault();
       e.stopPropagation();
