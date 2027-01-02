@@ -4049,6 +4049,15 @@
   .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
   .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
 
+  /* Hide orange Back button in rumble-mode only */
+  #phantomConsoleScreen.rumble-mode .phantom-back-btn,
+  #phantomConsoleScreen.rumble-mode .back-btn,
+  #phantomConsoleScreen.rumble-mode [data-action="back"],
+  #phantomConsoleScreen.rumble-mode button[onclick*="Back"],
+  #phantomConsoleScreen.rumble-mode button[onclick*="back"] {
+    display: none !important;
+  }
+
   /* iOS / Safari CSS fullscreen fallback when element.requestFullscreen isn't available */
   #phantomConsoleScreen.rumble-mode.rm-ios-fs {
     position: fixed !important;
@@ -4232,30 +4241,30 @@
   #phantomConsoleScreen.is-rm-fs .rumble-box .rm-timer-shield,
   #phantomConsoleScreen:fullscreen .rumble-box .rm-timer-shield,
   #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-timer-shield {
-    width: 112px;
-    height: 36px;
+    width: 126px;
+    height: 38px;
     font-size: 13px;
   }
   #phantomConsoleScreen.is-rm-fs .rumble-box .rm-fs-block-shield,
   #phantomConsoleScreen:fullscreen .rumble-box .rm-fs-block-shield,
   #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-fs-block-shield {
-    right: 112px !important;
+    right: 126px !important;
     width: 74px;
-    height: 36px;
+    height: 38px;
   }
 
-  /* Mobile / Tablet */
+  /* Mobile / Tablet: thoda bada timer shield taaki Rumble logo poora chhip jaaye */
   @media (max-width: 768px) {
     .rumble-box .rm-timer-shield {
-      width: 88px;
-      height: 29px;
+      width: 108px;
+      height: 34px;
       font-size: 11px;
-      padding: 0 6px;
+      padding: 0 7px;
     }
     .rumble-box .rm-fs-block-shield {
-      right: 88px !important;
+      right: 108px !important;
       width: 58px;
-      height: 29px;
+      height: 34px;
     }
     .rm-timer-dot {
       width: 5px;
@@ -4271,7 +4280,6 @@
 (function () {
   var rmTimerInterval = null;
   var rmElapsedSec = 0;
-  var rmActiveLectureKey = "";
   var rmCurrentSrc = "";
   var rmLastActiveTs = 0;
   var rmLockedTitle = "";
@@ -4372,6 +4380,23 @@
     watchTitleLock();
   }
 
+  function hideOrangeBackInRumble() {
+    var screen = document.getElementById("phantomConsoleScreen");
+    if (!screen || !screen.classList.contains("rumble-mode")) return;
+    var candidates = document.querySelectorAll("a, button, div, span");
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      if (el.closest("#rumbleBox")) continue;
+      var txt = (el.textContent || "").trim();
+      if (txt === "Back" || txt === "← Back") {
+        var bg = window.getComputedStyle(el).backgroundColor || "";
+        if (bg.indexOf("255") !== -1 || el.className.toLowerCase().indexOf("back") !== -1) {
+          el.style.setProperty("display", "none", "important");
+        }
+      }
+    }
+  }
+
   function updateTimerText() {
     var el = document.getElementById("rmTimerText");
     if (el) el.textContent = formatDuration(rmElapsedSec);
@@ -4384,16 +4409,9 @@
     }
   }
 
-  function startRumbleTimer(lectureKey) {
-    var key = String(lectureKey || "default");
-    if (key !== rmActiveLectureKey) {
-      rmActiveLectureKey = key;
-      rmElapsedSec = 0;
-      try {
-        var saved = sessionStorage.getItem("tp_rm_timer_" + key);
-        if (saved && /^\d+$/.test(saved)) rmElapsedSec = parseInt(saved, 10);
-      } catch (e) {}
-    }
+  function startRumbleTimer() {
+    // Always start fresh from 00:00 on lecture open / re-entry
+    rmElapsedSec = 0;
     updateTimerText();
     stopRumbleTimer();
     rmTimerInterval = setInterval(function () {
@@ -4403,9 +4421,6 @@
       if (document.hidden) return;
       rmElapsedSec += 1;
       updateTimerText();
-      if (rmElapsedSec % 5 === 0) {
-        try { sessionStorage.setItem("tp_rm_timer_" + rmActiveLectureKey, String(rmElapsedSec)); } catch (e) {}
-      }
     }, 1000);
   }
 
@@ -4455,7 +4470,6 @@
         syncRmFsState();
       }
     } else if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
-      // iPhone / iPad Safari fallback
       rmIosFullscreen = true;
       syncRmFsState();
     }
@@ -4465,6 +4479,7 @@
 
   function ensureShieldsInsideBox(box) {
     if (!box) return;
+    hideOrangeBackInRumble();
 
     var iframe = box.querySelector("#rumbleIframe");
     if (iframe && rmCurrentSrc) {
@@ -4472,7 +4487,6 @@
       if (isFs && iframe.getAttribute("src") !== rmCurrentSrc) {
         iframe.setAttribute("src", rmCurrentSrc);
       } else if (!isFs && iframe.getAttribute("src")) {
-        // Pause/stop background playback on exit fullscreen
         iframe.removeAttribute("src");
       }
     }
@@ -4539,7 +4553,7 @@
     }
   }
 
-  function renderRumbleBox(rmSrc, rawTitle, lectureId) {
+  function renderRumbleBox(rmSrc, rawTitle) {
     rmCurrentSrc = rmSrc;
     rmIosFullscreen = false;
 
@@ -4569,7 +4583,7 @@
 
     var box = document.getElementById("rumbleBox");
     ensureShieldsInsideBox(box);
-    startRumbleTimer(lectureId || rmSrc);
+    startRumbleTimer();
     syncRmFsState();
   }
 
@@ -4643,7 +4657,7 @@
         return origInit.apply(this, arguments);
       }
 
-      renderRumbleBox(rmSrc, rawTitle, lectureId);
+      renderRumbleBox(rmSrc, rawTitle);
     };
     wrappedInit.__rmFinalHooked = true;
     window.initPlayerWithSource = wrappedInit;
