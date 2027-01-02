@@ -168,7 +168,7 @@
     let curriculumStarted = false;
     let lastCurriculumSignature = "";
     let pendingServerChoice = null;
-    let pendingServerAnchorEl = null;
+    let activeServerRowKey = "";
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -711,7 +711,6 @@
         let finalS2Raw = s2Raw;
         let finalS2Dummy = s2Dummy;
 
-        // Backward compatibility for legacy single-link lectures
         if (!finalS1Raw && !finalS2Raw && vUrl) {
           const decodedLegacy = normalizeJsonToStreamingUrl(vUrl, dummyUrl);
           if (/rumble\.com\/(embed\/)?v[a-zA-Z0-9]+|^rm[:_]v[a-zA-Z0-9]+/i.test(decodedLegacy)) {
@@ -753,7 +752,6 @@
     function processSnapshotDocs(docsArray, cacheKey) {
       const matchedLectures = buildMatchedLectures(docsArray);
 
-      // Save ONLY non-empty results to 4-hour cache
       if (cacheKey) {
         if (matchedLectures.length > 0) {
           writeLectureCache(cacheKey, matchedLectures);
@@ -803,7 +801,6 @@
       `;
     }
 
-    // Controlled exact-match read (no full-squadron scan) + propagates network/SDK errors
     async function fetchFilteredCurriculumDocs(curriculumRef, batchKey, subjectName) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("You appear to be offline. Please check your internet connection.");
@@ -974,7 +971,8 @@
                 <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onclick="window.playLectureVideo('${lecKey}', null, null, null, event)"
+                    data-watch-btn="${escapeAttrText(lecKey)}"
+                    onclick="window.playLectureVideo('${lecKey}', null, null, null, this)"
                     class="tp-watch-btn px-5 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
                     ▶ Watch
@@ -997,6 +995,19 @@
                 </div>
               </div>
               <div class="row-unavailable-notice" data-row-unavail="${escapeAttrText(lecKey)}"></div>
+              <div class="phantom-server-inline-popover" data-server-popover="${escapeAttrText(lecKey)}">
+                <div class="phantom-center-dl-header">
+                  <div class="phantom-center-dl-top-msg">Choose server to open lecture</div>
+                  <button type="button" onclick="window.closeServerChoiceModal()" class="phantom-center-dl-cut-btn" title="Close">✕</button>
+                </div>
+                <div class="phantom-center-dl-title">${escapeAttrText(lec.title)}</div>
+                <button type="button" data-srv="server1" class="phantom-server-row-btn phantom-server-row-btn--s1" onclick="window.launchLectureOnServer('server1')">
+                  <span>Server 1</span><span>▶</span>
+                </button>
+                <button type="button" data-srv="server2" class="phantom-server-row-btn phantom-server-row-btn--s2" onclick="window.launchLectureOnServer('server2')">
+                  <span>Server 2</span><span>▶</span>
+                </button>
+              </div>
             </div>
           `;
         })
@@ -1022,58 +1033,30 @@
       }) || null;
     };
 
-    function positionServerModalNearAnchor() {
-      const backdrop = document.getElementById("phantomServerModalBackdrop");
-      const box = document.getElementById("phantomServerModalBox");
-      if (!backdrop || !backdrop.classList.contains("active") || !box) return;
+    window.closeServerChoiceModal = function () {
+      pendingServerChoice = null;
+      activeServerRowKey = "";
+      document.querySelectorAll(".lecture-rect-row.server-menu-open").forEach((row) => {
+        row.classList.remove("server-menu-open");
+      });
+    };
 
-      const margin = 12;
-      const gap = 8;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-
-      if (!pendingServerAnchorEl || !pendingServerAnchorEl.isConnected) {
-        box.style.top = "50%";
-        box.style.left = "50%";
-        box.style.transform = "translate(-50%, -50%)";
-        return;
-      }
-
-      const rect = pendingServerAnchorEl.getBoundingClientRect();
-      const boxRect = box.getBoundingClientRect();
-      const boxW = boxRect.width || Math.min(320, vw - margin * 2);
-      const boxH = boxRect.height || 210;
-
-      let left = rect.right - boxW;
-      if (vw <= 640) {
-        left = rect.left + (rect.width - boxW) / 2;
-      }
-      left = Math.max(margin, Math.min(vw - boxW - margin, left));
-
-      let top = rect.top - boxH - gap;
-      if (top < margin) {
-        top = rect.bottom + gap;
-      }
-      top = Math.max(margin, Math.min(vh - boxH - margin, top));
-
-      box.style.transform = "none";
-      box.style.left = `${Math.round(left)}px`;
-      box.style.top = `${Math.round(top)}px`;
-    }
-
-    window.addEventListener("scroll", positionServerModalNearAnchor, { passive: true });
-    window.addEventListener("resize", positionServerModalNearAnchor, { passive: true });
-
-    function openServerChoiceModal(choiceData, anchorEl) {
+    function openServerChoiceModal(choiceData, triggerEl) {
+      window.closeServerChoiceModal();
       pendingServerChoice = choiceData;
-      pendingServerAnchorEl = anchorEl || null;
+      activeServerRowKey = String(choiceData.lecKey || "");
 
-      const backdrop = document.getElementById("phantomServerModalBackdrop");
-      const titleEl = document.getElementById("serverModalLectureTitle");
-      const btn1 = document.getElementById("serverChoiceBtn1");
-      const btn2 = document.getElementById("serverChoiceBtn2");
+      const row =
+        (triggerEl && triggerEl.closest && triggerEl.closest(".lecture-rect-row")) ||
+        document.querySelector(`.lecture-rect-row[data-lec-key="${CSS.escape(activeServerRowKey)}"]`);
+      if (!row) return;
 
-      if (titleEl) titleEl.innerText = choiceData.title || "TACTICAL SESSION";
+      const pop = row.querySelector(".phantom-server-inline-popover");
+      if (!pop) return;
+
+      const btn1 = pop.querySelector('[data-srv="server1"]');
+      const btn2 = pop.querySelector('[data-srv="server2"]');
+
       if (btn1) {
         const has1 = Boolean(choiceData.s1Url);
         btn1.disabled = !has1;
@@ -1084,15 +1067,27 @@
         btn2.disabled = !has2;
         btn2.setAttribute("aria-disabled", String(!has2));
       }
-      if (backdrop) backdrop.classList.add("active");
-      requestAnimationFrame(positionServerModalNearAnchor);
+
+      row.classList.add("server-menu-open");
+
+      const rowRect = row.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rowRect.bottom;
+      if (spaceBelow < 185) {
+        pop.style.top = "auto";
+        pop.style.bottom = "calc(100% + 8px)";
+      } else {
+        pop.style.bottom = "auto";
+        pop.style.top = "calc(100% + 8px)";
+      }
     }
 
-    window.closeServerChoiceModal = function () {
-      pendingServerChoice = null;
-      pendingServerAnchorEl = null;
-      document.getElementById("phantomServerModalBackdrop")?.classList.remove("active");
-    };
+    document.addEventListener("click", (e) => {
+      if (!activeServerRowKey) return;
+      if (e.target.closest(".phantom-server-inline-popover") || e.target.closest(".tp-watch-btn")) {
+        return;
+      }
+      window.closeServerChoiceModal();
+    });
 
     window.launchLectureOnServer = function (serverKey) {
       if (!pendingServerChoice) return;
@@ -1130,8 +1125,8 @@
       window.phantomNavigate("player.html?" + params.toString());
     };
 
-    window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg, explicitDummyArg, evArg) {
-      const anchorEl = evArg && evArg.currentTarget ? evArg.currentTarget : null;
+    window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg, explicitDummyArg, triggerEl) {
+      const anchorEl = triggerEl && triggerEl.currentTarget ? triggerEl.currentTarget : triggerEl;
       const activeSq = normalizeSquadronKey(currentBatch);
       const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
@@ -1155,7 +1150,6 @@
       if (s1Url === "#" || s1Url.startsWith("{")) s1Url = "";
       if (s2Url === "#" || s2Url.startsWith("{")) s2Url = "";
 
-      // Legacy fallback if neither server1Url nor server2Url was saved
       if (!s1Url && !s2Url) {
         const fallbackRaw = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
         const fallbackDummy = lecObj ? String(lecObj.dummyUrl || "").trim() : String(explicitDummyArg || "").trim();
@@ -1273,6 +1267,7 @@
     }
 
     .lecture-rect-row {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -1284,6 +1279,10 @@
       gap: 8px;
       transition: all 0.25s ease;
       width: 100%;
+    }
+
+    .lecture-rect-row.server-menu-open {
+      z-index: 60;
     }
 
     .lecture-rect-main-top {
@@ -1324,43 +1323,31 @@
       border-color: #38bdf8 !important;
     }
 
-    /* Anchored Server Selection Popover */
-    .phantom-server-modal-backdrop {
+    /* Row-anchored Server Selection Popover */
+    .phantom-server-inline-popover {
       display: none;
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 2147483646;
-      background: rgba(2, 6, 23, 0.38);
-      backdrop-filter: blur(2px);
-    }
-
-    .phantom-server-modal-backdrop.active {
-      display: block;
-    }
-
-    .phantom-server-modal-box {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: min(320px, calc(100vw - 24px));
-      background: rgba(6, 12, 30, 0.98);
-      border: 2px solid rgba(251, 191, 36, 0.85);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.95), 0 0 22px rgba(14, 165, 233, 0.25);
+      position: absolute;
+      right: 16px;
+      top: calc(100% + 8px);
+      width: min(300px, calc(100% - 32px));
+      background: rgba(6, 12, 30, 0.99);
+      border: 2px solid rgba(251, 191, 36, 0.9);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.95), 0 0 20px rgba(14, 165, 233, 0.25);
       border-radius: 14px;
-      padding: 14px;
-      display: flex;
+      padding: 12px;
+      z-index: 9999;
       flex-direction: column;
-      gap: 10px;
-      z-index: 2147483647;
+      gap: 8px;
+    }
+
+    .lecture-rect-row.server-menu-open .phantom-server-inline-popover {
+      display: flex;
     }
 
     .phantom-server-row-btn {
       width: 100%;
-      padding: 12px 14px;
-      border-radius: 11px;
+      padding: 11px 14px;
+      border-radius: 10px;
       font-family: "Orbitron", sans-serif;
       font-size: 12px;
       font-weight: 900;
@@ -1370,40 +1357,30 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
     }
 
     .phantom-server-row-btn--s1 {
       background: linear-gradient(135deg, #059669 0%, #0284c7 100%);
       border: 1px solid #34d399;
       color: #ffffff;
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.32);
-    }
-
-    .phantom-server-row-btn--s1:hover:not(:disabled) {
-      filter: brightness(1.12);
-      box-shadow: 0 0 22px rgba(52, 211, 153, 0.55);
-      transform: translateY(-1px);
     }
 
     .phantom-server-row-btn--s2 {
       background: linear-gradient(135deg, #d97706 0%, #e11d48 100%);
       border: 1px solid #fb7185;
       color: #ffffff;
-      box-shadow: 0 0 16px rgba(244, 63, 94, 0.32);
     }
 
-    .phantom-server-row-btn--s2:hover:not(:disabled) {
+    .phantom-server-row-btn:hover:not(:disabled) {
       filter: brightness(1.12);
-      box-shadow: 0 0 22px rgba(251, 113, 133, 0.55);
       transform: translateY(-1px);
     }
 
     .phantom-server-row-btn:disabled {
       opacity: 0.35;
       cursor: not-allowed;
-      filter: grayscale(0.65);
-      box-shadow: none;
+      filter: grayscale(0.7);
       background: rgba(15, 23, 42, 0.7);
       border-color: rgba(100, 116, 139, 0.45);
       color: #94a3b8;
@@ -1610,34 +1587,6 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
-  <!-- Server Selector Popover -->
-  <div id="phantomServerModalBackdrop" class="phantom-server-modal-backdrop" onclick="if(event.target===this) window.closeServerChoiceModal()">
-    <div id="phantomServerModalBox" class="phantom-server-modal-box" role="dialog" aria-modal="true" aria-labelledby="serverModalHeading">
-      <div class="phantom-center-dl-header">
-        <div id="serverModalHeading" class="phantom-center-dl-top-msg">
-          Choose server to open lecture
-        </div>
-        <button type="button" onclick="window.closeServerChoiceModal()" class="phantom-center-dl-cut-btn" title="Close">
-          ✕
-        </button>
-      </div>
-
-      <div id="serverModalLectureTitle" class="phantom-center-dl-title">
-        Tactical Lecture Session
-      </div>
-
-      <button type="button" id="serverChoiceBtn1" class="phantom-server-row-btn phantom-server-row-btn--s1" onclick="window.launchLectureOnServer('server1')">
-        <span>Server 1</span>
-        <span>▶</span>
-      </button>
-
-      <button type="button" id="serverChoiceBtn2" class="phantom-server-row-btn phantom-server-row-btn--s2" onclick="window.launchLectureOnServer('server2')">
-        <span>Server 2</span>
-        <span>▶</span>
-      </button>
-    </div>
-  </div>
-
   <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
     <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
       <div class="phantom-center-dl-header">
