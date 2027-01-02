@@ -907,7 +907,8 @@
         .map((lec, idx) => {
           const rawSource = String(lec.videoId || "").trim();
           const currentBadge = badgeStyles[idx % badgeStyles.length];
-          const classNumStr = String(idx + 1).padStart(2, "0");
+          const displayClassNum = lectures.length - idx;
+          const classNumStr = String(displayClassNum).padStart(2, "0");
           const durationText = lec.duration ? `• ⏱ ${lec.duration}` : "";
           const lecKey = lec.rowKey || computeLectureRowId(currentBatch, lec.title || "TACTICAL SESSION", rawSource, lec.lectureId);
           const doneState = isLectureCompleted(lecKey, lec);
@@ -923,7 +924,7 @@
                     ${classNumStr}
                   </div>
                   <div class="overflow-hidden">
-                    <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
+                    <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${displayClassNum}</div>
                     <div class="tp-lecture-title-line">
                       <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${lec.title}</h4>
                       <button type="button" data-lec-complete aria-label="${doneState ? "Mark lecture as not completed" : "Mark lecture as completed"}" aria-pressed="${doneState}" onclick="window.toggleLectureCompletion('${lecKey}')" class="tp-lecture-completion ${doneState ? "is-completed" : ""}">${doneState ? "☑ Completed" : "□ Complete"}</button>
