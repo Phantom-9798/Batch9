@@ -4049,6 +4049,20 @@
   .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
   .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
 
+  /* iOS / Safari CSS fullscreen fallback when element.requestFullscreen isn't available */
+  #phantomConsoleScreen.rumble-mode.rm-ios-fs {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    z-index: 2147483640 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: #000 !important;
+  }
+
   .rm-top-right-fs-btn {
     position: absolute; top: 10px; right: 10px; z-index: 2147483647;
     width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
@@ -4059,18 +4073,96 @@
   .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
   .rm-top-right-fs-btn .rm-icon-exit { display: none; }
   #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter,
+  #phantomConsoleScreen.rm-ios-fs .rm-top-right-fs-btn .rm-icon-enter { display: none; }
   #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
-  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit,
+  #phantomConsoleScreen.rm-ios-fs .rm-top-right-fs-btn .rm-icon-exit { display: block; }
 
   /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
   #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
   #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
-  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck,
+  #phantomConsoleScreen.rumble-mode.rm-ios-fs .phantom-bottom-deck {
     display: none !important;
   }
   #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
     display: none !important;
+  }
+
+  /* Fullscreen-Only Gate (shown whenever NOT in fullscreen in rumble-mode) */
+  .rumble-box .rm-fs-gate {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2147483645;
+    background: radial-gradient(circle at center, rgba(11, 22, 40, 0.96) 0%, rgba(2, 6, 23, 0.99) 100%);
+    color: #f8fafc;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: auto !important;
+    touch-action: manipulation;
+  }
+  #phantomConsoleScreen.rumble-mode:not(.is-rm-fs) .rumble-box .rm-fs-gate {
+    display: flex;
+  }
+  .rm-fs-gate-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: rgba(15, 23, 42, 0.9);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.22);
+  }
+  .rm-fs-gate-icon svg {
+    width: 28px;
+    height: 28px;
+    color: #38bdf8;
+  }
+  .rm-fs-gate-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.35;
+    max-width: 340px;
+  }
+  .rm-fs-gate-sub {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+
+  /* Invisible bottom control shield in half-screen / exit-screen (all devices) */
+  .rumble-box .rm-half-bottom-shield {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 54px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    z-index: 2147483647 !important;
+    cursor: default !important;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: auto !important;
+    touch-action: none;
+  }
+  #phantomConsoleScreen.rumble-mode:not(.is-rm-fs) .rumble-box .rm-half-bottom-shield {
+    display: block;
   }
 
   /* 1. Timer Shield (Rumble logo ke upar) */
@@ -4113,7 +4205,7 @@
     flex-shrink: 0;
   }
 
-  /* 2. Invisible Autoplay/Next Click-Blocker Shield (Half-screen + Fullscreen dono mein locked) */
+  /* 2. Invisible Autoplay/Next Click-Blocker Shield (Fullscreen mode mein active) */
   .rumble-box .rm-fs-block-shield {
     position: absolute !important;
     right: 102px !important;
@@ -4136,21 +4228,15 @@
     touch-action: none;
   }
 
-  /* Half-screen / exit-fullscreen explicit lock */
-  #phantomConsoleScreen.rumble-mode:not(:fullscreen):not(:-webkit-full-screen) .rumble-box .rm-fs-block-shield {
-    right: 102px !important;
-    bottom: 0px !important;
-    width: 68px;
-    height: 33px;
-  }
-
   /* Fullscreen adjustments */
+  #phantomConsoleScreen.is-rm-fs .rumble-box .rm-timer-shield,
   #phantomConsoleScreen:fullscreen .rumble-box .rm-timer-shield,
   #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-timer-shield {
     width: 112px;
     height: 36px;
     font-size: 13px;
   }
+  #phantomConsoleScreen.is-rm-fs .rumble-box .rm-fs-block-shield,
   #phantomConsoleScreen:fullscreen .rumble-box .rm-fs-block-shield,
   #phantomConsoleScreen:-webkit-full-screen .rumble-box .rm-fs-block-shield {
     right: 112px !important;
@@ -4158,7 +4244,7 @@
     height: 36px;
   }
 
-  /* Mobile */
+  /* Mobile / Tablet */
   @media (max-width: 768px) {
     .rumble-box .rm-timer-shield {
       width: 88px;
@@ -4175,6 +4261,9 @@
       width: 5px;
       height: 5px;
     }
+    .rm-fs-gate-title {
+      font-size: 14px;
+    }
   }
 </style>
 
@@ -4183,9 +4272,11 @@
   var rmTimerInterval = null;
   var rmElapsedSec = 0;
   var rmActiveLectureKey = "";
+  var rmCurrentSrc = "";
   var rmLastActiveTs = 0;
   var rmLockedTitle = "";
   var rmTitleObserver = null;
+  var rmIosFullscreen = false;
 
   function formatDuration(sec) {
     var h = Math.floor(sec / 3600);
@@ -4308,6 +4399,7 @@
     rmTimerInterval = setInterval(function () {
       var screen = document.getElementById("phantomConsoleScreen");
       if (!screen || !screen.classList.contains("rumble-mode")) return;
+      if (!screen.classList.contains("is-rm-fs")) return;
       if (document.hidden) return;
       rmElapsedSec += 1;
       updateTimerText();
@@ -4336,8 +4428,95 @@
     });
   }
 
+  function requestRumbleFullscreen() {
+    var screen = document.getElementById("phantomConsoleScreen");
+    if (!screen) return;
+
+    if (typeof window.toggleTacticalFullscreen === "function") {
+      var nativeFsNow = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!nativeFsNow) {
+        try { window.toggleTacticalFullscreen(); } catch (e) {}
+      }
+    }
+
+    var target = screen;
+    var req = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
+    if (typeof req === "function" && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+      try {
+        var p = req.call(target);
+        if (p && typeof p.catch === "function") {
+          p.catch(function () {
+            rmIosFullscreen = true;
+            syncRmFsState();
+          });
+        }
+      } catch (e) {
+        rmIosFullscreen = true;
+        syncRmFsState();
+      }
+    } else if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+      // iPhone / iPad Safari fallback
+      rmIosFullscreen = true;
+      syncRmFsState();
+    }
+
+    setTimeout(syncRmFsState, 120);
+  }
+
   function ensureShieldsInsideBox(box) {
     if (!box) return;
+
+    var iframe = box.querySelector("#rumbleIframe");
+    if (iframe && rmCurrentSrc) {
+      var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || rmIosFullscreen);
+      if (isFs && iframe.getAttribute("src") !== rmCurrentSrc) {
+        iframe.setAttribute("src", rmCurrentSrc);
+      } else if (!isFs && iframe.getAttribute("src")) {
+        // Pause/stop background playback on exit fullscreen
+        iframe.removeAttribute("src");
+      }
+    }
+
+    var gate = box.querySelector(".rm-fs-gate");
+    if (!gate) {
+      gate = document.createElement("div");
+      gate.id = "rmFsGate";
+      gate.className = "rm-fs-gate";
+      gate.setAttribute("role", "button");
+      gate.setAttribute("tabindex", "0");
+      gate.innerHTML =
+        '<div class="rm-fs-gate-icon" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">' +
+            '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/>' +
+            '<path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="rm-fs-gate-title">Click here to do fullscreen to watch lectures</div>' +
+        '<div class="rm-fs-gate-sub">Mobile • PC • iPad • iPhone</div>';
+      gate.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestRumbleFullscreen();
+      }, true);
+      gate.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          requestRumbleFullscreen();
+        }
+      });
+      box.appendChild(gate);
+    }
+
+    var halfShield = box.querySelector(".rm-half-bottom-shield");
+    if (!halfShield) {
+      halfShield = document.createElement("div");
+      halfShield.id = "rmHalfBottomShield";
+      halfShield.className = "rm-half-bottom-shield";
+      halfShield.setAttribute("aria-hidden", "true");
+      attachBlockListeners(halfShield);
+      box.appendChild(halfShield);
+    }
+
     var timerShield = box.querySelector(".rm-timer-shield");
     if (!timerShield) {
       timerShield = document.createElement("div");
@@ -4361,11 +4540,14 @@
   }
 
   function renderRumbleBox(rmSrc, rawTitle, lectureId) {
+    rmCurrentSrc = rmSrc;
+    rmIosFullscreen = false;
+
     var screenEl = document.getElementById("phantomConsoleScreen");
     var stage = document.getElementById("phantomInPagePlayerStage");
     if (stage) stage.classList.add("active");
     if (screenEl) {
-      screenEl.classList.remove("yt-mode", "archive-mode", "gdrive-mode", "dailymotion-mode");
+      screenEl.classList.remove("yt-mode", "archive-mode", "gdrive-mode", "dailymotion-mode", "rm-ios-fs");
       screenEl.classList.add("rumble-mode");
     }
     applyLectureTitle(rawTitle);
@@ -4378,8 +4560,8 @@
 
     root.innerHTML =
       '<div id="rumbleBox" class="rumble-box">' +
-        '<iframe id="rumbleIframe" class="rumble-frame" src="' + rmSrc + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>' +
-        '<button type="button" class="rm-top-right-fs-btn" aria-label="Fullscreen" title="Fullscreen" onclick="toggleTacticalFullscreen()">' +
+        '<iframe id="rumbleIframe" class="rumble-frame" src="" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>' +
+        '<button type="button" class="rm-top-right-fs-btn" aria-label="Fullscreen" title="Fullscreen" onclick="toggleRumbleFsButton()">' +
           '<svg class="rm-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>' +
           '<svg class="rm-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 3v4a2 2 0 0 1-2 2H3"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M9 21v-4a2 2 0 0 0-2-2H3"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>' +
         '</button>' +
@@ -4388,13 +4570,40 @@
     var box = document.getElementById("rumbleBox");
     ensureShieldsInsideBox(box);
     startRumbleTimer(lectureId || rmSrc);
+    syncRmFsState();
   }
+
+  window.toggleRumbleFsButton = function () {
+    var screen = document.getElementById("phantomConsoleScreen");
+    var isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (isNativeFs || rmIosFullscreen) {
+      rmIosFullscreen = false;
+      var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+      if (typeof exitFn === "function" && isNativeFs) {
+        try { exitFn.call(document); } catch (e) {}
+      }
+      if (typeof window.toggleTacticalFullscreen === "function") {
+        try { window.toggleTacticalFullscreen(); } catch (e) {}
+      }
+      setTimeout(syncRmFsState, 80);
+    } else {
+      requestRumbleFullscreen();
+    }
+    if (screen && !screen.classList.contains("rumble-mode") && typeof window.toggleTacticalFullscreen === "function") {
+      window.toggleTacticalFullscreen();
+    }
+  };
 
   function syncRmFsState() {
     var screen = document.getElementById("phantomConsoleScreen");
     var isRm = screen && screen.classList.contains("rumble-mode");
-    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    if (screen) screen.classList.toggle("is-rm-fs", !!(isRm && isFs));
+    var nativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (nativeFs) rmIosFullscreen = false;
+    var activeFs = !!(isRm && (nativeFs || rmIosFullscreen));
+    if (screen) {
+      screen.classList.toggle("is-rm-fs", activeFs);
+      screen.classList.toggle("rm-ios-fs", !!(isRm && rmIosFullscreen && !nativeFs));
+    }
     if (isRm) {
       var box = document.getElementById("rumbleBox");
       ensureShieldsInsideBox(box);
@@ -4427,13 +4636,14 @@
 
       var screenEl = document.getElementById("phantomConsoleScreen");
       if (!rmSrc) {
+        rmCurrentSrc = "";
+        rmIosFullscreen = false;
         stopRumbleTimer();
-        if (screenEl) screenEl.classList.remove("rumble-mode", "is-rm-fs", "rm-hud-active");
+        if (screenEl) screenEl.classList.remove("rumble-mode", "is-rm-fs", "rm-hud-active", "rm-ios-fs");
         return origInit.apply(this, arguments);
       }
 
       renderRumbleBox(rmSrc, rawTitle, lectureId);
-      syncRmFsState();
     };
     wrappedInit.__rmFinalHooked = true;
     window.initPlayerWithSource = wrappedInit;
