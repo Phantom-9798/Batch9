@@ -996,13 +996,40 @@
       } catch (e) {}
     }
 
-    function decodeCharChainUrl(rawVal) {
+    function parseDummyPosArray(dummyRaw) {
+      if (!dummyRaw) return null;
+      if (Array.isArray(dummyRaw)) return dummyRaw;
+      if (typeof dummyRaw === "object" && Array.isArray(dummyRaw.pos)) return dummyRaw.pos;
+      const str = String(dummyRaw).trim();
+      if (!str.startsWith("{") && !str.startsWith("[")) return null;
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) return parsed;
+        return parsed && Array.isArray(parsed.pos) ? parsed.pos : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function decodeCharChainUrl(rawVal, dummyRaw) {
       const str = String(rawVal || "").trim();
       if (!str.startsWith("{")) return str;
       try {
         const parsed = JSON.parse(str);
         if (!parsed || typeof parsed.letterStream !== "string") return str;
-        const tokens = parsed.letterStream.split(",");
+        const sep = parsed.letterStream.indexOf(" ") !== -1 ? " " : ",";
+        const tokens = parsed.letterStream.split(sep);
+        const posArr = parseDummyPosArray(dummyRaw || parsed.dummyUrl || parsed.dummy || parsed.pos);
+        if (posArr && posArr.length > 0) {
+          const posDecoded = posArr
+            .map((idx) => {
+              const numIdx = Number(idx);
+              return Number.isInteger(numIdx) && numIdx >= 0 && numIdx < tokens.length ? tokens[numIdx] : "";
+            })
+            .join("")
+            .trim();
+          if (posDecoded) return posDecoded;
+        }
         const extracted = [];
         for (let i = 0; i < tokens.length; i++) {
           const tok = tokens[i];
@@ -1609,7 +1636,7 @@
       const container = document.getElementById("freeLecturesListContainer");
       if (!container) return;
 
-      const cacheKey = `tp_free_lec_cache_v3_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
+      const cacheKey = `tp_free_lec_cache_v4_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
       const cached = readLocalCache(cacheKey, FREE_LECTURES_CACHE_TTL_MS);
       if (cached) {
         renderFreeLecturesListItems(container, cached, subjectName, batchId);
@@ -1638,16 +1665,25 @@
       const lecObj = latestFreeLecturesCache.find((item, idx) => String(item.id || idx).trim() === String(lectureId || "").trim()) || null;
       const lectureTitle = (lecObj && (lecObj.title || lecObj.name)) || `${subjectName} Lecture`;
       const rawUrl = lecObj ? String(lecObj.url || lecObj.videoUrl || lecObj.link || lecObj.lectureUrl || "").trim() : "";
-      const decodedUrl = decodeCharChainUrl(rawUrl);
+      const rawDummy = lecObj ? (lecObj.dummyUrl || lecObj.dummy || lecObj.pos || "") : "";
+      const decodedUrl = decodeCharChainUrl(rawUrl, rawDummy);
 
       if (decodedUrl && decodedUrl !== "#" && !decodedUrl.startsWith("{")) {
         try {
           sessionStorage.setItem("phantom_current_video", decodedUrl);
+          if (rawDummy) {
+            sessionStorage.setItem("phantom_current_dummy", typeof rawDummy === "string" ? rawDummy : JSON.stringify(rawDummy));
+          } else {
+            sessionStorage.removeItem("phantom_current_dummy");
+          }
           sessionStorage.setItem("phantom_current_title", lectureTitle + " (" + batchId.toUpperCase() + ")");
           sessionStorage.setItem("phantom_active_squadron", String(batchId).toLowerCase().trim());
           localStorage.setItem("phantom_active_squadron", String(batchId).toLowerCase().trim());
         } catch (e) {}
-        window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}`;
+        const dummyParam = rawDummy
+          ? `&dummy=${encodeURIComponent(typeof rawDummy === "string" ? rawDummy : JSON.stringify(rawDummy))}`
+          : "";
+        window.location.href = `player.html?batch=${encodeURIComponent(batchId)}&subject=${encodeURIComponent(subjectName)}&title=${encodeURIComponent(lectureTitle)}${dummyParam}`;
         return;
       }
 
