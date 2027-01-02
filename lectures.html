@@ -168,6 +168,7 @@
     let curriculumStarted = false;
     let lastCurriculumSignature = "";
     let pendingServerChoice = null;
+    let pendingServerAnchorEl = null;
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -973,7 +974,7 @@
                 <div class="lecture-rect-actions flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onclick="window.playLectureVideo('${lecKey}')"
+                    onclick="window.playLectureVideo('${lecKey}', null, null, null, event)"
                     class="tp-watch-btn px-5 py-2.5 rounded-xl text-white font-orbitron font-extrabold text-xs uppercase tracking-wider transition shadow cursor-pointer phantom-btn"
                   >
                     ▶ Watch
@@ -1021,8 +1022,52 @@
       }) || null;
     };
 
-    function openServerChoiceModal(choiceData) {
+    function positionServerModalNearAnchor() {
+      const backdrop = document.getElementById("phantomServerModalBackdrop");
+      const box = document.getElementById("phantomServerModalBox");
+      if (!backdrop || !backdrop.classList.contains("active") || !box) return;
+
+      const margin = 12;
+      const gap = 8;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (!pendingServerAnchorEl || !pendingServerAnchorEl.isConnected) {
+        box.style.top = "50%";
+        box.style.left = "50%";
+        box.style.transform = "translate(-50%, -50%)";
+        return;
+      }
+
+      const rect = pendingServerAnchorEl.getBoundingClientRect();
+      const boxRect = box.getBoundingClientRect();
+      const boxW = boxRect.width || Math.min(320, vw - margin * 2);
+      const boxH = boxRect.height || 210;
+
+      let left = rect.right - boxW;
+      if (vw <= 640) {
+        left = rect.left + (rect.width - boxW) / 2;
+      }
+      left = Math.max(margin, Math.min(vw - boxW - margin, left));
+
+      let top = rect.top - boxH - gap;
+      if (top < margin) {
+        top = rect.bottom + gap;
+      }
+      top = Math.max(margin, Math.min(vh - boxH - margin, top));
+
+      box.style.transform = "none";
+      box.style.left = `${Math.round(left)}px`;
+      box.style.top = `${Math.round(top)}px`;
+    }
+
+    window.addEventListener("scroll", positionServerModalNearAnchor, { passive: true });
+    window.addEventListener("resize", positionServerModalNearAnchor, { passive: true });
+
+    function openServerChoiceModal(choiceData, anchorEl) {
       pendingServerChoice = choiceData;
+      pendingServerAnchorEl = anchorEl || null;
+
       const backdrop = document.getElementById("phantomServerModalBackdrop");
       const titleEl = document.getElementById("serverModalLectureTitle");
       const btn1 = document.getElementById("serverChoiceBtn1");
@@ -1040,10 +1085,12 @@
         btn2.setAttribute("aria-disabled", String(!has2));
       }
       if (backdrop) backdrop.classList.add("active");
+      requestAnimationFrame(positionServerModalNearAnchor);
     }
 
     window.closeServerChoiceModal = function () {
       pendingServerChoice = null;
+      pendingServerAnchorEl = null;
       document.getElementById("phantomServerModalBackdrop")?.classList.remove("active");
     };
 
@@ -1083,7 +1130,8 @@
       window.phantomNavigate("player.html?" + params.toString());
     };
 
-    window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg, explicitDummyArg) {
+    window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg, explicitDummyArg, evArg) {
+      const anchorEl = evArg && evArg.currentTarget ? evArg.currentTarget : null;
       const activeSq = normalizeSquadronKey(currentBatch);
       const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
@@ -1137,7 +1185,7 @@
         s1Dummy,
         s2Url,
         s2Dummy
-      });
+      }, anchorEl);
     };
 
     window.openClassNotes = function (url) {
@@ -1276,7 +1324,7 @@
       border-color: #38bdf8 !important;
     }
 
-    /* Centered Server Selection Modal */
+    /* Anchored Server Selection Popover */
     .phantom-server-modal-backdrop {
       display: none;
       position: fixed;
@@ -1284,40 +1332,37 @@
       width: 100vw;
       height: 100vh;
       z-index: 2147483646;
-      background: rgba(2, 6, 23, 0.84);
-      backdrop-filter: blur(6px);
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
+      background: rgba(2, 6, 23, 0.38);
+      backdrop-filter: blur(2px);
     }
 
     .phantom-server-modal-backdrop.active {
-      display: flex;
+      display: block;
     }
 
     .phantom-server-modal-box {
-      width: 100%;
-      max-width: 400px;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(320px, calc(100vw - 24px));
       background: rgba(6, 12, 30, 0.98);
-      border: 2px solid rgba(251, 191, 36, 0.8);
-      box-shadow: 0 0 45px rgba(0, 0, 0, 0.95), 0 0 24px rgba(14, 165, 233, 0.25);
-      border-radius: 16px;
-      padding: 20px;
+      border: 2px solid rgba(251, 191, 36, 0.85);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.95), 0 0 22px rgba(14, 165, 233, 0.25);
+      border-radius: 14px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      position: relative;
+      gap: 10px;
+      z-index: 2147483647;
     }
 
     .phantom-server-row-btn {
       width: 100%;
-      padding: 14px 16px;
-      border-radius: 12px;
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 11px;
       font-family: "Orbitron", sans-serif;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 900;
       letter-spacing: 0.6px;
       text-transform: uppercase;
@@ -1325,22 +1370,42 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
     }
 
-    .phantom-server-row-btn:hover:not(:disabled) {
-      background: #0ea5e9;
-      border-color: #7dd3fc;
-      color: #fff;
-      box-shadow: 0 0 20px rgba(14, 165, 233, 0.45);
+    .phantom-server-row-btn--s1 {
+      background: linear-gradient(135deg, #059669 0%, #0284c7 100%);
+      border: 1px solid #34d399;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.32);
+    }
+
+    .phantom-server-row-btn--s1:hover:not(:disabled) {
+      filter: brightness(1.12);
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .phantom-server-row-btn--s2 {
+      background: linear-gradient(135deg, #d97706 0%, #e11d48 100%);
+      border: 1px solid #fb7185;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.32);
+    }
+
+    .phantom-server-row-btn--s2:hover:not(:disabled) {
+      filter: brightness(1.12);
+      box-shadow: 0 0 22px rgba(251, 113, 133, 0.55);
       transform: translateY(-1px);
     }
 
     .phantom-server-row-btn:disabled {
       opacity: 0.35;
       cursor: not-allowed;
-      border-color: rgba(100, 116, 139, 0.4);
-      background: rgba(15, 23, 42, 0.45);
+      filter: grayscale(0.65);
+      box-shadow: none;
+      background: rgba(15, 23, 42, 0.7);
+      border-color: rgba(100, 116, 139, 0.45);
       color: #94a3b8;
     }
 
@@ -1545,9 +1610,9 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
-  <!-- Server Selector Modal -->
+  <!-- Server Selector Popover -->
   <div id="phantomServerModalBackdrop" class="phantom-server-modal-backdrop" onclick="if(event.target===this) window.closeServerChoiceModal()">
-    <div class="phantom-server-modal-box" role="dialog" aria-modal="true" aria-labelledby="serverModalHeading">
+    <div id="phantomServerModalBox" class="phantom-server-modal-box" role="dialog" aria-modal="true" aria-labelledby="serverModalHeading">
       <div class="phantom-center-dl-header">
         <div id="serverModalHeading" class="phantom-center-dl-top-msg">
           Choose server to open lecture
@@ -1561,12 +1626,12 @@
         Tactical Lecture Session
       </div>
 
-      <button type="button" id="serverChoiceBtn1" class="phantom-server-row-btn" onclick="window.launchLectureOnServer('server1')">
+      <button type="button" id="serverChoiceBtn1" class="phantom-server-row-btn phantom-server-row-btn--s1" onclick="window.launchLectureOnServer('server1')">
         <span>Server 1</span>
         <span>▶</span>
       </button>
 
-      <button type="button" id="serverChoiceBtn2" class="phantom-server-row-btn" onclick="window.launchLectureOnServer('server2')">
+      <button type="button" id="serverChoiceBtn2" class="phantom-server-row-btn phantom-server-row-btn--s2" onclick="window.launchLectureOnServer('server2')">
         <span>Server 2</span>
         <span>▶</span>
       </button>
