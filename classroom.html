@@ -78,7 +78,7 @@
     }
     .tp-ribbon-tg {
       color: #e0f2fe;
-      border: 1px solid rgba(56, 189, 248, 0.7);
+      border: 1px solid rgba(56, 189, 148, 0.7);
       background: linear-gradient(90deg, rgba(12, 74, 110, 0.85), rgba(8, 18, 41, 0.96), rgba(251, 191, 36, 0.2));
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
     }
@@ -109,21 +109,25 @@
       min-width: 0;
       overflow: hidden;
       white-space: nowrap;
+      contain: layout style paint;
     }
     .tp-ribbon-track {
       display: inline-block;
       padding-left: 100%;
+      will-change: transform;
+      backface-visibility: hidden;
+      transform: translate3d(0, 0, 0);
       animation: tpDualRibbonScroll 18s linear infinite;
     }
     .tp-ribbon-track-slow {
-      animation-duration: 21s;
+      animation-duration: 18s;
     }
     .tp-ribbon:hover .tp-ribbon-track {
       animation-play-state: paused;
     }
     @keyframes tpDualRibbonScroll {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-100%, 0, 0); }
     }
 
     /* Sidebar closed/open state fix */
@@ -1494,7 +1498,8 @@
 
         const badgeIndex = idx % badgeStyles.length;
         const currentBadge = badgeStyles[badgeIndex];
-        const classNumStr = String(idx + 1).padStart(2, '0');
+        const displayClassNum = latestFreeLecturesCache.length - idx;
+        const classNumStr = String(displayClassNum).padStart(2, '0');
 
         html += `
           <div class="lecture-rect-row page-transition w-full">
@@ -1503,7 +1508,7 @@
                 ${classNumStr}
               </div>
               <div class="overflow-hidden">
-                <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${idx + 1}</div>
+                <div class="text-[10px] font-orbitron text-neutral-400 uppercase tracking-widest mb-0.5">CLASS ${displayClassNum}</div>
                 <h4 class="font-orbitron font-bold text-sm sm:text-base text-white truncate">${escapeAttrVal(lecTitle)}</h4>
                 <p class="text-xs text-neutral-300 font-body truncate mt-0.5">${escapeAttrVal(descText)} &bull; <span class="text-emerald-400 font-mono">${escapeAttrVal(durationText)}</span></p>
               </div>
@@ -1545,7 +1550,7 @@
         return true;
       });
 
-      matched.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      matched.sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0));
       return matched;
     }
 
@@ -1636,7 +1641,7 @@
       const container = document.getElementById("freeLecturesListContainer");
       if (!container) return;
 
-      const cacheKey = `tp_free_lec_cache_v4_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
+      const cacheKey = `tp_free_lec_cache_v5_${normalizeMatchStr(batchId)}_${normalizeMatchStr(subjectName)}_${normalizeMatchStr(modeVal || "live")}`;
       const cached = readLocalCache(cacheKey, FREE_LECTURES_CACHE_TTL_MS);
       if (cached) {
         renderFreeLecturesListItems(container, cached, subjectName, batchId);
