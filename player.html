@@ -4136,12 +4136,108 @@
   }
 </style>
 
+<style>
+  /* 1. Rumble player container & top-right fullscreen button */
+  .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
+  .rm-top-right-fs-btn {
+    position: absolute; top: 10px; right: 10px; z-index: 2147483647;
+    width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
+    background: transparent !important; color: rgba(255,255,255,0.95); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.98)) drop-shadow(0 0 4px rgba(0,0,0,0.85));
+  }
+  .rm-top-right-fs-btn svg { width: 22px; height: 22px; pointer-events: none; }
+  .rm-top-right-fs-btn .rm-icon-exit { display: none; }
+  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-enter,
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-enter { display: none; }
+  #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
+  #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
+
+  /* 2. Rumble mode mein bottom deck hide (Tactical Dossier intact) */
+  #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
+  #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
+    display: none !important;
+  }
+
+  /* 3. Rumble logo area black shield (activity-synced) */
+  .rm-logo-shield {
+    display: none;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 175px;
+    height: 52px;
+    background: rgba(2, 6, 23, 0.96);
+    border-radius: 8px 0 0 0;
+    z-index: 94;
+    pointer-events: auto;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+  }
+  #phantomConsoleScreen.rumble-mode .rm-logo-shield {
+    display: block;
+  }
+  #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-logo-shield {
+    opacity: 1;
+  }
+  #phantomConsoleScreen.rumble-mode:not(.rm-hud-active) .rm-logo-shield {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 4. Team Phantom tag: HUD active pe shield ke upar, idle pe neeche-daayein */
+  #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 0.95 !important;
+    z-index: 2147483647 !important;
+    right: 22px !important;
+    bottom: 14px !important;
+    font-size: 18px !important;
+    transition: bottom 0.22s ease, right 0.22s ease;
+  }
+  #phantomConsoleScreen.rumble-mode:fullscreen .frame-locked-brand-tag,
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .frame-locked-brand-tag {
+    bottom: 20px !important;
+    right: 24px !important;
+  }
+
+  @media (max-width: 768px) {
+    .rm-logo-shield {
+      width: 148px;
+      height: 44px;
+    }
+    #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
+      font-size: 15px !important;
+      right: 12px !important;
+      bottom: 10px !important;
+    }
+  }
+</style>
+
 <script>
 (function () {
   var rmIdleTimer = null;
   var rmLastActiveTs = 0;
 
-  function ensureRumbleShieldAndBlock() {
+  function getRumbleEmbedUrl(raw) {
+    if (!raw) return null;
+    var s = String(raw).trim();
+    if (s.startsWith("{") && typeof decodeConfusedPlayerJson === "function") {
+      try { s = decodeConfusedPlayerJson(s, ""); } catch (e) {}
+    }
+    if (/rumble\.com\/embed\//i.test(s)) return s;
+    var m = s.match(/rumble\.com\/(v[a-zA-Z0-9]+)/i);
+    if (m && m[1]) return "https://rumble.com/embed/" + m[1] + "/";
+    if (/^rm[:_](v[a-zA-Z0-9]+)$/i.test(s)) {
+      return "https://rumble.com/embed/" + s.replace(/^rm[:_]/i, "") + "/";
+    }
+    return null;
+  }
+
+  function ensureRumbleShield() {
     var viewport = document.getElementById("videoViewportBox");
     if (!viewport) return null;
     var shield = document.getElementById("rmLogoShield");
@@ -4167,7 +4263,7 @@
   function wakeRumbleHud() {
     var screen = document.getElementById("phantomConsoleScreen");
     if (!screen || !screen.classList.contains("rumble-mode")) return;
-    ensureRumbleShieldAndBlock();
+    ensureRumbleShield();
     rmLastActiveTs = Date.now();
     screen.classList.add("rm-hud-active");
     clearTimeout(rmIdleTimer);
@@ -4178,7 +4274,16 @@
     }, 4500);
   }
 
-  // Redirect / new-tab guard for Rumble clicks
+  function syncRmFsState() {
+    var screen = document.getElementById("phantomConsoleScreen");
+    var isRm = screen && screen.classList.contains("rumble-mode");
+    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (screen) screen.classList.toggle("is-rm-fs", !!(isRm && isFs));
+  }
+  document.addEventListener("fullscreenchange", syncRmFsState);
+  document.addEventListener("webkitfullscreenchange", syncRmFsState);
+
+  // Best-effort redirect / new-tab guard for Rumble clicks
   window.open = function () { return null; };
   window.addEventListener("blur", function () {
     var screen = document.getElementById("phantomConsoleScreen");
@@ -4199,28 +4304,58 @@
     }, { passive: true });
   });
 
-  // Hook initPlayerWithSource after existing Rumble patch
-  var prevInit = window.initPlayerWithSource;
-  if (typeof prevInit === "function" && !prevInit.__rmShieldHooked) {
-    var wrappedInit = async function () {
-      var res = await prevInit.apply(this, arguments);
-      var screen = document.getElementById("phantomConsoleScreen");
-      if (screen && screen.classList.contains("rumble-mode")) {
-        ensureRumbleShieldAndBlock();
-        wakeRumbleHud();
-      } else if (screen) {
-        screen.classList.remove("rm-hud-active");
+  var origInit = window.initPlayerWithSource;
+  if (typeof origInit === "function" && !origInit.__rmUnifiedHooked) {
+    var wrappedInit = async function (rawVideo, rawTitle, lectureId, rawDummyJson) {
+      var rmSrc = getRumbleEmbedUrl(rawVideo);
+      if (!rmSrc && rawDummyJson) rmSrc = getRumbleEmbedUrl(rawDummyJson);
+
+      var screenEl = document.getElementById("phantomConsoleScreen");
+      if (!rmSrc) {
+        if (screenEl) screenEl.classList.remove("rumble-mode", "is-rm-fs", "rm-hud-active");
+        return origInit.apply(this, arguments);
       }
-      return res;
+
+      var stage = document.getElementById("phantomInPagePlayerStage");
+      if (stage) stage.classList.add("active");
+      if (screenEl) {
+        screenEl.classList.remove("yt-mode", "archive-mode", "gdrive-mode", "dailymotion-mode");
+        screenEl.classList.add("rumble-mode");
+      }
+
+      var titleEl = document.getElementById("playerTitle");
+      var detailEl = document.getElementById("lectureDetailTitle");
+      var titleText = rawTitle || "☠️𝕿𝖊𝖆𝖒 𝕻𝖍𝖆𝖓𝖙𝖔𝖒☠️ CONSOLE";
+      if (titleEl) titleEl.innerText = titleText;
+      if (detailEl) detailEl.innerText = titleText;
+
+      var ov = document.getElementById("securityOverlay");
+      if (ov) { ov.classList.add("hidden"); ov.style.display = "none"; }
+
+      var root = document.getElementById("playerRoot");
+      if (root) {
+        root.innerHTML =
+          '<div class="rumble-box">' +
+            '<iframe id="rumbleIframe" class="rumble-frame" src="' + rmSrc + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>' +
+            '<button type="button" class="rm-top-right-fs-btn" aria-label="Fullscreen" title="Fullscreen" onclick="toggleTacticalFullscreen()">' +
+              '<svg class="rm-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>' +
+              '<svg class="rm-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 3v4a2 2 0 0 1-2 2H3"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M9 21v-4a2 2 0 0 0-2-2H3"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/></svg>' +
+            '</button>' +
+          '</div>';
+      }
+
+      ensureRumbleShield();
+      wakeRumbleHud();
+      syncRmFsState();
     };
-    wrappedInit.__rmShieldHooked = true;
+    wrappedInit.__rmUnifiedHooked = true;
     window.initPlayerWithSource = wrappedInit;
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     var screen = document.getElementById("phantomConsoleScreen");
     if (screen && screen.classList.contains("rumble-mode")) {
-      ensureRumbleShieldAndBlock();
+      ensureRumbleShield();
       wakeRumbleHud();
     }
   });
