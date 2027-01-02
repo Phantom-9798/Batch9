@@ -65,14 +65,14 @@
       return "";
     };
 
-    // PURGE ALL OLD LECTURE CACHES (INCLUDING v7) SO UPDATED FIRESTORE LECTURES LOAD IMMEDIATELY
+    // PURGE ALL OLD LECTURE CACHES (INCLUDING v7/v8) SO UPDATED DUAL-SERVER LECTURES LOAD IMMEDIATELY
     (function purgeStaleLectureCaches() {
       try {
         [localStorage, sessionStorage].forEach((store) => {
           const keysToDelete = [];
           for (let i = 0; i < store.length; i++) {
             const k = store.key(i);
-            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v8_")) {
+            if (k && k.startsWith("tp_lec_cache_") && !k.startsWith("tp_lec_cache_v9_")) {
               keysToDelete.push(k);
             }
           }
@@ -167,6 +167,7 @@
     let isTakeoverLogoutTriggered = false;
     let curriculumStarted = false;
     let lastCurriculumSignature = "";
+    let pendingServerChoice = null;
 
     const badgeStyles = [
       { bg: "linear-gradient(135deg, #ec4899, #be185d)", shadow: "rgba(236,72,153,0.4)" },
@@ -599,7 +600,7 @@
 
     function getLectureCacheKey(batch, subject, mode) {
       const uid = String(localStorage.getItem("phantom_uid") || "guest").trim();
-      return `tp_lec_cache_v8_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
+      return `tp_lec_cache_v9_${uid}_${normalizeSquadronKey(batch)}_${normalizeName(subject)}_${String(mode || "live").toLowerCase().trim()}`;
     }
 
     function clearLectureCache(cacheKey) {
@@ -651,6 +652,10 @@
           duration: item.duration || "",
           videoId: item.videoId || "",
           dummyUrl: item.dummyUrl || "",
+          server1Url: item.server1Url || "",
+          server1DummyUrl: item.server1DummyUrl || "",
+          server2Url: item.server2Url || "",
+          server2DummyUrl: item.server2DummyUrl || "",
           pdfUrl: item.pdfUrl || "#",
           order: Number(item.order) || 1
         }));
@@ -661,6 +666,15 @@
         localStorage.setItem(cacheKey, serialized);
         sessionStorage.setItem(cacheKey, serialized);
       } catch (e) {}
+    }
+
+    function stringifyDummyField(rawDummyField) {
+      if (!rawDummyField) return "";
+      if (typeof rawDummyField === "string") return rawDummyField.trim();
+      if (typeof rawDummyField === "object") {
+        try { return JSON.stringify(rawDummyField); } catch (e) { return ""; }
+      }
+      return "";
     }
 
     function buildMatchedLectures(docsArray) {
@@ -684,24 +698,48 @@
         if (normTargetMode && docMode && docMode !== normTargetMode && docMode !== "both" && docMode !== "all") return;
 
         const vUrl = String(d.url || d.videoUrl || d.link || d.lectureUrl || "").trim();
-        const rawDummyField = d.dummyUrl || d.dummy || d.dummyLink || d.pos || "";
-        const dummyUrl = typeof rawDummyField === "string"
-          ? rawDummyField.trim()
-          : (rawDummyField && typeof rawDummyField === "object" ? JSON.stringify(rawDummyField) : "");
+        const dummyUrl = stringifyDummyField(d.dummyUrl || d.dummy || d.dummyLink || d.pos);
+
+        const s1Raw = String(d.server1Url || (d.servers && d.servers.server1 && d.servers.server1.url) || "").trim();
+        const s1Dummy = stringifyDummyField(d.server1DummyUrl || (d.servers && d.servers.server1 && d.servers.server1.dummyUrl));
+        const s2Raw = String(d.server2Url || (d.servers && d.servers.server2 && d.servers.server2.url) || "").trim();
+        const s2Dummy = stringifyDummyField(d.server2DummyUrl || (d.servers && d.servers.server2 && d.servers.server2.dummyUrl));
+
+        let finalS1Raw = s1Raw;
+        let finalS1Dummy = s1Dummy;
+        let finalS2Raw = s2Raw;
+        let finalS2Dummy = s2Dummy;
+
+        // Backward compatibility for legacy single-link lectures
+        if (!finalS1Raw && !finalS2Raw && vUrl) {
+          const decodedLegacy = normalizeJsonToStreamingUrl(vUrl, dummyUrl);
+          if (/rumble\.com\/(embed\/)?v[a-zA-Z0-9]+|^rm[:_]v[a-zA-Z0-9]+/i.test(decodedLegacy)) {
+            finalS2Raw = vUrl;
+            finalS2Dummy = dummyUrl;
+          } else {
+            finalS1Raw = vUrl;
+            finalS1Dummy = dummyUrl;
+          }
+        }
+
         const rawTitle = String(d.title || d.name || d.topic || `Lecture ${idx + 1}`).trim();
-        const dedupeKey = (vUrl || rawTitle.toLowerCase() || docId);
+        const dedupeKey = (vUrl || finalS1Raw || finalS2Raw || rawTitle.toLowerCase() || docId);
         if (seenKeys.has(dedupeKey)) return;
         seenKeys.add(dedupeKey);
 
         matchedLectures.push({
           lectureNo: String(d.order || idx + 1).padStart(2, "0"),
           lectureId: docId,
-          rowKey: computeLectureRowId(docSq || currentBatch, rawTitle, vUrl || docId, docId),
+          rowKey: computeLectureRowId(docSq || currentBatch, rawTitle, vUrl || finalS1Raw || finalS2Raw || docId, docId),
           rawTitle,
           title: rawTitle,
           duration: d.duration || "",
-          videoId: vUrl,
-          dummyUrl,
+          videoId: vUrl || finalS1Raw || finalS2Raw,
+          dummyUrl: dummyUrl || finalS1Dummy || finalS2Dummy,
+          server1Url: finalS1Raw,
+          server1DummyUrl: finalS1Dummy,
+          server2Url: finalS2Raw,
+          server2DummyUrl: finalS2Dummy,
           pdfUrl: d.pdfUrl || d.notesUrl || "#",
           order: Number(d.order) || (idx + 1)
         });
@@ -724,7 +762,7 @@
       }
 
       const sig = matchedLectures
-        .map((item) => `${item.rowKey}|${item.order}|${item.title}|${item.videoId.length}|${(item.dummyUrl || "").length}`)
+        .map((item) => `${item.rowKey}|${item.order}|${item.title}|${item.videoId.length}|${(item.server1Url || "").length}|${(item.server2Url || "").length}`)
         .join("||");
       if (sig === lastCurriculumSignature && latestRenderedLectures.length > 0) {
         syncAllRenderedCompletionButtons();
@@ -983,13 +1021,72 @@
       }) || null;
     };
 
+    function openServerChoiceModal(choiceData) {
+      pendingServerChoice = choiceData;
+      const backdrop = document.getElementById("phantomServerModalBackdrop");
+      const titleEl = document.getElementById("serverModalLectureTitle");
+      const btn1 = document.getElementById("serverChoiceBtn1");
+      const btn2 = document.getElementById("serverChoiceBtn2");
+
+      if (titleEl) titleEl.innerText = choiceData.title || "TACTICAL SESSION";
+      if (btn1) {
+        const has1 = Boolean(choiceData.s1Url);
+        btn1.disabled = !has1;
+        btn1.setAttribute("aria-disabled", String(!has1));
+      }
+      if (btn2) {
+        const has2 = Boolean(choiceData.s2Url);
+        btn2.disabled = !has2;
+        btn2.setAttribute("aria-disabled", String(!has2));
+      }
+      if (backdrop) backdrop.classList.add("active");
+    }
+
+    window.closeServerChoiceModal = function () {
+      pendingServerChoice = null;
+      document.getElementById("phantomServerModalBackdrop")?.classList.remove("active");
+    };
+
+    window.launchLectureOnServer = function (serverKey) {
+      if (!pendingServerChoice) return;
+      const data = pendingServerChoice;
+      const chosenUrl = serverKey === "server2" ? data.s2Url : data.s1Url;
+      const chosenDummy = serverKey === "server2" ? data.s2Dummy : data.s1Dummy;
+      if (!chosenUrl) return;
+
+      window.closeServerChoiceModal();
+
+      try {
+        sessionStorage.setItem("phantom_current_video", chosenUrl);
+        if (chosenDummy) {
+          sessionStorage.setItem("phantom_current_dummy", chosenDummy);
+        } else {
+          sessionStorage.removeItem("phantom_current_dummy");
+        }
+        sessionStorage.setItem("phantom_current_title", data.title);
+        sessionStorage.setItem("phantom_current_lecture_key", String(data.lecKey || ""));
+        sessionStorage.setItem("phantom_current_server", serverKey);
+        sessionStorage.setItem("phantom_active_squadron", data.activeSq);
+        localStorage.setItem("phantom_active_squadron", data.activeSq);
+        sessionStorage.setItem("phantom_return_url", window.location.href);
+      } catch (e) {}
+
+      const params = new URLSearchParams();
+      params.set("batch", data.activeSq);
+      if (currentSubject) params.set("subject", currentSubject);
+      if (data.resolvedLectureId) params.set("lecture_id", data.resolvedLectureId);
+      if (data.lecKey) params.set("row_key", String(data.lecKey));
+      if (data.title) params.set("title", data.title);
+      params.set("server", serverKey);
+      if (chosenDummy && chosenDummy.length < 1800) params.set("dummy", chosenDummy);
+
+      window.phantomNavigate("player.html?" + params.toString());
+    };
+
     window.playLectureVideo = async function (lecKey, titleArg, explicitVideoArg, explicitDummyArg) {
       const activeSq = normalizeSquadronKey(currentBatch);
       const lecObj = typeof window.getLectureByRowKey === "function" && lecKey ? window.getLectureByRowKey(lecKey) : null;
       const cleanTitle = (lecObj && lecObj.rawTitle) || (lecObj && lecObj.title) || titleArg || "TACTICAL SESSION";
-      const rawSource = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
-      const rawDummy = lecObj ? String(lecObj.dummyUrl || "").trim() : String(explicitDummyArg || "").trim();
-      const streamUrl = normalizeJsonToStreamingUrl(rawSource, rawDummy);
       const resolvedLectureId = String((lecObj && lecObj.lectureId) || lecKey || "");
 
       if (lecKey && typeof window.navigateToDownloadedPlayer === "function") {
@@ -997,34 +1094,50 @@
         if (navigated) return;
       }
 
-      if (!streamUrl || streamUrl === "#" || streamUrl.startsWith("{")) {
+      const rawS1 = lecObj ? String(lecObj.server1Url || "").trim() : "";
+      const rawS1Dummy = lecObj ? String(lecObj.server1DummyUrl || "").trim() : "";
+      const rawS2 = lecObj ? String(lecObj.server2Url || "").trim() : "";
+      const rawS2Dummy = lecObj ? String(lecObj.server2DummyUrl || "").trim() : "";
+
+      let s1Url = rawS1 ? normalizeJsonToStreamingUrl(rawS1, rawS1Dummy) : "";
+      let s2Url = rawS2 ? normalizeJsonToStreamingUrl(rawS2, rawS2Dummy) : "";
+      let s1Dummy = rawS1Dummy;
+      let s2Dummy = rawS2Dummy;
+
+      if (s1Url === "#" || s1Url.startsWith("{")) s1Url = "";
+      if (s2Url === "#" || s2Url.startsWith("{")) s2Url = "";
+
+      // Legacy fallback if neither server1Url nor server2Url was saved
+      if (!s1Url && !s2Url) {
+        const fallbackRaw = lecObj ? String(lecObj.videoId || "").trim() : String(explicitVideoArg || "").trim();
+        const fallbackDummy = lecObj ? String(lecObj.dummyUrl || "").trim() : String(explicitDummyArg || "").trim();
+        const fallbackUrl = normalizeJsonToStreamingUrl(fallbackRaw, fallbackDummy);
+        if (fallbackUrl && fallbackUrl !== "#" && !fallbackUrl.startsWith("{")) {
+          if (/rumble\.com\/(embed\/)?v[a-zA-Z0-9]+|^rm[:_]v[a-zA-Z0-9]+/i.test(fallbackUrl)) {
+            s2Url = fallbackUrl;
+            s2Dummy = fallbackDummy;
+          } else {
+            s1Url = fallbackUrl;
+            s1Dummy = fallbackDummy;
+          }
+        }
+      }
+
+      if (!s1Url && !s2Url) {
         alert("It will be uploaded very soon.");
         return;
       }
 
-      try {
-        sessionStorage.setItem("phantom_current_video", streamUrl);
-        if (rawDummy) {
-          sessionStorage.setItem("phantom_current_dummy", rawDummy);
-        } else {
-          sessionStorage.removeItem("phantom_current_dummy");
-        }
-        sessionStorage.setItem("phantom_current_title", cleanTitle);
-        sessionStorage.setItem("phantom_current_lecture_key", String(lecKey || ""));
-        sessionStorage.setItem("phantom_active_squadron", activeSq);
-        localStorage.setItem("phantom_active_squadron", activeSq);
-        sessionStorage.setItem("phantom_return_url", window.location.href);
-      } catch (e) {}
-
-      const params = new URLSearchParams();
-      params.set("batch", activeSq);
-      if (currentSubject) params.set("subject", currentSubject);
-      if (resolvedLectureId) params.set("lecture_id", resolvedLectureId);
-      if (lecKey) params.set("row_key", String(lecKey));
-      if (cleanTitle) params.set("title", cleanTitle);
-      if (rawDummy && rawDummy.length < 1800) params.set("dummy", rawDummy);
-
-      window.phantomNavigate("player.html?" + params.toString());
+      openServerChoiceModal({
+        lecKey: String(lecKey || ""),
+        resolvedLectureId,
+        activeSq,
+        title: cleanTitle,
+        s1Url,
+        s1Dummy,
+        s2Url,
+        s2Dummy
+      });
     };
 
     window.openClassNotes = function (url) {
@@ -1161,6 +1274,74 @@
       background: linear-gradient(135deg, #0284c7, #2563eb) !important;
       color: #ffffff !important;
       border-color: #38bdf8 !important;
+    }
+
+    /* Centered Server Selection Modal */
+    .phantom-server-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2147483646;
+      background: rgba(2, 6, 23, 0.84);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .phantom-server-modal-backdrop.active {
+      display: flex;
+    }
+
+    .phantom-server-modal-box {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(6, 12, 30, 0.98);
+      border: 2px solid rgba(251, 191, 36, 0.8);
+      box-shadow: 0 0 45px rgba(0, 0, 0, 0.95), 0 0 24px rgba(14, 165, 233, 0.25);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .phantom-server-row-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      font-family: "Orbitron", sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .phantom-server-row-btn:hover:not(:disabled) {
+      background: #0ea5e9;
+      border-color: #7dd3fc;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(14, 165, 233, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .phantom-server-row-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      border-color: rgba(100, 116, 139, 0.4);
+      background: rgba(15, 23, 42, 0.45);
+      color: #94a3b8;
     }
 
     .phantom-center-dl-backdrop {
@@ -1364,6 +1545,34 @@
 </head>
 
 <body class="text-white min-h-screen flex flex-col justify-between w-full">
+  <!-- Server Selector Modal -->
+  <div id="phantomServerModalBackdrop" class="phantom-server-modal-backdrop" onclick="if(event.target===this) window.closeServerChoiceModal()">
+    <div class="phantom-server-modal-box" role="dialog" aria-modal="true" aria-labelledby="serverModalHeading">
+      <div class="phantom-center-dl-header">
+        <div id="serverModalHeading" class="phantom-center-dl-top-msg">
+          Choose server to open lecture
+        </div>
+        <button type="button" onclick="window.closeServerChoiceModal()" class="phantom-center-dl-cut-btn" title="Close">
+          ✕
+        </button>
+      </div>
+
+      <div id="serverModalLectureTitle" class="phantom-center-dl-title">
+        Tactical Lecture Session
+      </div>
+
+      <button type="button" id="serverChoiceBtn1" class="phantom-server-row-btn" onclick="window.launchLectureOnServer('server1')">
+        <span>Server 1</span>
+        <span>▶</span>
+      </button>
+
+      <button type="button" id="serverChoiceBtn2" class="phantom-server-row-btn" onclick="window.launchLectureOnServer('server2')">
+        <span>Server 2</span>
+        <span>▶</span>
+      </button>
+    </div>
+  </div>
+
   <div id="phantomCenterDownloadBackdrop" class="phantom-center-dl-backdrop">
     <div id="phantomCenterDownloadBox" class="phantom-center-dl-box">
       <div class="phantom-center-dl-header">
