@@ -367,9 +367,15 @@
           </div>
         </div>
 
-        <div>
-          <label>VIDEO / ZOOM / YOUTUBE STREAM URL</label>
-          <input id="urlInput" type="text" placeholder="https://..." style="font-family: monospace;">
+        <div class="grid-2">
+          <div>
+            <label>SERVER 1 (YouTube)</label>
+            <input id="server1UrlInput" type="text" placeholder="https://youtu.be/... (Leave blank to disable Server 1)" style="font-family: monospace; color: #34d399;">
+          </div>
+          <div>
+            <label>SERVER 2 (Rumble)</label>
+            <input id="server2UrlInput" type="text" placeholder="https://rumble.com/... (Leave blank to disable Server 2)" style="font-family: monospace; color: #fbbf24;">
+          </div>
         </div>
 
         <div class="grid-2">
@@ -428,10 +434,25 @@
           </div>
         </div>
 
-        <div>
-          <label>PASTE TSV DATA (S.No [TAB] Title [TAB] URL)</label>
-          <textarea id="bulkTsvData" rows="8" placeholder="1	Ratio Class 1	https://..." style="font-family: monospace; color: #34d399; font-size: 12px;"></textarea>
+        <div class="grid-3">
+          <div>
+            <label>LECTURE NAMES (1 TO 50, ONE PER LINE)</label>
+            <textarea id="bulkNamesList" rows="10" placeholder="Ratio & Proportion 1&#10;Ratio & Proportion 2&#10;Ratio & Proportion 3" style="font-family: monospace; color: #e2e8f0; font-size: 12px;"></textarea>
+          </div>
+          <div>
+            <label>SERVER 1 — YOUTUBE LINKS (1 TO 50)</label>
+            <textarea id="bulkServer1List" rows="10" placeholder="https://youtu.be/1&#10;https://youtu.be/2&#10;(blank line = disabled)" style="font-family: monospace; color: #34d399; font-size: 12px;"></textarea>
+          </div>
+          <div>
+            <label>SERVER 2 — RUMBLE LINKS (1 TO 50)</label>
+            <textarea id="bulkServer2List" rows="10" placeholder="https://rumble.com/v1/&#10;(blank line = disabled)&#10;https://rumble.com/v3/" style="font-family: monospace; color: #fbbf24; font-size: 12px;"></textarea>
+          </div>
         </div>
+
+        <details style="margin-bottom: 12px;">
+          <summary style="font-family: monospace; font-size: 11px; color: #94a3b8; cursor: pointer;">Optional Legacy TSV Fallback (Only if 3 columns above are empty)</summary>
+          <textarea id="bulkTsvData" rows="4" placeholder="1	Ratio Class 1	https://..." style="font-family: monospace; color: #34d399; font-size: 12px; margin-top: 8px;"></textarea>
+        </details>
 
         <button onclick="dispatchBulkTsv()" id="bulkSubmitBtn" class="action-btn" style="background: #fbbf24; color: #000;">
           EXECUTE BULK BATCH DISPATCH
@@ -1527,6 +1548,9 @@
 
     function buildObfuscatedLinkPayload(rawUrl) {
       const cleanUrl = String(rawUrl || "").trim();
+      if (!cleanUrl) {
+        return { encodedUrlJson: "", dummyUrlData: "" };
+      }
       const chars = Array.from(cleanUrl);
       const salt = Math.floor(100000 + Math.random() * 899999);
 
@@ -2073,6 +2097,42 @@
       });
     }
 
+    function buildDualServerPayload(server1Raw, server2Raw) {
+      const s1 = String(server1Raw || "").trim();
+      const s2 = String(server2Raw || "").trim();
+      const enc1 = buildObfuscatedLinkPayload(s1);
+      const enc2 = buildObfuscatedLinkPayload(s2);
+      const primaryUrl = s1 || s2;
+      const encPrimary = s1 ? enc1 : enc2;
+
+      return {
+        url: encPrimary.encodedUrlJson,
+        dummyUrl: encPrimary.dummyUrlData,
+        server1Url: enc1.encodedUrlJson,
+        server1DummyUrl: enc1.dummyUrlData,
+        server2Url: enc2.encodedUrlJson,
+        server2DummyUrl: enc2.dummyUrlData,
+        defaultServer: s1 ? "server1" : "server2",
+        servers: {
+          server1: {
+            label: "Server 1 (YouTube)",
+            provider: "youtube",
+            enabled: Boolean(s1),
+            url: enc1.encodedUrlJson,
+            dummyUrl: enc1.dummyUrlData
+          },
+          server2: {
+            label: "Server 2 (Rumble)",
+            provider: "rumble",
+            enabled: Boolean(s2),
+            url: enc2.encodedUrlJson,
+            dummyUrl: enc2.dummyUrlData
+          }
+        },
+        primaryUrl
+      };
+    }
+
     // Lecture Dispatch Logic
     window.dispatchSingleLecture = async () => {
       const accessTier = document.getElementById("singleAccessTier").value;
@@ -2082,12 +2142,13 @@
       const order = parseInt(document.getElementById("orderInput").value) || 1;
       const mode = document.getElementById("modeSelect").value;
       const title = document.getElementById("titleInput").value.trim();
-      const rawUrl = document.getElementById("urlInput").value.trim();
+      const server1Url = document.getElementById("server1UrlInput").value.trim();
+      const server2Url = document.getElementById("server2UrlInput").value.trim();
       const description = document.getElementById("descriptionInput").value.trim();
       const duration = document.getElementById("durationInput").value.trim() || "HD Session";
 
-      if (!subject || !title || !rawUrl) {
-        showStatus("[ERROR] Module, Title, and URL are mandatory.", false);
+      if (!subject || !title || (!server1Url && !server2Url)) {
+        showStatus("[ERROR] Module, Title, and at least one server link (Server 1 YouTube or Server 2 Rumble) are mandatory.", false);
         return;
       }
 
@@ -2097,13 +2158,19 @@
 
       const isPaidSquadron = accessTier === 'paid';
       const targetCollection = isPaidSquadron ? "tactical_curriculum" : "free_tactical_curriculum";
-      const { encodedUrlJson, dummyUrlData } = buildObfuscatedLinkPayload(rawUrl);
+      const dualPayload = buildDualServerPayload(server1Url, server2Url);
 
       try {
         await addDoc(collection(db, targetCollection), {
           squadron, subject, chapter, order, mode, title, description, duration,
-          url: encodedUrlJson,
-          dummyUrl: dummyUrlData,
+          url: dualPayload.url,
+          dummyUrl: dualPayload.dummyUrl,
+          server1Url: dualPayload.server1Url,
+          server1DummyUrl: dualPayload.server1DummyUrl,
+          server2Url: dualPayload.server2Url,
+          server2DummyUrl: dualPayload.server2DummyUrl,
+          defaultServer: dualPayload.defaultServer,
+          servers: dualPayload.servers,
           accessTier,
           createdAt: serverTimestamp()
         });
@@ -2116,9 +2183,11 @@
           accessTier
         });
         const notifyNote = notified ? " Telegram notified." : " Telegram notify skipped/failed.";
-        showStatus(`[CONFIRMED] Lecture "${title}" dispatched as ~4.4k-word scrambled payload to [${targetCollection.toUpperCase()}].${notifyNote}`, true);
+        const activeServers = [server1Url ? "S1:YT" : null, server2Url ? "S2:RM" : null].filter(Boolean).join(" + ");
+        showStatus(`[CONFIRMED] Lecture "${title}" [${activeServers}] dispatched to [${targetCollection.toUpperCase()}].${notifyNote}`, true);
         document.getElementById("titleInput").value = "";
-        document.getElementById("urlInput").value = "";
+        document.getElementById("server1UrlInput").value = "";
+        document.getElementById("server2UrlInput").value = "";
         document.getElementById("descriptionInput").value = "";
         document.getElementById("durationInput").value = "";
         await refreshNextClassNumber();
@@ -2136,14 +2205,58 @@
       const subject = document.getElementById("bulkSubject").value.trim();
       const chapter = document.getElementById("bulkChapter").value.trim() || "Core Concepts";
       const mode = document.getElementById("bulkMode").value;
-      const tsv = document.getElementById("bulkTsvData").value.trim();
 
-      if (!subject || !tsv) {
-        showStatus("[ERROR] Module/Subject and TSV Data are required.", false);
+      const namesRaw = (document.getElementById("bulkNamesList")?.value || "").split(/\r?\n/);
+      const s1Raw = (document.getElementById("bulkServer1List")?.value || "").split(/\r?\n/);
+      const s2Raw = (document.getElementById("bulkServer2List")?.value || "").split(/\r?\n/);
+      const tsv = (document.getElementById("bulkTsvData")?.value || "").trim();
+
+      if (!subject) {
+        showStatus("[ERROR] Module/Subject is required.", false);
         return;
       }
 
-      const lines = tsv.split(/\r?\n/);
+      const entries = [];
+      const maxLen = Math.max(namesRaw.length, s1Raw.length, s2Raw.length);
+      for (let i = 0; i < maxLen; i++) {
+        const name = String(namesRaw[i] || "").trim();
+        const ytLink = String(s1Raw[i] || "").trim();
+        const rmLink = String(s2Raw[i] || "").trim();
+        if (!name && !ytLink && !rmLink) continue;
+        entries.push({
+          order: i + 1,
+          title: name || `Lecture ${i + 1}`,
+          server1Url: ytLink,
+          server2Url: rmLink
+        });
+      }
+
+      if (!entries.length && tsv) {
+        const lines = tsv.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          const parts = line.split("\t");
+          if (parts.length < 3) continue;
+          const sNo = parseInt(parts[0].trim(), 10) || (i + 1);
+          const fullTitle = parts[1].trim();
+          const rawUrl = parts[2].trim();
+          const isRumble = /rumble\.com/i.test(rawUrl);
+          entries.push({
+            order: sNo,
+            title: fullTitle,
+            server1Url: isRumble ? "" : rawUrl,
+            server2Url: isRumble ? rawUrl : ""
+          });
+        }
+      }
+
+      const validEntries = entries.filter(e => e.server1Url || e.server2Url);
+      if (!validEntries.length) {
+        showStatus("[ERROR] Provide Lecture Names and at least one Server 1 (YouTube) or Server 2 (Rumble) link.", false);
+        return;
+      }
+
       const btn = document.getElementById("bulkSubmitBtn");
       btn.innerText = "PROCESSING BULK...";
       btn.disabled = true;
@@ -2157,28 +2270,27 @@
         let batchCount = 0;
         const notifyItems = [];
 
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
-          if (!line) continue;
-          const parts = line.split("\t");
-          if (parts.length < 3) continue;
-
-          const sNo = parseInt(parts[0].trim(), 10) || (i + 1);
-          const fullTitle = parts[1].trim();
-          const rawUrl = parts[2].trim();
-          const { encodedUrlJson, dummyUrlData } = buildObfuscatedLinkPayload(rawUrl);
+        for (let i = 0; i < validEntries.length; i++) {
+          const item = validEntries[i];
+          const dualPayload = buildDualServerPayload(item.server1Url, item.server2Url);
 
           const docRef = doc(collection(db, targetCollection));
           batch.set(docRef, {
-            squadron, subject, chapter, order: sNo, mode, title: fullTitle,
+            squadron, subject, chapter, order: item.order, mode, title: item.title,
             duration: "HD Session",
-            url: encodedUrlJson,
-            dummyUrl: dummyUrlData,
+            url: dualPayload.url,
+            dummyUrl: dualPayload.dummyUrl,
+            server1Url: dualPayload.server1Url,
+            server1DummyUrl: dualPayload.server1DummyUrl,
+            server2Url: dualPayload.server2Url,
+            server2DummyUrl: dualPayload.server2DummyUrl,
+            defaultServer: dualPayload.defaultServer,
+            servers: dualPayload.servers,
             accessTier,
             createdAt: serverTimestamp()
           });
 
-          notifyItems.push({ squadron, subject, chapter, title: fullTitle, mode, accessTier });
+          notifyItems.push({ squadron, subject, chapter, title: item.title, mode, accessTier });
 
           count++;
           batchCount++;
@@ -2196,7 +2308,10 @@
           notified = await notifyTelegramLectureUpdate({ lectures: notifyItems, accessTier });
         }
         const notifyNote = notified ? " Telegram notified." : " Telegram notify skipped/failed.";
-        showStatus(`[BULK SUCCESS] ${count} lectures dispatched as ~4.4k-word scrambled payloads to [${targetCollection.toUpperCase()}]!${notifyNote}`, true);
+        showStatus(`[BULK SUCCESS] ${count} lectures (Server 1 YT + Server 2 Rumble) dispatched to [${targetCollection.toUpperCase()}]!${notifyNote}`, true);
+        document.getElementById("bulkNamesList").value = "";
+        document.getElementById("bulkServer1List").value = "";
+        document.getElementById("bulkServer2List").value = "";
         document.getElementById("bulkTsvData").value = "";
         await refreshNextClassNumber();
       } catch (e) {
@@ -2281,13 +2396,20 @@
           const d = docSnap.data();
           const rawRecUrl = String(d.url || d.videoUrl || "").trim();
           const recUrl = decodeObfuscatedLinkPayload(rawRecUrl, d.dummyUrl || "");
+          const s1Url = decodeObfuscatedLinkPayload(d.server1Url || "", d.server1DummyUrl || "");
+          const s2Url = decodeObfuscatedLinkPayload(d.server2Url || "", d.server2DummyUrl || "");
           const squadronMatches = d.squadron === squadron;
           const modeMatches = String(d.mode || "").toLowerCase() === mode.toLowerCase();
 
           if (!squadronMatches) return;
 
           if (targetUrl) {
-            if (recUrl === targetUrl || rawRecUrl === targetUrl) {
+            if (
+              recUrl === targetUrl ||
+              rawRecUrl === targetUrl ||
+              s1Url === targetUrl ||
+              s2Url === targetUrl
+            ) {
               batch.delete(docSnap.ref);
               deletedCount++;
             }
