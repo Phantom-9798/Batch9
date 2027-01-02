@@ -4137,9 +4137,9 @@
 </style>
 
 <style>
-  /* 1. Rumble player container & top-right fullscreen button */
   .rumble-box { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
   .rumble-frame { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: none; }
+
   .rm-top-right-fs-btn {
     position: absolute; top: 10px; right: 10px; z-index: 2147483647;
     width: 38px; height: 38px; padding: 0; border: none; border-radius: 8px;
@@ -4154,65 +4154,71 @@
   #phantomConsoleScreen.is-rm-fs .rm-top-right-fs-btn .rm-icon-exit,
   #phantomConsoleScreen:fullscreen .rm-top-right-fs-btn .rm-icon-exit { display: block; }
 
-  /* 2. Rumble mode mein bottom deck hide (Tactical Dossier intact) */
+  /* Rumble mode mein bottom deck hide (Tactical Dossier intact) */
   #phantomConsoleScreen.rumble-mode .phantom-bottom-deck,
   #phantomConsoleScreen.rumble-mode:fullscreen .phantom-bottom-deck,
   #phantomConsoleScreen.rumble-mode:-webkit-full-screen .phantom-bottom-deck {
     display: none !important;
   }
 
-  /* 3. Rumble logo area black shield (activity-synced) */
+  /* Smart Shield: sirf rumble logo ke upar, gear/autoplay/fullscreen buttons ke bagal mein nahi */
   .rm-logo-shield {
-    display: none;
     position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 175px;
-    height: 52px;
-    background: rgba(2, 6, 23, 0.96);
-    border-radius: 8px 0 0 0;
-    z-index: 94;
-    pointer-events: auto;
+    right: 6px;
+    bottom: 8px;
+    width: 96px;
+    height: 30px;
+    background: rgba(2, 6, 23, 0.98);
+    border-radius: 6px;
+    z-index: 95;
     opacity: 0;
-    transition: opacity 0.22s ease;
-  }
-  #phantomConsoleScreen.rumble-mode .rm-logo-shield {
-    display: block;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
   }
   #phantomConsoleScreen.rumble-mode.rm-hud-active .rm-logo-shield {
     opacity: 1;
-  }
-  #phantomConsoleScreen.rumble-mode:not(.rm-hud-active) .rm-logo-shield {
-    opacity: 0;
-    pointer-events: none;
+    pointer-events: auto;
   }
 
-  /* 4. Team Phantom tag: HUD active pe shield ke upar, idle pe neeche-daayein */
+  /* Team Phantom tag: shield ke saath hi wake aur idle par hide */
   #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
     display: block !important;
-    visibility: visible !important;
-    opacity: 0.95 !important;
     z-index: 2147483647 !important;
-    right: 22px !important;
-    bottom: 14px !important;
-    font-size: 18px !important;
-    transition: bottom 0.22s ease, right 0.22s ease;
+    right: 14px !important;
+    bottom: 12px !important;
+    font-size: 16px !important;
+    opacity: 0 !important;
+    pointer-events: none;
+    transition: opacity 0.18s ease, bottom 0.18s ease, right 0.18s ease;
+  }
+  #phantomConsoleScreen.rumble-mode.rm-hud-active .frame-locked-brand-tag {
+    opacity: 0.96 !important;
+  }
+
+  #phantomConsoleScreen.rumble-mode:fullscreen .rm-logo-shield,
+  #phantomConsoleScreen.rumble-mode:-webkit-full-screen .rm-logo-shield {
+    right: 14px;
+    bottom: 14px;
+    width: 108px;
+    height: 34px;
   }
   #phantomConsoleScreen.rumble-mode:fullscreen .frame-locked-brand-tag,
   #phantomConsoleScreen.rumble-mode:-webkit-full-screen .frame-locked-brand-tag {
-    bottom: 20px !important;
-    right: 24px !important;
+    right: 22px !important;
+    bottom: 18px !important;
   }
 
   @media (max-width: 768px) {
     .rm-logo-shield {
-      width: 148px;
-      height: 44px;
+      right: 4px;
+      bottom: 6px;
+      width: 82px;
+      height: 26px;
     }
     #phantomConsoleScreen.rumble-mode .frame-locked-brand-tag {
-      font-size: 15px !important;
-      right: 12px !important;
-      bottom: 10px !important;
+      font-size: 14px !important;
+      right: 10px !important;
+      bottom: 9px !important;
     }
   }
 </style>
@@ -4260,18 +4266,26 @@
     return shield;
   }
 
+  function setRumbleHudActive(active) {
+    var screen = document.getElementById("phantomConsoleScreen");
+    if (!screen) return;
+    if (!screen.classList.contains("rumble-mode")) {
+      screen.classList.remove("rm-hud-active");
+      return;
+    }
+    screen.classList.toggle("rm-hud-active", !!active);
+  }
+
   function wakeRumbleHud() {
     var screen = document.getElementById("phantomConsoleScreen");
     if (!screen || !screen.classList.contains("rumble-mode")) return;
     ensureRumbleShield();
     rmLastActiveTs = Date.now();
-    screen.classList.add("rm-hud-active");
+    setRumbleHudActive(true);
     clearTimeout(rmIdleTimer);
     rmIdleTimer = setTimeout(function () {
-      if (screen && screen.classList.contains("rumble-mode")) {
-        screen.classList.remove("rm-hud-active");
-      }
-    }, 4500);
+      setRumbleHudActive(false);
+    }, 3500);
   }
 
   function syncRmFsState() {
@@ -4283,7 +4297,6 @@
   document.addEventListener("fullscreenchange", syncRmFsState);
   document.addEventListener("webkitfullscreenchange", syncRmFsState);
 
-  // Best-effort redirect / new-tab guard for Rumble clicks
   window.open = function () { return null; };
   window.addEventListener("blur", function () {
     var screen = document.getElementById("phantomConsoleScreen");
@@ -4312,6 +4325,7 @@
 
       var screenEl = document.getElementById("phantomConsoleScreen");
       if (!rmSrc) {
+        clearTimeout(rmIdleTimer);
         if (screenEl) screenEl.classList.remove("rumble-mode", "is-rm-fs", "rm-hud-active");
         return origInit.apply(this, arguments);
       }
